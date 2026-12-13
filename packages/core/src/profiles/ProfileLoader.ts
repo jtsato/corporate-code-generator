@@ -186,7 +186,7 @@ function parseOptions(
     const values = stringArrayAt(option, "values", `${path}.values`, issues);
     const defaultValue = stringAt(option, "default", `${path}.default`, issues);
 
-    if (values !== undefined && values.length === 0) {
+    if (values?.length === 0) {
       issues.push({ path: `${path}.values`, message: "must not be empty." });
       return;
     }

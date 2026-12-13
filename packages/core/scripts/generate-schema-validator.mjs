@@ -47,7 +47,7 @@ export async function generateModelSchemaValidatorSource() {
   // while other module loaders unwrap it, so accept both shapes.
   const imports = new Map();
   code = code.replace(
-    /require\("(ajv\/dist\/runtime\/[A-Za-z0-9_]+)"\)(\.default)?/g,
+    /require\("(ajv\/dist\/runtime\/\w+)"\)(\.default)?/g,
     (_match, specifier) => {
       const name = `__ajv_${specifier.split("/").pop()}`;
       imports.set(specifier, name);
@@ -65,7 +65,7 @@ export async function generateModelSchemaValidatorSource() {
     )
     .join("\n");
 
-  return `${BANNER}${header}\n${code.replace(/\r\n/g, "\n")}`;
+  return `${BANNER}${header}\n${code.replaceAll("\r\n", "\n")}`;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
