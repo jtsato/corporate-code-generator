@@ -2,9 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.config.ts",
-    "dir": "packages",
-    "related": true
+    "configFile": "vitest.stryker.config.ts"
   },
   "mutate": [
     "packages/*/src/**/*.ts",
@@ -22,5 +20,11 @@
     "coverage",
     "dist",
     "generated"
-  ]
+  ],
+  "disableTypeChecks": "packages/*/src/**/*.ts",
+  "thresholds": {
+    "high": 80,
+    "low": 65,
+    "break": 85
+  }
 }

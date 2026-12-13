@@ -74,10 +74,10 @@ export default defineConfig({
       // Ratchet: measured values rounded down. Raise them when coverage improves;
       // never lower them to make a change pass.
       thresholds: {
-        statements: 94,
-        branches: 86,
-        functions: 96,
-        lines: 95,
+        statements: 97,
+        branches: 90,
+        functions: 99,
+        lines: 98,
       },
       exclude: [
         "**/dist/**",
