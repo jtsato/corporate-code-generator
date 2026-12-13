@@ -93,7 +93,7 @@ export class NodeFileWriter {
     let current = parent;
     while (current !== root) {
       try {
-        const stat = await lstat(current); // NOSONAR: sequential by design — each ancestor check depends on the previous step
+        const stat = await lstat(current); // NOSONAR: sequential by design — ordered ancestor walk that stops at the first failure
         if (stat.isSymbolicLink() || !stat.isDirectory()) {
           throw new FileWriteError("IO003", "Parent path is incompatible or unsafe.", operation.targetPath, operationIndex);
         }
