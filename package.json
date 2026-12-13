@@ -71,7 +71,7 @@
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@types/node": "^24.13.3",
+    "@types/node": "^22.20.8",
     "@types/yaml": "^1.9.6",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^5.9.0",
