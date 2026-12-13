@@ -29,6 +29,19 @@ import {
 import type { JavaProjectDeveloperScriptTemplateModel } from "../model/JavaProjectDeveloperScriptTemplateModel.js";
 import { createJavaProjectSmokeRequestsModel } from "../transformers/createJavaProjectSmokeRequestsModel.js";
 
+interface ParentPomReference {
+  readonly groupId: string;
+  readonly artifactId: string;
+  readonly version: string;
+}
+
+interface ModulePomOptions {
+  readonly hasSpringBootPlugin?: boolean;
+  readonly finalName?: string;
+  readonly mutationTesting?: MavenMutationTestingTemplateModel;
+  readonly integrationTesting?: MavenIntegrationTestingTemplateModel;
+}
+
 const archUnitVersion = "1.4.1";
 const springdocOpenapiVersion = "3.0.3";
 const querydslVersion = "7.0";
@@ -122,11 +135,12 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
         { groupId: "org.junit.jupiter", artifactId: "junit-jupiter", scope: "test" },
       ],
     };
-    const core = this.modulePom(groupId, artifactId, version, "../pom.xml", `${artifactId}-core`, [
+    const parentPom: ParentPomReference = { groupId, artifactId, version };
+    const core = this.modulePom(parentPom, "../pom.xml", `${artifactId}-core`, [
       { groupId: "jakarta.validation", artifactId: "jakarta.validation-api" },
       { groupId: "org.hibernate.validator", artifactId: "hibernate-validator", scope: "runtime" },
       { groupId: "org.glassfish.expressly", artifactId: "expressly", scope: "runtime" },
-    ], false, undefined, {
+    ], { mutationTesting: {
       profileId: mutationProfileId,
       // Decision D4 keeps the `Interactor` suffix, so the PIT target pattern
       // must follow it rather than the reference project's `UseCaseImpl`.
@@ -136,15 +150,15 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
       // Fixed report directory: timestamped subdirectories would make the
       // report path unpredictable for CI and for the generated README.
       timestampedReports: false,
-    });
-    const entrypointsRest = this.modulePom(groupId, artifactId, version, "../../pom.xml", `${artifactId}-entrypoints-rest`, [
+    } });
+    const entrypointsRest = this.modulePom(parentPom, "../../pom.xml", `${artifactId}-entrypoints-rest`, [
       { groupId: "${project.groupId}", artifactId: `${artifactId}-core` },
       { groupId: "org.springframework.boot", artifactId: "spring-boot-starter-web" },
       { groupId: "org.springdoc", artifactId: "springdoc-openapi-starter-webmvc-ui" },
       { groupId: "org.springframework.boot", artifactId: "spring-boot-starter-test", scope: "test" },
       { groupId: "org.springframework.boot", artifactId: "spring-boot-starter-webmvc-test", scope: "test" },
     ]);
-    const infraDatabase = this.modulePom(groupId, artifactId, version, "../../pom.xml", `${artifactId}-infra-database`, [
+    const infraDatabase = this.modulePom(parentPom, "../../pom.xml", `${artifactId}-infra-database`, [
       { groupId: "${project.groupId}", artifactId: `${artifactId}-core` },
       { groupId: "org.springframework.boot", artifactId: "spring-boot-starter-data-jpa" },
       { groupId: "io.github.openfeign.querydsl", artifactId: "querydsl-jpa" },
@@ -157,10 +171,10 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
       { groupId: "org.testcontainers", artifactId: "testcontainers-junit-jupiter", scope: "test" },
       { groupId: "org.testcontainers", artifactId: "testcontainers-postgresql", scope: "test" },
       { groupId: "org.postgresql", artifactId: "postgresql", scope: "test" },
-    ], false, undefined, undefined, {
+    ], { integrationTesting: {
       profileId: integrationTestProfileId,
-    });
-    const configuration = this.modulePom(groupId, artifactId, version, "../pom.xml", `${artifactId}-configuration`, [
+    } });
+    const configuration = this.modulePom(parentPom, "../pom.xml", `${artifactId}-configuration`, [
       { groupId: "${project.groupId}", artifactId: `${artifactId}-core` },
       { groupId: "${project.groupId}", artifactId: `${artifactId}-entrypoints-rest` },
       { groupId: "${project.groupId}", artifactId: `${artifactId}-infra-database` },
@@ -170,7 +184,7 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
       { groupId: "org.springframework.boot", artifactId: "spring-boot-starter-test", scope: "test" },
       { groupId: "com.h2database", artifactId: "h2", scope: "runtime" },
       { groupId: "com.tngtech.archunit", artifactId: "archunit-junit5", scope: "test" },
-    ], true, executableFinalName);
+    ], { hasSpringBootPlugin: true, finalName: executableFinalName });
 
     const githubActionsJavaCi: GithubActionsJavaCiTemplateModel = {
       javaVersion,
@@ -279,22 +293,18 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
   }
 
   private modulePom(
-    parentGroupId: string,
-    parentArtifactId: string,
-    parentVersion: string,
+    parent: ParentPomReference,
     parentRelativePath: string,
     artifactId: string,
     dependencies: MavenMultimoduleModulePomTemplateModel["dependencies"],
-    hasSpringBootPlugin = false,
-    finalName?: string,
-    mutationTesting?: MavenMutationTestingTemplateModel,
-    integrationTesting?: MavenIntegrationTestingTemplateModel,
+    options: ModulePomOptions = {},
   ): MavenMultimoduleModulePomTemplateModel {
+    const { hasSpringBootPlugin = false, finalName, mutationTesting, integrationTesting } = options;
     return {
       modelVersion: "4.0.0",
-      parentGroupId,
-      parentArtifactId,
-      parentVersion,
+      parentGroupId: parent.groupId,
+      parentArtifactId: parent.artifactId,
+      parentVersion: parent.version,
       parentRelativePath,
       artifactId,
       packaging: "jar",
