@@ -101,16 +101,6 @@ Do not introduce dependencies from Core to technology-specific packages, concret
 
 Use npm. The repository uses npm workspaces and `package-lock.json`; do not switch package managers or install dependencies without explicit authorization.
 
-Common commands:
-
-- `npm run typecheck`
-- `npm run lint`
-- `npm run build`
-- `npm test`
-- `npm run test:coverage`
-- `npm run smoke`
-- `npm run smoke:*`
-
 After `npm run build`, execute the CLI with:
 
 ```bash
