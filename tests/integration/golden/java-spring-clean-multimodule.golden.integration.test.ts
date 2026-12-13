@@ -19,6 +19,7 @@ describe("golden tree java-spring-clean-multimodule", () => {
   });
 
   it("leaves no golden file unmatched", () => {
-    golden.expectNoUnmatchedFiles();
+    expect(golden.unmatchedGoldenFiles()).toEqual([]);
+    expect(golden.duplicateTargets()).toEqual([]);
   });
 });
