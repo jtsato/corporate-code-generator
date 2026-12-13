@@ -14,8 +14,8 @@ export class NodeFileWriter {
 
     for (const target of targets) {
       try {
-        await mkdir(dirname(target.physicalPath), { recursive: true });
-        await writeFile(target.physicalPath, target.operation.content, {
+        await mkdir(dirname(target.physicalPath), { recursive: true }); // NOSONAR: sequential by design — ordered filesystem mutation of a validated plan
+        await writeFile(target.physicalPath, target.operation.content, { // NOSONAR: sequential by design — ordered filesystem mutation of a validated plan
           encoding: "utf8",
           flag: "wx",
         });
@@ -46,8 +46,8 @@ export class NodeFileWriter {
     for (const [operationIndex, operation] of plan.operations.entries()) {
       this.validateOperation(operation, operationIndex);
       const physicalPath = this.resolveTargetPath(root, operation, operationIndex);
-      await this.validateAncestors(root, dirname(physicalPath), operation, operationIndex);
-      await this.assertCreateTargetDoesNotExist(physicalPath, operation, operationIndex);
+      await this.validateAncestors(root, dirname(physicalPath), operation, operationIndex); // NOSONAR: sequential by design — first violation by operation order must win
+      await this.assertCreateTargetDoesNotExist(physicalPath, operation, operationIndex); // NOSONAR: sequential by design — first violation by operation order must win
       targets.push({ operation, operationIndex, physicalPath });
     }
     return targets;
@@ -93,7 +93,7 @@ export class NodeFileWriter {
     let current = parent;
     while (current !== root) {
       try {
-        const stat = await lstat(current);
+        const stat = await lstat(current); // NOSONAR: sequential by design — ordered ancestor walk that stops at the first failure
         if (stat.isSymbolicLink() || !stat.isDirectory()) {
           throw new FileWriteError("IO003", "Parent path is incompatible or unsafe.", operation.targetPath, operationIndex);
         }

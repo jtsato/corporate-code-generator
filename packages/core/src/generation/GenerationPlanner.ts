@@ -63,7 +63,7 @@ export class GenerationPlanner {
         invocation.outputVariables,
       );
 
-      const content = await this.templateEngine.render(
+      const content = await this.templateEngine.render( // NOSONAR: sequential by design — operations must keep invocation order
         definition.template,
         invocation.model,
       );

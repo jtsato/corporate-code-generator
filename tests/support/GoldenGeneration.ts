@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { expect } from "vitest";
 import type { FilePlan } from "@corporate-code-generator/core";
 import { GenerateCommand } from "../../packages/cli/src/commands/GenerateCommand.js";
 
@@ -77,42 +77,44 @@ async function generatePlan(testCase: GoldenTreeCase): Promise<ReadonlyMap<strin
   return new Map((captured as FilePlan).operations.map((operation) => [operation.targetPath, operation.content]));
 }
 
+export interface GoldenTreeFixture {
+  /** Distinct golden module directories, in golden path order. */
+  readonly modules: readonly string[];
+  readonly goldenFileCount: number;
+  /** Generates the whole profile in-process (no CLI spawn, no filesystem writes). */
+  generate(): Promise<void>;
+  expectModuleMatches(module: string): void;
+  expectNoUnmatchedFiles(): void;
+}
+
 /**
- * Generates the whole profile in-process (no CLI spawn, no filesystem writes)
- * and compares every file stored in the golden tree with the planned content.
- * One `it` per golden module directory, plus a final check that no golden
- * file was left unmatched.
+ * Prepares the comparison of a golden tree against in-process generation.
+ * Test files register their own `describe`/`it` calls and delegate the
+ * generation and the strict file-by-file assertions to this fixture.
  */
-export function describeGoldenTree(testCase: GoldenTreeCase): void {
+export function createGoldenTreeFixture(testCase: GoldenTreeCase): GoldenTreeFixture {
   const goldenFiles = listGoldenFiles(testCase);
-  const modules = [...new Set(goldenFiles.map((file) => file.module))];
-  let plan: ReadonlyMap<string, string>;
+  let plan: ReadonlyMap<string, string> = new Map();
 
-  describe(`golden tree ${testCase.tree}`, () => {
-    beforeAll(async () => { plan = await generatePlan(testCase); }, 120_000);
-
-    it("has golden files to compare", () => {
-      expect(goldenFiles.length).toBeGreaterThan(0);
-    });
-
-    for (const module of modules) {
-      it(`matches every golden file of module ${module}`, () => {
-        const moduleFiles = goldenFiles.filter((file) => file.module === module);
-        expect(moduleFiles.length).toBeGreaterThan(0);
-        for (const file of moduleFiles) {
-          const generated = plan.get(file.targetPath);
-          expect(generated, `${file.goldenPath} has no generated counterpart ${file.targetPath}`).toBeDefined();
-          const golden = readFileSync(join(repoRoot, "tests", "golden", testCase.tree, ...file.goldenPath.split("/")), "utf8");
-          expect(normalizeLineEndings(generated as string), file.goldenPath).toBe(normalizeLineEndings(golden));
-        }
-      });
-    }
-
-    it("leaves no golden file unmatched", () => {
+  return {
+    modules: [...new Set(goldenFiles.map((file) => file.module))],
+    goldenFileCount: goldenFiles.length,
+    async generate() { plan = await generatePlan(testCase); },
+    expectModuleMatches(module: string) {
+      const moduleFiles = goldenFiles.filter((file) => file.module === module);
+      expect(moduleFiles.length).toBeGreaterThan(0);
+      for (const file of moduleFiles) {
+        const generated = plan.get(file.targetPath);
+        expect(generated, `${file.goldenPath} has no generated counterpart ${file.targetPath}`).toBeDefined();
+        const golden = readFileSync(join(repoRoot, "tests", "golden", testCase.tree, ...file.goldenPath.split("/")), "utf8");
+        expect(normalizeLineEndings(generated as string), file.goldenPath).toBe(normalizeLineEndings(golden));
+      }
+    },
+    expectNoUnmatchedFiles() {
       const unmatched = goldenFiles.filter((file) => !plan.has(file.targetPath)).map((file) => file.goldenPath);
       expect(unmatched).toEqual([]);
       const targets = goldenFiles.map((file) => file.targetPath);
       expect(new Set(targets).size).toBe(goldenFiles.length);
-    });
-  });
+    },
+  };
 }

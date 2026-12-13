@@ -14,9 +14,9 @@ const validators: Readonly<Record<string, SchemaValidator>> = {
 };
 
 export class ModelSchemaRegistry {
-  public async get(
+  public get(
     version: string,
-  ): Promise<object> {
+  ): object {
     const schema = schemas[version];
 
     if (!this.isSupported(version) || schema === undefined) {

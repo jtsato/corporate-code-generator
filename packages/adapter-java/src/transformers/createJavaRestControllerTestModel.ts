@@ -83,9 +83,9 @@ export function createJavaRestControllerTestModel(
   }
 
   const body = (values: readonly string[]): string => `{${entity.attributes
-    .map((attribute, index) => `\\"${attribute.name}\\":${values[index]}`)
+    .map((attribute, index) => String.raw`\"${attribute.name}\":${values[index]}`)
     .join(",")}}`;
-  const allValues = fields.map((field) => field.jsonLiteral.replaceAll('"', '\\"'));
+  const allValues = fields.map((field) => field.jsonLiteral.replaceAll('"', String.raw`\"`));
   const nonIdentifierOnly = allValues.map((value, index) => index === identifierIndex ? undefined : value);
 
   return {
@@ -114,7 +114,7 @@ export function createJavaRestControllerTestModel(
     createRequestBody: body(allValues),
     updateRequestBody: body(allValues),
     patchRequestBody: `{${entity.attributes
-      .map((attribute, index) => nonIdentifierOnly[index] === undefined ? undefined : `\\"${attribute.name}\\":${nonIdentifierOnly[index]}`)
+      .map((attribute, index) => nonIdentifierOnly[index] === undefined ? undefined : String.raw`\"${attribute.name}\":${nonIdentifierOnly[index]}`)
       .filter((entry) => entry !== undefined)
       .join(",")}}`,
   };

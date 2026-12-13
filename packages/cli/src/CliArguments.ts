@@ -80,8 +80,7 @@ export function parseGenerateOptions(args: readonly string[]): GenerateOptions {
     const option = args[index];
     if (option === "--dry-run") { dryRun = true; continue; }
     if (option === "--profile" || option === "--output" || option === "--module" || option === "--option") {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("-")) throw new Error(`Option '${option}' requires a value.`);
+      const value = optionValue(args, index, option);
       index += 1;
       if (option === "--profile") profileId = value;
       else if (option === "--output") outputDirectory = value;
@@ -93,6 +92,12 @@ export function parseGenerateOptions(args: readonly string[]): GenerateOptions {
   }
   if (profileId === undefined) throw new Error("Option '--profile' is required.");
   return { modelPath: resolve(process.cwd(), modelPath), profileId, moduleIds, optionAssignments, outputDirectory, dryRun };
+}
+
+function optionValue(args: readonly string[], optionIndex: number, option: string): string {
+  const value = args[optionIndex + 1];
+  if (value === undefined || value.startsWith("-")) throw new Error(`Option '${option}' requires a value.`);
+  return value;
 }
 
 /**
