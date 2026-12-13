@@ -24,7 +24,6 @@ import {
   ModelParser,
   ModelSchemaRegistry,
   ProfileResolver,
-  SchemaValidator,
   SchemaVersionDetector,
   SemanticValidator,
   TemplatePackResolver,
@@ -81,13 +80,9 @@ describe("Java entity generation", () => {
     const registry: ModelSchemaRegistry =
       new ModelSchemaRegistry();
 
-    const schema =
-      await registry.get(schemaVersion);
-
-    const schemaValidator: SchemaValidator =
-      new SchemaValidator(schema);
-
-    schemaValidator.validate(document);
+    registry
+      .getValidator(schemaVersion)
+      .validate(document);
 
     const parser: ModelParser =
       new ModelParser();

@@ -46,4 +46,16 @@ describe("ModelSchemaRegistry", () => {
       UnsupportedSchemaVersionError,
     );
   });
+
+  it("should return a precompiled validator for a supported schema", () => {
+    const validator = new ModelSchemaRegistry().getValidator("1.0");
+
+    expect(() => validator.validate({})).toThrow();
+  });
+
+  it("should reject a validator request for an unsupported schema version", () => {
+    expect(
+      () => new ModelSchemaRegistry().getValidator("99.0"),
+    ).toThrow(UnsupportedSchemaVersionError);
+  });
 });

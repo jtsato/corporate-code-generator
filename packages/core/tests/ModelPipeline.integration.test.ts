@@ -3,12 +3,11 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import modelSchema from "../src/schema/1.0/model.schema.json";
-
 import {
   ModelLoader,
   ModelParser,
   SchemaValidationError,
+  ModelSchemaRegistry,
   SchemaValidator,
   SemanticValidator,
 } from "../src/index.js";
@@ -26,7 +25,7 @@ describe("Application Model Pipeline", () => {
     const loader: ModelLoader = new ModelLoader(
       new InMemoryFileSystemReader().set(modelPath, readFileSync(modelPath, "utf8")),
     );
-    const validator: SchemaValidator = new SchemaValidator(modelSchema);
+    const validator: SchemaValidator = new ModelSchemaRegistry().getValidator("1.0");
     const parser: ModelParser = new ModelParser();
 
     const document = await loader.load(modelPath);
@@ -76,7 +75,7 @@ describe("Application Model Pipeline", () => {
     const loader: ModelLoader = new ModelLoader(
       new InMemoryFileSystemReader().set(modelPath, readFileSync(modelPath, "utf8")),
     );
-    const validator: SchemaValidator = new SchemaValidator(modelSchema);
+    const validator: SchemaValidator = new ModelSchemaRegistry().getValidator("1.0");
 
     const document = await loader.load(modelPath);
 

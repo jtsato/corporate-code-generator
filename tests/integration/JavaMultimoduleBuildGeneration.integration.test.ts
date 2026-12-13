@@ -9,7 +9,6 @@ import {
   ModelParser,
   ModelSchemaRegistry,
   ProfileResolver,
-  SchemaValidator,
   SchemaVersionDetector,
   SemanticValidator,
   TemplatePackResolver,
@@ -117,7 +116,7 @@ describe("Java multi-module generation", () => {
     const document = await new ModelLoader(new NodeFileSystemReader()).load(modelPath);
     const schemaVersion = new SchemaVersionDetector().detect(document);
     if (schemaVersion === undefined) throw new Error("Expected schema version.");
-    new SchemaValidator(await new ModelSchemaRegistry().get(schemaVersion)).validate(document);
+    new ModelSchemaRegistry().getValidator(schemaVersion).validate(document);
     const application = new ModelParser().parse(document);
     new SemanticValidator().validate(application);
     const profile = await new ProfileResolver(resolve(rootDirectory, "profiles"), new NodeFileSystemReader()).resolve("java-spring-clean-multimodule");

@@ -4,10 +4,10 @@ import {
   ModelLoader,
   ModelParser,
   ModelSchemaRegistry,
+  SchemaValidator,
   ModuleResolver,
   OptionResolver,
   ProfileResolver,
-  SchemaValidator,
   SchemaVersionDetector,
   SemanticValidator,
   TemplatePackResolver,
@@ -144,8 +144,7 @@ export class GenerateCommand {
     const document = await new ModelLoader(this.fileSystemReader).load(modelPath);
     const schemaVersion = new SchemaVersionDetector().detect(document);
     if (schemaVersion === undefined) throw new CliUsageError("Model schema version is missing.");
-    const schema = await new ModelSchemaRegistry().get(schemaVersion);
-    const schemaValidator: SchemaValidator = new SchemaValidator(schema);
+    const schemaValidator: SchemaValidator = new ModelSchemaRegistry().getValidator(schemaVersion);
     schemaValidator.validate(document);
     const application = new ModelParser().parse(document);
     new SemanticValidator().validate(application);

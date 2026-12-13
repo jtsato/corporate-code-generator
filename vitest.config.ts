@@ -81,6 +81,7 @@ export default defineConfig({
       },
       exclude: [
         "**/dist/**",
+        "packages/core/src/schema/**/*.validator.ts",
         "**/node_modules/**",
         "**/*.d.ts",
         "tests/golden/**",

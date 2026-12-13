@@ -8,10 +8,11 @@ This document centralizes validation commands and policies. It describes availab
 | --- | --- | --- |
 | TypeScript typecheck | `npm run typecheck` | Validate TypeScript project references. |
 | Architecture lint | `npm run lint` | Enforce the package dependency direction ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)). |
-| Build | `npm run build` | Compile all TypeScript project references. |
+| Build | `npm run build` | Compile all TypeScript project references, then precompile every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)); the `.njk` files stay the source of truth and an edited template is recompiled from source. |
+| Schema validator drift | `npm run generate:schema-validator && git diff --exit-code -- packages/core/src/schema` | Regenerate the standalone model schema validator; it must match the committed file. `ModelSchemaValidator.drift.test.ts` enforces the same in `npm test`. |
 | Default tests | `npm test` | Run the Vitest `unit` project. The 31 toolchain smokes (Maven, Docker, npm registry) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
 | Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 94, branches 86, functions 96, lines 95); raise them when coverage improves, never lower them to make a change pass. |
-| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. |
+| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. Cases: `validate`, `--help` and five `generate --dry-run` profiles. |
 | Whitespace diff check | `git diff --check` | Detect trailing whitespace and whitespace errors in the diff. |
 
 `npm run lint` is an architecture gate, not a style gate ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)): it enforces the package dependency direction with `no-restricted-imports` over `packages/*/src`, and carries no stylistic or type-aware rules. There is still no declared Prettier, style lint, or end-to-end script. Do not invent those gates.

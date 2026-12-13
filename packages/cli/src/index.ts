@@ -2,8 +2,6 @@
 
 import { resolve } from "node:path";
 
-import { ValidateCommand } from "./commands/ValidateCommand.js";
-import { GenerateCommand } from "./commands/GenerateCommand.js";
 import type { GenerateOptions } from "./commands/GenerateOptions.js";
 
 async function main(): Promise<void> {
@@ -51,6 +49,8 @@ async function executeValidate(
     return;
   }
 
+  // Loaded on demand so `--help` and usage errors do not pay for the command graph.
+  const { ValidateCommand } = await import("./commands/ValidateCommand.js");
   const command = new ValidateCommand();
 
   const result = await command.execute(
@@ -63,6 +63,7 @@ async function executeValidate(
 async function executeGenerate(args: readonly string[]): Promise<void> {
   try {
     const options = parseGenerateOptions(args);
+    const { GenerateCommand } = await import("./commands/GenerateCommand.js");
     process.exitCode = await new GenerateCommand().execute(options);
   } catch (error) {
     console.error(`Error CLI001: ${error instanceof Error ? error.message : "Invalid command usage."}`);

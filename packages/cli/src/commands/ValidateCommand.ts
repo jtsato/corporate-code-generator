@@ -3,8 +3,8 @@ import {
   ModelLoader,
   ModelParser,
   ModelSchemaRegistry,
-  SchemaValidationError,
   SchemaValidator,
+  SchemaValidationError,
   SchemaVersionDetector,
   SemanticValidationError,
   SemanticValidator,
@@ -51,11 +51,8 @@ export class ValidateCommand {
         throw new MissingSchemaVersionError();
       }
 
-      const schema =
-        await schemaRegistry.get(schemaVersion);
-
       const schemaValidator: SchemaValidator =
-        new SchemaValidator(schema);
+        schemaRegistry.getValidator(schemaVersion);
 
       schemaValidator.validate(document);
 

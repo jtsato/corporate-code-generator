@@ -95,3 +95,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [095](ADR-095-nestjs-multimodule-variant.md) | NestJS Multi-Module Variant | Accepted — milestone 7.29 release-complete | Milestone 7.29 | 014 (mirrors), 057, 086 | Not recorded |
 | [096](ADR-096-architecture-lint-gate.md) | Architecture Lint Gate | Accepted — maintenance sweep item 12; its Core filesystem deviations were closed by ADR-097 | Not recorded | Not recorded | Not recorded |
 | [097](ADR-097-core-filesystem-port.md) | Core Filesystem Port | Accepted — round 2, item A | Not recorded | Not recorded | Not recorded |
+| [098](ADR-098-startup-performance.md) | Start-up and Generation Performance | Accepted — round 2, item B | Not recorded | Not recorded | Not recorded |
