@@ -476,4 +476,37 @@ describe("JavaSpringCleanMultimoduleCoreArtifactProducer", () => {
     expect(nullArguments.every((argument) => argument === null)).toBe(true);
     expect(auditedValidationTest?.model).not.toHaveProperty("audited");
   });
+
+  it("rejects a request without an application namespace", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const request = buildRequest();
+
+    expect(() => producer.produce({ ...request, application: { ...request.application, namespace: undefined } }))
+      .toThrow("Java generation requires an application namespace.");
+  });
+
+  it("rejects an entity without exactly one identifier attribute", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const request = buildRequest();
+    const [entity] = request.application.entities;
+
+    expect(() => producer.produce({
+      ...request,
+      application: {
+        ...request.application,
+        entities: [{ ...entity!, attributes: entity!.attributes.map((attribute) => ({ ...attribute, identifier: false })) }],
+      },
+    })).toThrow("Cannot generate find-by-id use case for entity 'Wallet' without exactly one identifier attribute.");
+  });
+
+  it("rejects an entity without a non-identifier attribute for the PATCH use case", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const request = buildRequest();
+    const [entity] = request.application.entities;
+
+    expect(() => producer.produce({
+      ...request,
+      application: { ...request.application, entities: [{ ...entity!, attributes: [entity!.attributes[0]!] }] },
+    })).toThrow("Cannot generate PATCH use case for entity 'Wallet' without a non-identifier attribute.");
+  });
 });
