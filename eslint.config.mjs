@@ -80,19 +80,8 @@ const coreBase = {
 const fsPaths = NODE_FS.map((name) => ({
   name,
   message:
-    "Core must not use the filesystem directly; accept an abstraction. Existing loaders are listed as deviations in ADR-096.",
+    "Core must not use the filesystem directly; depend on the FileSystemReader port (ADR-097).",
 }));
-
-// Known deviations (ADR-096): these loaders read files with node:fs/promises.
-// The list may shrink; it must not grow.
-const CORE_FS_DEVIATIONS = [
-  "packages/core/src/parser/ModelLoader.ts",
-  "packages/core/src/profiles/ProfileLoader.ts",
-  "packages/core/src/profiles/ProfileResolver.ts",
-  "packages/core/src/schema/ModelSchemaRegistry.ts",
-  "packages/core/src/template-packs/TemplatePackLoader.ts",
-  "packages/core/src/template-packs/TemplatePackResolver.ts",
-];
 
 const adapterRules = restrict({
   patterns: [nunjucks, onlyCoreAmongWorkspace(), relativeEscape],
@@ -118,10 +107,6 @@ export default tseslint.config(
   {
     files: ["packages/core/src/**/*.ts"],
     rules: restrict({ paths: [...coreBase.paths, ...fsPaths], patterns: coreBase.patterns }),
-  },
-  {
-    files: CORE_FS_DEVIATIONS,
-    rules: restrict(coreBase),
   },
   {
     files: ["packages/adapter-java/src/**/*.ts", "packages/adapter-nestjs/src/**/*.ts"],

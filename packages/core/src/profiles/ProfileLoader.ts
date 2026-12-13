@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-
 import { parse } from "yaml";
 
+import type { FileSystemReader } from "../io/FileSystemReader.js";
 import type {
   Module,
 } from "./Module.js";
@@ -18,8 +17,10 @@ import {
 } from "./ProfileValidationError.js";
 
 export class ProfileLoader {
+  public constructor(private readonly reader: FileSystemReader) {}
+
   public async load(path: string): Promise<Profile> {
-    const content = await readFile(path, "utf8");
+    const content = await this.reader.readText(path);
     const document: unknown = parse(content);
 
     return parseProfile(document);

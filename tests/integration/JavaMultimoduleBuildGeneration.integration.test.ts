@@ -9,11 +9,11 @@ import {
   ModelParser,
   ModelSchemaRegistry,
   ProfileResolver,
-  SchemaValidator,
   SchemaVersionDetector,
   SemanticValidator,
   TemplatePackResolver,
 } from "@corporate-code-generator/core";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
 import { JavaSpringCleanMultimoduleBuildArtifactProducer } from "@corporate-code-generator/adapter-java";
 import { JavaSpringCleanMultimoduleConfigurationArtifactProducer } from "@corporate-code-generator/adapter-java";
 import { JavaSpringCleanMultimoduleCoreArtifactProducer } from "@corporate-code-generator/adapter-java";
@@ -25,9 +25,9 @@ const rootDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..
 
 describe("Java multi-module generation", () => {
   it("renders composite active uniqueness constraints and conflict predicates", async () => {
-    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles")).resolve("java-spring-clean-multimodule");
+    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles"), new NodeFileSystemReader()).resolve("java-spring-clean-multimodule");
     const modules = new ModuleResolver().resolveAll(profile.modules);
-    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs")).resolve(profile.templatePack);
+    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs"), new NodeFileSystemReader()).resolve(profile.templatePack);
     const plan = await new GenerationPlanner(
       new NunjucksTemplateEngine([resolvedPack.directory]),
       new JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer(),
@@ -60,9 +60,9 @@ describe("Java multi-module generation", () => {
   });
 
   it("preserves createdAt across update only when the entity is audited", async () => {
-    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles")).resolve("java-spring-clean-multimodule");
+    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles"), new NodeFileSystemReader()).resolve("java-spring-clean-multimodule");
     const modules = new ModuleResolver().resolveAll(profile.modules);
-    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs")).resolve(profile.templatePack);
+    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs"), new NodeFileSystemReader()).resolve(profile.templatePack);
     const buildPlan = async (audited: boolean) => new GenerationPlanner(
       new NunjucksTemplateEngine([resolvedPack.directory]),
       new JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer(),
@@ -113,15 +113,15 @@ describe("Java multi-module generation", () => {
 
   it("renders the one hundred and sixty-eight complete Maven reactor artifacts", async () => {
     const modelPath = resolve(rootDirectory, "examples", "wallet-service", "model.yaml");
-    const document = await new ModelLoader().load(modelPath);
+    const document = await new ModelLoader(new NodeFileSystemReader()).load(modelPath);
     const schemaVersion = new SchemaVersionDetector().detect(document);
     if (schemaVersion === undefined) throw new Error("Expected schema version.");
-    new SchemaValidator(await new ModelSchemaRegistry().get(schemaVersion)).validate(document);
+    new ModelSchemaRegistry().getValidator(schemaVersion).validate(document);
     const application = new ModelParser().parse(document);
     new SemanticValidator().validate(application);
-    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles")).resolve("java-spring-clean-multimodule");
+    const profile = await new ProfileResolver(resolve(rootDirectory, "profiles"), new NodeFileSystemReader()).resolve("java-spring-clean-multimodule");
     const modules = new ModuleResolver().resolveAll(profile.modules);
-    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs")).resolve(profile.templatePack);
+    const resolvedPack = await new TemplatePackResolver(resolve(rootDirectory, "template-packs"), new NodeFileSystemReader()).resolve(profile.templatePack);
     const buildPlan = await new GenerationPlanner(
       new NunjucksTemplateEngine([resolvedPack.directory]),
       new JavaSpringCleanMultimoduleBuildArtifactProducer(),

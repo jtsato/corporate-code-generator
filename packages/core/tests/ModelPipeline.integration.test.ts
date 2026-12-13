@@ -1,16 +1,17 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
-
-import modelSchema from "../schemas/1.0/model.schema.json";
 
 import {
   ModelLoader,
   ModelParser,
   SchemaValidationError,
+  ModelSchemaRegistry,
   SchemaValidator,
   SemanticValidator,
 } from "../src/index.js";
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
 
 describe("Application Model Pipeline", () => {
   it("should load, validate and parse the wallet service model", async () => {
@@ -21,8 +22,10 @@ describe("Application Model Pipeline", () => {
       ),
     );
 
-    const loader: ModelLoader = new ModelLoader();
-    const validator: SchemaValidator = new SchemaValidator(modelSchema);
+    const loader: ModelLoader = new ModelLoader(
+      new InMemoryFileSystemReader().set(modelPath, readFileSync(modelPath, "utf8")),
+    );
+    const validator: SchemaValidator = new ModelSchemaRegistry().getValidator("1.0");
     const parser: ModelParser = new ModelParser();
 
     const document = await loader.load(modelPath);
@@ -69,8 +72,10 @@ describe("Application Model Pipeline", () => {
       new URL("./fixtures/invalid-model.yaml", import.meta.url),
     );
 
-    const loader: ModelLoader = new ModelLoader();
-    const validator: SchemaValidator = new SchemaValidator(modelSchema);
+    const loader: ModelLoader = new ModelLoader(
+      new InMemoryFileSystemReader().set(modelPath, readFileSync(modelPath, "utf8")),
+    );
+    const validator: SchemaValidator = new ModelSchemaRegistry().getValidator("1.0");
 
     const document = await loader.load(modelPath);
 

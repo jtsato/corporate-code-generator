@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { parse } from "yaml";
 
+import type { FileSystemReader } from "../io/FileSystemReader.js";
 import {
   validateOutputPattern,
 } from "../generation/OutputPathResolver.js";
@@ -11,8 +11,10 @@ import {
 } from "./TemplatePackValidationError.js";
 
 export class TemplatePackLoader {
+  public constructor(private readonly reader: FileSystemReader) {}
+
   public async load(path: string): Promise<TemplatePack> {
-    const content = await readFile(path, "utf8");
+    const content = await this.reader.readText(path);
     const document: unknown = parse(content);
 
     return parseTemplatePack(document);

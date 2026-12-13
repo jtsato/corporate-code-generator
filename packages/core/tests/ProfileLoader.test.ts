@@ -11,9 +11,15 @@ import {
   ProfileValidationError,
 } from "../src/index.js";
 
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
+
+const reader = InMemoryFileSystemReader.fromDirectory(
+  fileURLToPath(new URL("./fixtures/profiles", import.meta.url)),
+);
+
 describe("ProfileLoader", () => {
   it("should load a valid declarative profile", async () => {
-    const loader = new ProfileLoader();
+    const loader = new ProfileLoader(reader);
     const profile = await loader.load(fixturePath("valid-profile.yaml"));
 
     expect(profile).toEqual({
@@ -45,7 +51,7 @@ describe("ProfileLoader", () => {
   });
 
   it("should reject an invalid profile manifest", async () => {
-    const loader = new ProfileLoader();
+    const loader = new ProfileLoader(reader);
 
     await expect(loader.load(fixturePath("invalid-profile.yaml")))
       .rejects.toBeInstanceOf(ProfileValidationError);
@@ -74,7 +80,7 @@ describe("ProfileLoader", () => {
     // else: a profile that declares an option nobody could satisfy is a defect
     // in the profile, not a run-time surprise for whoever generates from it.
     try {
-      await new ProfileLoader().load(fixturePath("invalid-options-profile.yaml"));
+      await new ProfileLoader(reader).load(fixturePath("invalid-options-profile.yaml"));
       expect.fail("Expected profile validation to fail.");
     } catch (error) {
       expect((error as ProfileValidationError).issues).toEqual([

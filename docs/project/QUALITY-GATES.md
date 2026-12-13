@@ -8,13 +8,26 @@ This document centralizes validation commands and policies. It describes availab
 | --- | --- | --- |
 | TypeScript typecheck | `npm run typecheck` | Validate TypeScript project references. |
 | Architecture lint | `npm run lint` | Enforce the package dependency direction ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)). |
-| Build | `npm run build` | Compile all TypeScript project references. |
+| Build | `npm run build` | Compile all TypeScript project references, then precompile every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)); the `.njk` files stay the source of truth and an edited template is recompiled from source. |
+| Schema validator drift | `npm run generate:schema-validator && git diff --exit-code -- packages/core/src/schema` | Regenerate the standalone model schema validator; it must match the committed file. `ModelSchemaValidator.drift.test.ts` enforces the same in `npm test`. |
 | Default tests | `npm test` | Run the Vitest `unit` project. The 31 toolchain smokes (Maven, Docker, npm registry) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
-| Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 94, branches 86, functions 96, lines 95); raise them when coverage improves, never lower them to make a change pass. |
-| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. |
+| Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 97, branches 90, functions 99, lines 98); raise them when coverage improves, never lower them to make a change pass. |
+| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. Cases: `validate`, `--help` and five `generate --dry-run` profiles. |
+| Mutation testing | `npm run mutation` | Stryker over `packages/*/src`. Fails (non-zero exit) below the break threshold in `stryker.config.json` (`high` 95, `low` 90, `break` 85). Roughly 24 minutes, so it runs in the weekly `mutation-testing.yml` workflow, not in the per-push gates. See [Mutation testing](#mutation-testing). |
 | Whitespace diff check | `git diff --check` | Detect trailing whitespace and whitespace errors in the diff. |
 
 `npm run lint` is an architecture gate, not a style gate ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)): it enforces the package dependency direction with `no-restricted-imports` over `packages/*/src`, and carries no stylistic or type-aware rules. There is still no declared Prettier, style lint, or end-to-end script. Do not invent those gates.
+
+## Mutation testing
+
+`npm run mutation` runs Stryker (`stryker.config.json`) against `packages/*/src/**/*.ts` and needs no prior `npm run build`.
+
+- Threshold: `thresholds` is `{ high: 95, low: 90, break: 85 }`. A final score below `break` makes the run exit non-zero, and the weekly `.github/workflows/mutation-testing.yml` fails with it. Stryker counts timed-out mutants as detected, and timeouts vary with machine load (507 of 7256 at the last measurement), so `break` is set from the score with timeouts counted as undetected (6243 killed of 7256, 86.04%), rounded down, minus one point. Timed-out mutants flipping to survivors between runs therefore cannot fail the gate on their own. After the first green CI run, raise `break` to that run's score with timeouts counted as undetected, rounded down, minus one. Raise `break` when that score improves; never lower it to make a change pass.
+- Separate Vitest config: Stryker uses `vitest.stryker.config.ts`, not the root `vitest.config.ts`. Workspace packages import each other as `@corporate-code-generator/*`, which Node resolves to `dist/`; a mutant in `src/` would never be seen by a test that loads `dist/`. The Stryker config aliases those imports to each package's `src/index.ts`, so mutants are exercised and no build is needed (the weekly workflow runs `npm ci --ignore-scripts` only). Under it the Nunjucks engine uses its source-compile fallback because no precompiled templates exist. Normal `npm test` keeps using the built packages.
+- Test selection: `packages/*/tests/**/*.test.ts` and `tests/integration/**/*.test.ts`. Smoke suites are excluded: they spawn the built CLI or an external toolchain, so they cannot observe a mutated source.
+- Golden integration tests: `tests/integration/golden/*.golden.integration.test.ts` generate each of the six golden trees in-process through `GenerateCommand` (a capturing writer, no filesystem writes) and compare every file in the tree with the planned content, one test per golden module directory plus a check that no golden file is unmatched. They also run in `npm test`. This is what exercises the producers and templates under mutation, which unit tests alone barely reach.
+- `disableTypeChecks` is limited to `packages/*/src/**/*.ts`. Stryker's default would also prepend `// @ts-nocheck` to the `.ts` files inside `tests/golden`, corrupting the goldens in the sandbox.
+- Exclusion policy: the generated `packages/core/src/schema/**/*.validator.ts` is excluded from `mutate` because it is machine output guarded by the drift test. No mutator is excluded globally and `ignoreStatic` is not used. An inline `// Stryker disable next-line <Mutator>: <reason>` is allowed only for a proven equivalent mutant, with the reason; there are currently none.
 
 ## Smoke command families
 

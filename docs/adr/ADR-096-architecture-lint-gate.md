@@ -39,6 +39,10 @@ package.
 
 ### Known deviations
 
+> Closed by [ADR-097](ADR-097-core-filesystem-port.md): the six files below now
+> use the `FileSystemReader` port and the deviation list was removed from the
+> lint configuration. The text below is the historical record.
+
 Core currently reads files with `node:fs/promises` in six loaders. Changing
 production code is outside this decision, so the filesystem restriction is
 scoped to exclude exactly these files, and applies to every other file in

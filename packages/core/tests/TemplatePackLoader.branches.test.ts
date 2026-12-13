@@ -1,13 +1,12 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   TemplatePackLoader,
   TemplatePackValidationError,
 } from "../src/index.js";
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
 
 const validTemplate = [
   "  - id: t1",
@@ -17,22 +16,19 @@ const validTemplate = [
 ].join("\n");
 
 describe("TemplatePackLoader structural validation branches", () => {
-  let directory: string;
+  const directory = join("virtual", "ccg-template-pack-loader-");
+  let reader: InMemoryFileSystemReader;
 
-  beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), "ccg-template-pack-loader-"));
-  });
-
-  afterEach(async () => {
-    await rm(directory, { recursive: true, force: true });
+  beforeEach(() => {
+    reader = new InMemoryFileSystemReader();
   });
 
   async function issuesFor(manifest: string) {
     const path = join(directory, "manifest.yaml");
-    await writeFile(path, manifest, "utf8");
+    reader.set(path, manifest);
 
     try {
-      await new TemplatePackLoader().load(path);
+      await new TemplatePackLoader(reader).load(path);
     } catch (error) {
       expect(error).toBeInstanceOf(TemplatePackValidationError);
       return error as TemplatePackValidationError;
@@ -43,13 +39,12 @@ describe("TemplatePackLoader structural validation branches", () => {
 
   it("loads an extends reference", async () => {
     const path = join(directory, "manifest.yaml");
-    await writeFile(
+    reader.set(
       path,
       `id: derived\nversion: 1.0.0\nextends:\n  id: base\n  version: 2.0.0\ntemplates:\n${validTemplate}\n`,
-      "utf8",
     );
 
-    const pack = await new TemplatePackLoader().load(path);
+    const pack = await new TemplatePackLoader(reader).load(path);
 
     expect(pack.extends).toEqual({ id: "base", version: "2.0.0" });
     expect(pack.templates).toHaveLength(1);

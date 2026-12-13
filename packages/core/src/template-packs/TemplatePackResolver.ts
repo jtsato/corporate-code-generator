@@ -1,6 +1,6 @@
-import { access } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { FileSystemReader } from "../io/FileSystemReader.js";
 import { TemplatePackLoader } from "./TemplatePackLoader.js";
 import type { ResolvedTemplatePack } from "./ResolvedTemplatePack.js";
 import {
@@ -10,7 +10,8 @@ import {
 export class TemplatePackResolver {
   public constructor(
     private readonly templatePacksDirectory: string,
-    private readonly templatePackLoader: TemplatePackLoader = new TemplatePackLoader(),
+    private readonly reader: FileSystemReader,
+    private readonly templatePackLoader: TemplatePackLoader = new TemplatePackLoader(reader),
   ) {}
 
   public async resolve(
@@ -27,9 +28,7 @@ export class TemplatePackResolver {
     }
     const manifestPath = join(this.templatePacksDirectory, id, "manifest.yaml");
 
-    try {
-      await access(manifestPath);
-    } catch {
+    if (!(await this.reader.exists(manifestPath))) {
       throw new TemplatePackResolutionError(
         "TEMPLATE001",
         `Template pack '${id}' was not found.`,

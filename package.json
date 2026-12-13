@@ -15,8 +15,8 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc --build",
-    "clean": "tsc --build --clean",
+    "build": "tsc --build && node packages/template-engine-nunjucks/scripts/precompile-templates.mjs",
+    "clean": "tsc --build --clean && node -e \"require('node:fs').rmSync('packages/template-engine-nunjucks/dist/precompiled',{recursive:true,force:true})\"",
     "typecheck": "tsc --build --pretty",
     "lint": "eslint \"packages/*/src/**/*.ts\"",
     "test": "vitest run --project unit",
@@ -64,7 +64,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --project unit",
     "mutation": "stryker run",
-    "bench": "node scripts/bench-generate.mjs"
+    "bench": "node scripts/bench-generate.mjs",
+    "generate:schema-validator": "node packages/core/scripts/generate-schema-validator.mjs"
   },
   "engines": {
     "node": ">=22.13"

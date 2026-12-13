@@ -11,9 +11,15 @@ import {
   TemplatePackValidationError,
 } from "../src/index.js";
 
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
+
+const reader = InMemoryFileSystemReader.fromDirectory(
+  fileURLToPath(new URL("./fixtures/template-packs", import.meta.url)),
+);
+
 describe("TemplatePackLoader", () => {
   it("should load a valid template pack manifest", async () => {
-    const loader = new TemplatePackLoader();
+    const loader = new TemplatePackLoader(reader);
     const pack = await loader.load(fixturePath("valid-pack/manifest.yaml"));
 
     expect(pack).toEqual({
@@ -31,14 +37,14 @@ describe("TemplatePackLoader", () => {
   });
 
   it("should reject structural template pack issues", async () => {
-    const loader = new TemplatePackLoader();
+    const loader = new TemplatePackLoader(reader);
 
     await expect(loader.load(fixturePath("invalid-pack/manifest.yaml")))
       .rejects.toBeInstanceOf(TemplatePackValidationError);
   });
 
   it("should reject duplicate template identifiers with TEMPLATE005", async () => {
-    const loader = new TemplatePackLoader();
+    const loader = new TemplatePackLoader(reader);
 
     try {
       await loader.load(fixturePath("duplicate-pack/manifest.yaml"));
@@ -52,7 +58,7 @@ describe("TemplatePackLoader", () => {
   });
 
   it("should reject a template traversal path", async () => {
-    const loader = new TemplatePackLoader();
+    const loader = new TemplatePackLoader(reader);
 
     await expect(loader.load(fixturePath("traversal-pack/manifest.yaml")))
       .rejects.toBeInstanceOf(TemplatePackValidationError);

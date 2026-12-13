@@ -1,26 +1,23 @@
-import Ajv2020Module from "ajv/dist/2020.js";
-import type {
-  ErrorObject,
-  ValidateFunction,
-} from "ajv";
+import type { ErrorObject } from "ajv";
 
 import type { ApplicationModelDocument } from "../model/document/ApplicationModelDocument.js";
 import { SchemaValidationError } from "./SchemaValidationError.js";
 
-const Ajv2020 = Ajv2020Module.default;
+/**
+ * A compiled schema validator in Ajv's calling convention: it returns whether
+ * the data is valid and leaves the failures in `errors`. It is produced at
+ * build time from the JSON schema (see `generate:schema-validator`), so no
+ * schema compilation happens at runtime.
+ */
+export type CompiledSchemaValidator =
+  ((data: unknown) => boolean) & {
+    errors?: readonly ErrorObject[] | null;
+  };
 
 export class SchemaValidator {
-  private readonly validateModel: ValidateFunction<ApplicationModelDocument>;
-
-  public constructor(schema: object) {
-    const ajv = new Ajv2020({
-      allErrors: true,
-      strict: true,
-    });
-
-    this.validateModel =
-      ajv.compile<ApplicationModelDocument>(schema);
-  }
+  public constructor(
+    private readonly validateModel: CompiledSchemaValidator,
+  ) {}
 
   public validate(
     document: unknown,

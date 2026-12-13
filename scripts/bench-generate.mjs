@@ -24,7 +24,10 @@ if (!existsSync(cli)) {
   process.exit(1);
 }
 
+// Each case is [profile, model, extra args, optional raw argv override].
 const cases = [
+  ["validate", "examples/wallet-service/model.yaml", [], ["validate", "examples/wallet-service/model.yaml"]],
+  ["--help", "", [], ["--help"]],
   ["java-spring-clean", "examples/wallet-service/model.yaml", []],
   ["java-spring-clean-multimodule", "examples/wallet-service/model.yaml", []],
   ["nestjs-clean-architecture", "examples/nestjs-wallet-service/model.yaml", []],
@@ -49,8 +52,10 @@ const median = (values) => {
 };
 
 console.log(`iterations: ${iterations}`);
-for (const [profile, model, extra] of cases) {
-  const args = [cli, "generate", model, "--profile", profile, ...extra, "--dry-run"];
+for (const [profile, model, extra, rawArgs] of cases) {
+  const args = rawArgs
+    ? [cli, ...rawArgs]
+    : [cli, "generate", model, "--profile", profile, ...extra, "--dry-run"];
   const samples = [];
   // One untimed warm-up run so filesystem caches do not skew the first sample.
   for (let index = 0; index <= iterations; index += 1) {

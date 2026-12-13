@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import modelSchema from "../schemas/1.0/model.schema.json";
-
 import {
+  ModelSchemaRegistry,
   SchemaValidationError,
-  SchemaValidator,
 } from "../src/index.js";
 
 describe("SchemaValidator", () => {
-  const validator = new SchemaValidator(modelSchema);
+  const validator = new ModelSchemaRegistry().getValidator("1.0");
 
   it("should accept a structurally valid application model", () => {
     const document: unknown = {

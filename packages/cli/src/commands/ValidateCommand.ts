@@ -3,25 +3,31 @@ import {
   ModelLoader,
   ModelParser,
   ModelSchemaRegistry,
-  SchemaValidationError,
   SchemaValidator,
+  SchemaValidationError,
   SchemaVersionDetector,
   SemanticValidationError,
   SemanticValidator,
   UnsupportedSchemaVersionError,
 } from "@corporate-code-generator/core";
+import type { FileSystemReader } from "@corporate-code-generator/core";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
 
 export interface ValidateCommandResult {
   readonly exitCode: number;
 }
 
 export class ValidateCommand {
+  public constructor(
+    private readonly fileSystemReader: FileSystemReader = new NodeFileSystemReader(),
+  ) {}
+
   public async execute(
     modelPath: string,
   ): Promise<ValidateCommandResult> {
     try {
       const loader: ModelLoader =
-        new ModelLoader();
+        new ModelLoader(this.fileSystemReader);
 
       const parser: ModelParser =
         new ModelParser();
@@ -45,11 +51,8 @@ export class ValidateCommand {
         throw new MissingSchemaVersionError();
       }
 
-      const schema =
-        await schemaRegistry.get(schemaVersion);
-
       const schemaValidator: SchemaValidator =
-        new SchemaValidator(schema);
+        schemaRegistry.getValidator(schemaVersion);
 
       schemaValidator.validate(document);
 
