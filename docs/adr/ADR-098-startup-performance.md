@@ -113,6 +113,9 @@ All three sub-items passed the 10% gate on at least one case (B2a: `validate`
 
 ## Consequences
 
+- Precompiled keys embed the absolute template path. If the runtime path differs from the build path, for example by Windows drive-letter case, every lookup misses and templates compile from source: output is unchanged, only the speed-up is lost.
+- Because commands are imported lazily, a failure to load a command module is reported through the CLI's usage-error path (`CLI001`) instead of crashing at start-up.
+
 - Changing `model.schema.json` requires `npm run generate:schema-validator`;
   the drift test and a `git diff --exit-code` after the generator catch a
   forgotten regeneration.
