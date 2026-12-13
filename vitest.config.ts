@@ -1,8 +1,11 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
-// Smoke suites that drive an external toolchain (Maven, Docker, or the npm
-// registry for generated NestJS projects). They are excluded from the default
-// `unit` project and run through their own `npm run smoke:*` scripts.
+// Smoke suites excluded from the default `unit` project because they require an
+// external toolchain (Maven, Docker, or the npm registry for generated NestJS
+// projects). They run through their own `npm run smoke:*` scripts. This is the
+// list that used to be repeated as --exclude flags in package.json. The
+// rest-filter and querydsl-filter smokes also use Maven when it is installed
+// but skip without it, so they stay in `unit`.
 const toolchainSmokes = [
   "tests/smoke/maven-compile.smoke.test.ts",
   "tests/smoke/java-multimodule-maven-compile.smoke.test.ts",

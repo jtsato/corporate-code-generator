@@ -93,10 +93,14 @@ describe("NodeFileWriter error paths", () => {
         root,
       );
 
+      expect(await readFile(join(root, "a", "b", "c", "new.txt"), "utf8")).toBe("n");
+      expect(await readFile(join(root, "a", "keep.txt"), "utf8")).toBe("keep");
+
       await expect(new NodeFileWriter().write(
         malformed([{ kind: "CREATE", targetPath: "a/b/c/new.txt", content: "n" }]),
         root,
       )).rejects.toMatchObject({ code: "IO002" });
+      expect(await readFile(join(root, "a", "b", "c", "new.txt"), "utf8")).toBe("n");
     });
   });
 });

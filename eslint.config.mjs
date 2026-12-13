@@ -4,16 +4,22 @@ import tseslint from "typescript-eslint";
 
 const WORKSPACE = "@corporate-code-generator";
 
-const NODE_FS = ["fs", "node:fs", "fs/promises", "node:fs/promises"];
+const NODE_FS = [
+  "fs",
+  "node:fs",
+  "fs/promises",
+  "node:fs/promises",
+  "fs-extra",
+  "graceful-fs",
+];
 const CHILD_PROCESS = ["child_process", "node:child_process"];
 const FRAMEWORKS = [
+  "@nestjs",
   "commander",
   "yargs",
   "cac",
   "clipanion",
   "@oclif/core",
-  "@nestjs/core",
-  "@nestjs/common",
   "typeorm",
   "express",
 ];
@@ -23,14 +29,18 @@ const message = (what) => ({ message: what });
 // A relative import must never reach into another package, whether through
 // its source tree, its build output, or the `packages` directory itself.
 const relativeEscape = {
-  regex: "^(\\.\\./)+[^/]+/(src|dist)(/|$)|(^|/)packages/",
+  regex:
+    "^(\\.\\./)+[^/]+/(src|dist)(/|$)|(^|/)packages/|(^|/)\\.\\./(core|adapter-java|adapter-nestjs|cli|template-engine-nunjucks|file-writer-node)(/|$)",
   message:
     "Relative imports must not escape the package; depend on the package name and declare it in package.json.",
 };
 
-const nunjucks = [
-  { name: "nunjucks", ...message("Only template-engine-nunjucks may depend on nunjucks.") },
-];
+// Patterns rather than exact names, so deep subpaths such as
+// "nunjucks/src/environment" are rejected as well.
+const nunjucks = {
+  group: ["nunjucks", "nunjucks/*"],
+  ...message("Only template-engine-nunjucks may depend on nunjucks."),
+};
 
 /** Workspace packages other than the allowed ones are forbidden. */
 function onlyCoreAmongWorkspace() {
@@ -48,17 +58,17 @@ function restrict({ paths = [], patterns = [] }) {
 
 const coreBase = {
   paths: [
-    ...nunjucks,
     ...CHILD_PROCESS.map((name) => ({
       name,
       message: "Core must not spawn processes.",
     })),
-    ...FRAMEWORKS.map((name) => ({
-      name,
-      message: "Core must not depend on a CLI or framework package.",
-    })),
   ],
   patterns: [
+    nunjucks,
+    {
+      group: FRAMEWORKS.flatMap((name) => [name, `${name}/*`]),
+      message: "Core must not depend on a CLI or framework package.",
+    },
     {
       group: [`${WORKSPACE}/*`],
       message: "Core must not depend on any other workspace package.",
@@ -85,8 +95,7 @@ const CORE_FS_DEVIATIONS = [
 ];
 
 const adapterRules = restrict({
-  paths: nunjucks,
-  patterns: [onlyCoreAmongWorkspace(), relativeEscape],
+  patterns: [nunjucks, onlyCoreAmongWorkspace(), relativeEscape],
 });
 
 export default tseslint.config(

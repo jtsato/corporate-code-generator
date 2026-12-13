@@ -29,10 +29,10 @@ The rule set, per package:
 
 | Package | Forbidden |
 | --- | --- |
-| `core` | Every `@corporate-code-generator/*` package; `nunjucks`; `fs`, `node:fs`, `fs/promises`, `node:fs/promises`; `child_process`, `node:child_process`; CLI and framework packages (`commander`, `yargs`, `cac`, `clipanion`, `@oclif/core`, `@nestjs/core`, `@nestjs/common`, `typeorm`, `express`). |
-| `adapter-java`, `adapter-nestjs` | Every workspace package except `@corporate-code-generator/core`; `nunjucks`. |
+| `core` | Every `@corporate-code-generator/*` package; `nunjucks` and its subpaths; `fs`, `node:fs`, `fs/promises`, `node:fs/promises`, `fs-extra`, `graceful-fs`; `child_process`, `node:child_process`; CLI and framework packages and their subpaths (`@nestjs/*`, `commander`, `yargs`, `cac`, `clipanion`, `@oclif/core`, `typeorm`, `express`). |
+| `adapter-java`, `adapter-nestjs` | Every workspace package except `@corporate-code-generator/core`; `nunjucks` and its subpaths. |
 | `template-engine-nunjucks`, `file-writer-node` | Every workspace package except `@corporate-code-generator/core`. |
-| all four rows above | Relative imports that reach into another package's `src` or `dist`, or through a `packages/` segment. |
+| all four rows above | Relative imports that reach into another package's `src` or `dist`, go through a `packages/` segment, or name a sibling package directory (`../adapter-java`, `../../core`, and so on). |
 
 `cli` is not restricted: it is the composition root and may depend on every
 package.
@@ -60,9 +60,13 @@ must not grow. All other restrictions apply to these files as well.
 - A new forbidden import fails `npm run lint` locally and in both jobs of the
   continuous integration workflow, immediately after dependency installation.
 - Two devDependencies are added: `eslint` and `typescript-eslint`.
-- The gate sees import specifiers only. It does not detect a dependency
-  smuggled through a re-export from an allowed package, a dynamic import with
-  a computed specifier, or a dependency declared in `package.json` but unused.
+- The gate sees static `import`/`export ... from` specifiers only. It does not
+  detect `import()` expressions, even with a literal specifier such as
+  `await import("node:fs")`; `require` calls; a dependency smuggled through a
+  re-export from an allowed package; or a dependency declared in
+  `package.json` but unused. Framework and filesystem packages that are not on
+  the lists above are not caught either; extend the lists when a new
+  technology enters the repository.
 - It does not replace ArchUnit for generated Java, nor the generated NestJS
   boundary lint; it guards this repository's own packages.
 

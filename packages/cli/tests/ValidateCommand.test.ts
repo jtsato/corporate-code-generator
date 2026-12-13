@@ -49,7 +49,7 @@ describe("ValidateCommand", () => {
     const { result, err } = await run("application:\n  name: x\n");
 
     expect(result.exitCode).toBe(1);
-    expect(err).toMatch(/^Error [A-Z]+\d+: /);
+    expect(err).toBe("Error MODEL005: Application model does not declare a valid schemaVersion.");
   });
 
   it("fails on an unsupported schema version", async () => {
@@ -63,8 +63,9 @@ describe("ValidateCommand", () => {
     const { result, err } = await run('schemaVersion: "1.0"\napplication:\n  name: x\nentities: nope\n');
 
     expect(result.exitCode).toBe(1);
-    expect(err).toMatch(/^Error [A-Z]+\d+: /);
-    expect(err).toContain("\n  /");
+    expect(err).toBe(
+      "Error MODEL001: Application model failed structural validation.\n  /entities: must be array",
+    );
   });
 
   it("lists semantic issues with their location", async () => {
@@ -94,6 +95,8 @@ describe("ValidateCommand", () => {
     const result = await new ValidateCommand().execute(join(directory, "missing.yaml"));
 
     expect(result.exitCode).toBe(1);
-    expect(error.mock.calls.flat().join("\n")).toMatch(/^Error/);
+    const err = error.mock.calls.flat().join("\n");
+    expect(err).toMatch(/^Error: ENOENT: no such file or directory/);
+    expect(err).toContain("missing.yaml");
   });
 });

@@ -145,7 +145,7 @@ The root `package.json` declares 50 scripts:
 
 The repository contains:
 
-- 41 `*.smoke.test.ts` files directly under `tests/smoke`, of which 31 drive an external toolchain and form the Vitest `toolchain` project declared in `vitest.config.ts`;
+- 41 `*.smoke.test.ts` files directly under `tests/smoke`, of which 31 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
 - 4 files under `tests/integration`;
 - 3 GitHub workflow files under `.github/workflows`.
 
@@ -548,9 +548,9 @@ Run context: branch `chore/maintenance-sweep`; date: 2026-12-13. Windows, Node.j
 - `npm test` passed with 68 files and 413 tests, up from 61 files and 365 tests. The `unit` project selects exactly the 68 files the previous `--exclude` list selected.
 - `npm run test:coverage` passed: Statements 94.6%, Branches 86.2%, Functions 96.58%, Lines 95.55%, up from 91.08%, 79.98%, 93.5% and 91.97% measured at the start of the sweep. Raising the branch threshold to 87 made the run exit 1.
 - `npm run mutation` completes on Stryker 10. Mutation score was 48.31% overall (52.46% of covered code) before the new tests and 51.93% (54.09%) after them, with the run taking 3 min 48 s. It is recorded as a baseline, not a gate.
-- Generation performance, `npm run bench` with 15 iterations, median ms, before and after caching compiled templates per run: java-spring-clean 214 / 221, java-spring-clean-multimodule 348 / 346, nestjs-clean-architecture 290 / 292, nestjs typeorm 292 / 292, nestjs multimodule 308 / 305. The difference is within noise: each template is compiled once per process either way. A CPU profile of one java-spring-clean-multimodule run (about 330 ms) attributed about 94 ms to Nunjucks compilation and most of the rest to module loading, `ajv`, `yaml` and filesystem stats. Concurrent rendering was not implemented because rendering is synchronous and CPU-bound inside Nunjucks.
+- Generation performance, `npm run bench` with 15 iterations, median ms, before and after caching compiled templates per run: java-spring-clean 214 / 221, java-spring-clean-multimodule 348 / 346, nestjs-clean-architecture 290 / 292, nestjs typeorm 292 / 292, nestjs multimodule 308 / 305. The difference is within noise. With the cache off, Nunjucks recompiled a template on every render, but per-entity recompilation is a small share of a run whose cost is dominated by process start-up and module loading. A CPU profile of one java-spring-clean-multimodule run (about 330 ms) attributed about 94 ms to Nunjucks compilation and most of the rest to module loading, `ajv`, `yaml` and filesystem stats. Concurrent rendering was not implemented because rendering is synchronous and CPU-bound inside Nunjucks.
 - Two consecutive generations of the NestJS multi-module and Java multi-module profiles were byte-identical (303 files), and the golden smokes in `npm test` pass unchanged.
-- No Maven, Docker or npm-registry smoke was run for this sweep. Generated output did not change.
+- Independent QA ran `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven` and `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven-reactor:java-multimodule` with Maven 3.9.9; both passed. `npm test` also drives Maven through the `rest-filter` and `querydsl-filter` smokes when Maven is installed, as before the sweep. The other Docker- and Maven-dependent smokes and the three npm-registry NestJS generated-project smokes were not run. Generated output did not change.
 
 ## Documented facts
 
