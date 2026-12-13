@@ -124,7 +124,7 @@ export class GenerateCommand {
           producer,
           resolvedPack.templatePack,
         );
-        const currentPlan = await planner.plan(request);
+        const currentPlan = await planner.plan(request); // NOSONAR: sequential by design — producer plans are concatenated in deterministic order
         operations.push(...currentPlan.operations);
       }
       const plan = FilePlan.create(operations);
