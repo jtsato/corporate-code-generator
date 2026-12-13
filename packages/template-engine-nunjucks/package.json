@@ -20,6 +20,6 @@
     "nunjucks": "^3.2.4"
   },
   "devDependencies": {
-    "@types/nunjucks": "^3.2.6"
+    "@types/nunjucks": "^3.2.7"
   }
 }

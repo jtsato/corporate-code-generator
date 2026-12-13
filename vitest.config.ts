@@ -1,19 +1,90 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
+// Smoke suites excluded from the default `unit` project because they require an
+// external toolchain (Maven, Docker, or the npm registry for generated NestJS
+// projects). They run through their own `npm run smoke:*` scripts. This is the
+// list that used to be repeated as --exclude flags in package.json. The
+// rest-filter and querydsl-filter smokes also use Maven when it is installed
+// but skip without it, so they stay in `unit`.
+const toolchainSmokes = [
+  "tests/smoke/maven-compile.smoke.test.ts",
+  "tests/smoke/java-multimodule-maven-compile.smoke.test.ts",
+  "tests/smoke/java-multimodule-archunit.smoke.test.ts",
+  "tests/smoke/java-multimodule-mutation.smoke.test.ts",
+  "tests/smoke/java-multimodule-testcontainers.smoke.test.ts",
+  "tests/smoke/java-multimodule-validation.smoke.test.ts",
+  "tests/smoke/java-multimodule-paging.smoke.test.ts",
+  "tests/smoke/java-multimodule-paging-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-querydsl-filter-paging-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-filter.smoke.test.ts",
+  "tests/smoke/java-multimodule-jpa-paging.smoke.test.ts",
+  "tests/smoke/java-multimodule-querydsl.smoke.test.ts",
+  "tests/smoke/java-multimodule-querydsl-filter-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-error-handling.smoke.test.ts",
+  "tests/smoke/java-multimodule-cors.smoke.test.ts",
+  "tests/smoke/java-multimodule-openapi.smoke.test.ts",
+  "tests/smoke/java-multimodule-spring-context.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-persistence-read.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-filter.smoke.test.ts",
+  "tests/smoke/java-multimodule-find-by-id.smoke.test.ts",
+  "tests/smoke/java-multimodule-create-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-create.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-update.smoke.test.ts",
+  "tests/smoke/java-multimodule-update-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-delete-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-delete.smoke.test.ts",
+  "tests/smoke/java-multimodule-maven-reactor.smoke.test.ts",
+  "tests/smoke/nestjs-generated-project.smoke.test.ts",
+  "tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts",
+  "tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
+];
+
+const baseExclude = [
+  ...configDefaults.exclude,
+  "tests/golden/**",
+  ".stryker-tmp/**",
+  "reports/**",
+];
+
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, "tests/golden/**"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          exclude: [...baseExclude, ...toolchainSmokes],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "toolchain",
+          include: toolchainSmokes,
+          exclude: baseExclude,
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
       reporter: ["text", "lcov"],
       include: ["packages/*/src/**/*.ts"],
+      // Ratchet: measured values rounded down. Raise them when coverage improves;
+      // never lower them to make a change pass.
+      thresholds: {
+        statements: 94,
+        branches: 86,
+        functions: 96,
+        lines: 95,
+      },
       exclude: [
         "**/dist/**",
         "**/node_modules/**",
         "**/*.d.ts",
-        "tests/golden/**"
-      ]
-    }
-  }
+        "tests/golden/**",
+      ],
+    },
+  },
 });

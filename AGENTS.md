@@ -104,6 +104,7 @@ Use npm. The repository uses npm workspaces and `package-lock.json`; do not swit
 Common commands:
 
 - `npm run typecheck`
+- `npm run lint`
 - `npm run build`
 - `npm test`
 - `npm run test:coverage`

@@ -75,7 +75,7 @@ These gaps are tracked in the [Roadmap](ROADMAP.md); the reference architecture 
 
 ## Prerequisites
 
-- Node.js 22 or later.
+- Node.js 22.13 or later (required by the ESLint 10 and Vitest 5 development toolchain).
 - npm.
 - Java and Maven only when running generated Java or Maven smoke validations.
 

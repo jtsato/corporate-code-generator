@@ -7,12 +7,14 @@ This document centralizes validation commands and policies. It describes availab
 | Gate | Command | Purpose |
 | --- | --- | --- |
 | TypeScript typecheck | `npm run typecheck` | Validate TypeScript project references. |
+| Architecture lint | `npm run lint` | Enforce the package dependency direction ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)). |
 | Build | `npm run build` | Compile all TypeScript project references. |
-| Default tests | `npm test` | Run the Vitest suite while excluding Maven-dependent smoke suites declared in `package.json`. |
-| Coverage | `npm run test:coverage` | Run Vitest with V8 coverage while excluding Maven-dependent smoke suites declared in `package.json`. |
+| Default tests | `npm test` | Run the Vitest `unit` project. The 31 toolchain smokes (Maven, Docker, npm registry) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
+| Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 94, branches 86, functions 96, lines 95); raise them when coverage improves, never lower them to make a change pass. |
+| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. |
 | Whitespace diff check | `git diff --check` | Detect trailing whitespace and whitespace errors in the diff. |
 
-There is no declared ESLint, Prettier, or end-to-end script. Do not invent those gates.
+`npm run lint` is an architecture gate, not a style gate ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)): it enforces the package dependency direction with `no-restricted-imports` over `packages/*/src`, and carries no stylistic or type-aware rules. There is still no declared Prettier, style lint, or end-to-end script. Do not invent those gates.
 
 ## Smoke command families
 
@@ -181,7 +183,7 @@ The layout assertions were proven non-vacuous by relocating one inherited artifa
 
 The repository currently contains three GitHub workflows:
 
-- `.github/workflows/continuous-integration.yml`: typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smoke with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud. The TypeORM generated-project smoke added by milestone 7.26 is not yet a step there; it runs locally through `npm run smoke:generated-project-typeorm:nestjs`.
+- `.github/workflows/continuous-integration.yml`: lint, typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smokes (in-memory, TypeORM and multi-module) with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud, on Node.js 22. A second job runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, since `npm test` drives Maven when it is installed.
 - `.github/workflows/java-multimodule-maven-smoke.yml`: focused generated Java multi-module Maven smoke with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`.
 - `.github/workflows/mutation-testing.yml`: scheduled and manual mutation testing.
 
@@ -190,7 +192,7 @@ The repository currently contains three GitHub workflows:
 | Change type | Minimum relevant gates | Additional gates |
 | --- | --- | --- |
 | Documentation only | UTF-8/final-newline check, practical Markdown link check, `git diff --check` | Typecheck/build/tests only if docs generation or executable examples changed. |
-| TypeScript logic | `npm run typecheck`, `npm run build`, focused tests, `npm test`, `git diff --check` | Coverage when requested or when risk is broad. |
+| TypeScript logic | `npm run typecheck`, `npm run lint`, `npm run build`, focused tests, `npm test`, `git diff --check` | Coverage when requested or when risk is broad. |
 | Model schema or IR | Typecheck, build, focused validation tests, integration tests, default tests | Golden tests when output changes. |
 | Technology adapter | Typecheck, build, adapter tests, focused integration tests, default tests | Generated-output smoke for affected profile. |
 | Rule or transformer | Typecheck, build, focused rule/transformer tests, golden tests, default tests | Relevant smoke for affected generated behavior. |

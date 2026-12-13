@@ -18,7 +18,8 @@
     "build": "tsc --build",
     "clean": "tsc --build --clean",
     "typecheck": "tsc --build --pretty",
-    "test": "vitest run --exclude tests/smoke/maven-compile.smoke.test.ts --exclude tests/smoke/java-multimodule-maven-compile.smoke.test.ts --exclude tests/smoke/java-multimodule-archunit.smoke.test.ts --exclude tests/smoke/java-multimodule-mutation.smoke.test.ts --exclude tests/smoke/java-multimodule-testcontainers.smoke.test.ts --exclude tests/smoke/java-multimodule-validation.smoke.test.ts --exclude tests/smoke/java-multimodule-paging.smoke.test.ts --exclude tests/smoke/java-multimodule-paging-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl-filter-paging-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-filter.smoke.test.ts --exclude tests/smoke/java-multimodule-jpa-paging.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl-filter-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-error-handling.smoke.test.ts --exclude tests/smoke/java-multimodule-cors.smoke.test.ts --exclude tests/smoke/java-multimodule-openapi.smoke.test.ts --exclude tests/smoke/java-multimodule-spring-context.smoke.test.ts --exclude tests/smoke/java-multimodule-http-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-persistence-read.smoke.test.ts --exclude tests/smoke/java-multimodule-http-filter.smoke.test.ts --exclude tests/smoke/java-multimodule-find-by-id.smoke.test.ts --exclude tests/smoke/java-multimodule-create-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-create.smoke.test.ts --exclude tests/smoke/java-multimodule-http-update.smoke.test.ts --exclude tests/smoke/java-multimodule-update-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-delete-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-delete.smoke.test.ts --exclude tests/smoke/java-multimodule-maven-reactor.smoke.test.ts --exclude tests/smoke/nestjs-generated-project.smoke.test.ts --exclude tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts --exclude tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
+    "lint": "eslint \"packages/*/src/**/*.ts\"",
+    "test": "vitest run --project unit",
     "smoke": "npm run build && vitest run tests/smoke/cli.smoke.test.ts",
     "smoke:maven": "npm run build && vitest run tests/smoke/maven-compile.smoke.test.ts",
     "smoke:maven:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-maven-compile.smoke.test.ts",
@@ -61,19 +62,23 @@
     "smoke:generated-project-multimodule:nestjs": "npm run build && vitest run tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
     "smoke:generated-project-typeorm:nestjs": "npm run build && vitest run tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage --exclude tests/smoke/maven-compile.smoke.test.ts --exclude tests/smoke/java-multimodule-maven-compile.smoke.test.ts --exclude tests/smoke/java-multimodule-archunit.smoke.test.ts --exclude tests/smoke/java-multimodule-mutation.smoke.test.ts --exclude tests/smoke/java-multimodule-testcontainers.smoke.test.ts --exclude tests/smoke/java-multimodule-validation.smoke.test.ts --exclude tests/smoke/java-multimodule-paging.smoke.test.ts --exclude tests/smoke/java-multimodule-paging-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl-filter-paging-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-filter.smoke.test.ts --exclude tests/smoke/java-multimodule-jpa-paging.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl.smoke.test.ts --exclude tests/smoke/java-multimodule-querydsl-filter-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-error-handling.smoke.test.ts --exclude tests/smoke/java-multimodule-cors.smoke.test.ts --exclude tests/smoke/java-multimodule-openapi.smoke.test.ts --exclude tests/smoke/java-multimodule-spring-context.smoke.test.ts --exclude tests/smoke/java-multimodule-http-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-persistence-read.smoke.test.ts --exclude tests/smoke/java-multimodule-http-filter.smoke.test.ts --exclude tests/smoke/java-multimodule-find-by-id.smoke.test.ts --exclude tests/smoke/java-multimodule-create-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-create.smoke.test.ts --exclude tests/smoke/java-multimodule-http-update.smoke.test.ts --exclude tests/smoke/java-multimodule-update-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-delete-runtime.smoke.test.ts --exclude tests/smoke/java-multimodule-http-delete.smoke.test.ts --exclude tests/smoke/java-multimodule-maven-reactor.smoke.test.ts --exclude tests/smoke/nestjs-generated-project.smoke.test.ts --exclude tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts --exclude tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
-    "mutation": "stryker run"
+    "test:coverage": "vitest run --coverage --project unit",
+    "mutation": "stryker run",
+    "bench": "node scripts/bench-generate.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "devDependencies": {
-    "@stryker-mutator/vitest-runner": "^9.6.1",
-    "@types/node": "^24.13.3",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@types/node": "^22.20.8",
     "@types/yaml": "^1.9.6",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.0",
-    "vitest": "^4.1.10"
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "ajv": "^8.20.0"

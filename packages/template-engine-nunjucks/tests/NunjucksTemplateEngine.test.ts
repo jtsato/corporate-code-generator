@@ -1,5 +1,16 @@
 import {
+  mkdtemp,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+
+import {
+  tmpdir,
+} from "node:os";
+
+import {
   dirname,
+  join,
   resolve,
 } from "node:path";
 
@@ -57,5 +68,26 @@ describe("NunjucksTemplateEngine", () => {
         {},
       ),
     ).rejects.toThrow();
+  });
+
+  it("should compile each template once per engine and render with fresh models", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "nunjucks-cache-"));
+
+    try {
+      await writeFile(join(directory, "cached.njk"), "v1 {{ name }}");
+
+      const engine = new NunjucksTemplateEngine([directory]);
+
+      expect(await engine.render("cached.njk", { name: "a" })).toBe("v1 a");
+
+      await writeFile(join(directory, "cached.njk"), "v2 {{ name }}");
+
+      expect(await engine.render("cached.njk", { name: "b" })).toBe("v1 b");
+      expect(
+        await new NunjucksTemplateEngine([directory]).render("cached.njk", { name: "c" }),
+      ).toBe("v2 c");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

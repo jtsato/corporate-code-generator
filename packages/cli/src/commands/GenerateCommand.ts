@@ -113,9 +113,11 @@ export class GenerateCommand {
       ).resolve(profile.templatePack);
       const request = { application, profile, modules, options: resolvedOptions } satisfies GenerationRequest;
       const operations = [];
+      // One engine per generation so compiled templates are shared across producers.
+      const templateEngine = new NunjucksTemplateEngine(resolvedPack.directories);
       for (const producer of producers) {
         const planner = new GenerationPlanner(
-          new NunjucksTemplateEngine(resolvedPack.directories),
+          templateEngine,
           producer,
           resolvedPack.templatePack,
         );

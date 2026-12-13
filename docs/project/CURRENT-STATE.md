@@ -130,20 +130,22 @@ Current documented NestJS REST surface, measured from the generated controllers 
 
 ### Scripts, tests, and smokes
 
-The root `package.json` declares 41 scripts:
+The root `package.json` declares 50 scripts:
 
 - `typecheck`;
 - `build`;
 - `clean`;
-- `test`;
-- `test:coverage`;
+- `lint` (architecture gate, [ADR-096](../adr/ADR-096-architecture-lint-gate.md));
+- `test` (Vitest `unit` project);
+- `test:coverage` (`unit` project with V8 coverage and ratchet thresholds);
 - `test:watch`;
 - `mutation`;
-- 34 smoke scripts.
+- `bench` (informational generation benchmark);
+- 41 smoke scripts.
 
 The repository contains:
 
-- 34 `*.smoke.test.ts` files directly under `tests/smoke`, plus 2 shared support modules under `tests/smoke/support` that declare no tests of their own;
+- 41 `*.smoke.test.ts` files directly under `tests/smoke`, of which 31 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
 - 4 files under `tests/integration`;
 - 3 GitHub workflow files under `.github/workflows`.
 
@@ -151,7 +153,7 @@ The repository contains:
 
 Measured/documented CI state:
 
-- `continuous-integration.yml` runs Node.js 22, Java 25, `npm ci`, typecheck, build, coverage, single-module smoke, single-module Maven smoke, multi-module smoke families, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smoke with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud scan. Every declared smoke script has a corresponding workflow step.
+- `continuous-integration.yml` has two jobs. `validate` runs Node.js 22, Java 25, `npm ci`, lint, typecheck, build, coverage, single-module smoke, single-module Maven smoke, multi-module smoke families, Maven reactor smoke, the NestJS golden smoke, the in-memory, TypeORM and multi-module NestJS generated-project smokes with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud scan. `generator-node-compatibility` runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, because `npm test` drives Maven through the rest-filter and querydsl-filter smokes when Maven is present. NestJS boundary, container, persistence, auditing and multi-module smokes run inside `npm test`/coverage rather than as separate steps. Their first remote run, a manual dispatch on branch `chore/maintenance-sweep` on 2026-12-13 (run 49069563675), passed every step of both jobs, including Lint, the three NestJS generated-project smokes, every Maven smoke and the Node.js 24 job, except `SonarCloud Scan`, which failed authentication with HTTP 403. The `SONAR_TOKEN` secret needs renewing; the last green run on `main` dates from 2026-08-27.
 - `java-multimodule-maven-smoke.yml` runs the generated Java multi-module Maven smoke with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`.
 - `mutation-testing.yml` runs scheduled or manual mutation testing.
 - The generated Java CI (`.github/workflows/java-ci.yml`) uses Java 25,
@@ -536,6 +538,19 @@ JSON catalogs, and in-memory persistence without an ORM or database.
   reported zero unresolved imports for the tested `build`, `core`, `infra-persistence`,
   `web-api`, and `bootstrap` selections.
 - `git diff --check` exited 0 with only LF/CRLF warnings. No commit was created.
+
+## Maintenance Sweep Validation
+
+Run context: branch `chore/maintenance-sweep`; date: 2026-12-13. Windows, Node.js 26.13.1, npm 12.1.0.
+
+- Dependencies: `npm audit` went from 14 vulnerabilities (1 critical, 5 high, 8 moderate) to 3 moderate, all the `minimatch` chain inside `@stryker-mutator/core` 10.1.1, which is development-only and has no fixed release in that line. Vitest and `@vitest/coverage-v8` 5.1.2, Stryker 10.1.1, `yaml` 2.9.1, `@types/nunjucks` 3.2.7, `@types/node` 22.x (aligned with `engines` and CI), ESLint 10.17 and typescript-eslint 8.75. TypeScript stays on 5.9; TypeScript 7 was deliberately deferred.
+- `npm run lint`, `npm run typecheck` and `npm run build` exited 0.
+- `npm test` passed with 68 files and 413 tests, up from 61 files and 365 tests. The `unit` project selects exactly the 68 files the previous `--exclude` list selected.
+- `npm run test:coverage` passed: Statements 94.6%, Branches 86.2%, Functions 96.58%, Lines 95.55%, up from 91.08%, 79.98%, 93.5% and 91.97% measured at the start of the sweep. Raising the branch threshold to 87 made the run exit 1.
+- `npm run mutation` completes on Stryker 10. Mutation score was 48.31% overall (52.46% of covered code) before the new tests and 51.93% (54.09%) after them, with the run taking 3 min 48 s. It is recorded as a baseline, not a gate.
+- Generation performance, `npm run bench` with 15 iterations, median ms, before and after caching compiled templates per run: java-spring-clean 214 / 221, java-spring-clean-multimodule 348 / 346, nestjs-clean-architecture 290 / 292, nestjs typeorm 292 / 292, nestjs multimodule 308 / 305. The difference is within noise. With the cache off, Nunjucks recompiled a template on every render, but per-entity recompilation is a small share of a run whose cost is dominated by process start-up and module loading. A CPU profile of one java-spring-clean-multimodule run taken with the cache enabled (about 330 ms) attributed about 94 ms to Nunjucks compilation and most of the rest to module loading, `ajv`, `yaml` and filesystem stats. Concurrent rendering was not implemented because rendering is synchronous and CPU-bound inside Nunjucks.
+- Two consecutive generations were byte-identical for the NestJS multi-module and Java multi-module profiles (303 files) and, in independent QA, for nestjs-clean-architecture, java-spring-clean, nestjs-clean-architecture-multimodule and java-spring-clean-multimodule. The golden smokes in `npm test` pass unchanged.
+- Independent QA ran `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven` and `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven-reactor:java-multimodule` with Maven 3.9.9; both passed. `npm test` also drives Maven through the `rest-filter` and `querydsl-filter` smokes when Maven is installed, as before the sweep. The other Docker- and Maven-dependent smokes and the three npm-registry NestJS generated-project smokes were not run. Generated output did not change.
 
 ## Documented facts
 

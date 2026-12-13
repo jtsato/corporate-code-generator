@@ -93,3 +93,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [093](ADR-093-nestjs-soft-delete-and-restore.md) | NestJS Soft Delete and Restore | Accepted — milestone 7.27 release-complete | Milestone 7.27 | 052, 053 (mirrors), 092 | Not recorded |
 | [094](ADR-094-nestjs-auditing.md) | NestJS Auditing | Accepted — milestone 7.28 release-complete | Milestone 7.28 | 055 (mirrors), 092, 093 (fixes a defect in) | Not recorded |
 | [095](ADR-095-nestjs-multimodule-variant.md) | NestJS Multi-Module Variant | Accepted — milestone 7.29 release-complete | Milestone 7.29 | 014 (mirrors), 057, 086 | Not recorded |
+| [096](ADR-096-architecture-lint-gate.md) | Architecture Lint Gate | Accepted — maintenance sweep item 12; six known Core filesystem deviations, see ADR | Not recorded | Not recorded | Not recorded |
