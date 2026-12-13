@@ -25,10 +25,10 @@ describe("ModelSchemaRegistry", () => {
     expect(registry.isSupported("2.0")).toBe(false);
   });
 
-  it("should load a supported schema", async () => {
+  it("should load a supported schema", () => {
     const registry = new ModelSchemaRegistry();
 
-    const schema = await registry.get("1.0");
+    const schema = registry.get("1.0");
 
     expect(schema).toBeDefined();
 
@@ -37,12 +37,12 @@ describe("ModelSchemaRegistry", () => {
     });
   });
 
-  it("should reject unsupported schema versions", async () => {
+  it("should reject unsupported schema versions", () => {
     const registry = new ModelSchemaRegistry();
 
-    await expect(
-      registry.get("99.0"),
-    ).rejects.toBeInstanceOf(
+    expect(
+      () => registry.get("99.0"),
+    ).toThrow(
       UnsupportedSchemaVersionError,
     );
   });

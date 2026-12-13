@@ -107,8 +107,9 @@ function createCoreValidationStatements(
     const emptyString = type === "string" || type === "uuid"
       ? ' || (typeof value === "string" && value.trim() === "")'
       : "";
+    const requiredMessage = quoted(`${attributeName} is required`);
     statements.push(
-      `if (value === undefined || value === null${emptyString}) violations.push(new FieldViolation(${field}, ${quoted(`${attributeName} is required`)}));`,
+      `if (value === undefined || value === null${emptyString}) violations.push(new FieldViolation(${field}, ${requiredMessage}));`,
     );
   }
 
@@ -131,11 +132,17 @@ function createCoreValidationStatements(
     }
   })();
 
+  const invalidMessage = quoted(`${attributeName} has an invalid value`);
   statements.push(
-    `if (${valuePresent} && (${typeCheck})) violations.push(new FieldViolation(${field}, ${quoted(`${attributeName} has an invalid value`)}));`,
+    `if (${valuePresent} && (${typeCheck})) violations.push(new FieldViolation(${field}, ${invalidMessage}));`,
   );
 
   return statements;
+}
+
+/** Ordinal (code unit) order, equal to the default string sort and locale-independent. */
+function compareOrdinal(left: string, right: string): number {
+  return Number(left > right) - Number(left < right);
 }
 
 export class NestJsEntityTransformer {
@@ -220,21 +227,21 @@ export class NestJsEntityTransformer {
         ...properties.map((property) => property.validationDecorator),
         ...(properties.some((property) => property.required) ? ["IsNotEmpty"] : []),
       ]),
-    ].sort();
+    ].sort(compareOrdinal);
 
     const updateRequestValidationImports = [
       ...new Set([
         ...mutableProperties.map((property) => property.validationDecorator),
         ...(mutableProperties.some((property) => property.required) ? ["IsNotEmpty"] : []),
       ]),
-    ].sort();
+    ].sort(compareOrdinal);
 
     const patchRequestValidationImports = [
       ...new Set([
         ...mutableProperties.map((property) => property.validationDecorator),
         ...(mutableProperties.length > 0 ? ["IsOptional"] : []),
       ]),
-    ].sort();
+    ].sort(compareOrdinal);
 
     return {
       className: toTypeScriptTypeName(entity.name),
