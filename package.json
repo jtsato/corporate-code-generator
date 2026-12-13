@@ -67,7 +67,7 @@
     "bench": "node scripts/bench-generate.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
