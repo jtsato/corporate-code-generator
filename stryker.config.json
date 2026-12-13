@@ -23,8 +23,8 @@
   ],
   "disableTypeChecks": "packages/*/src/**/*.ts",
   "thresholds": {
-    "high": 80,
-    "low": 65,
+    "high": 95,
+    "low": 90,
     "break": 85
   }
 }

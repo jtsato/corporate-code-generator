@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "build": "tsc --build && node packages/template-engine-nunjucks/scripts/precompile-templates.mjs",
-    "clean": "tsc --build --clean",
+    "clean": "tsc --build --clean && node -e \"require('node:fs').rmSync('packages/template-engine-nunjucks/dist/precompiled',{recursive:true,force:true})\"",
     "typecheck": "tsc --build --pretty",
     "lint": "eslint \"packages/*/src/**/*.ts\"",
     "test": "vitest run --project unit",
