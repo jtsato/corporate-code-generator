@@ -25,6 +25,38 @@ permissions:
   pull-requests: read
 
 jobs:
+  generator-node-compatibility:
+    name: Generator on Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Node.js 22 is covered by the validate job below.
+        node-version: [24]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
   validate:
     name: Validate and Analyze
     runs-on: ubuntu-latest
@@ -228,6 +260,16 @@ jobs:
 
       - name: NestJS generated project smoke
         run: npm run smoke:generated-project:nestjs
+        env:
+          CODEGEN_REQUIRE_NPM_SMOKE: 'true'
+
+      - name: NestJS TypeORM generated project smoke
+        run: npm run smoke:generated-project-typeorm:nestjs
+        env:
+          CODEGEN_REQUIRE_NPM_SMOKE: 'true'
+
+      - name: NestJS multi-module generated project smoke
+        run: npm run smoke:generated-project-multimodule:nestjs
         env:
           CODEGEN_REQUIRE_NPM_SMOKE: 'true'
 
