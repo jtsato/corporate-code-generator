@@ -29,6 +29,7 @@ import {
   SemanticValidator,
   TemplatePackResolver,
 } from "@corporate-code-generator/core";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
 
 import {
   JavaSpringCleanDomainArtifactProducer,
@@ -58,7 +59,7 @@ describe("Java entity generation", () => {
     );
 
     const loader: ModelLoader =
-      new ModelLoader();
+      new ModelLoader(new NodeFileSystemReader());
 
     const document =
       await loader.load(modelPath);
@@ -101,6 +102,7 @@ describe("Java entity generation", () => {
 
     const profile = await new ProfileResolver(
       resolve(rootDirectory, "profiles"),
+      new NodeFileSystemReader(),
     ).resolve("java-spring-clean");
 
     const modules = new ModuleResolver().resolveAll(profile.modules);
@@ -115,6 +117,7 @@ describe("Java entity generation", () => {
 
     const resolvedTemplatePack = await new TemplatePackResolver(
       resolve(rootDirectory, "template-packs"),
+      new NodeFileSystemReader(),
     ).resolve(profile.templatePack);
 
     const engine =

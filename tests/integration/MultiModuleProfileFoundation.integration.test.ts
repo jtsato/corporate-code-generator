@@ -18,6 +18,7 @@ import {
   ProfileResolver,
   TemplatePackResolver,
 } from "@corporate-code-generator/core";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
 
 const rootDirectory = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -28,12 +29,12 @@ const rootDirectory = resolve(
 describe("Java multi-module profile foundation", () => {
   it("loads and resolves both Java profiles with their declared identities", async () => {
     const profilesDirectory = resolve(rootDirectory, "profiles");
-    const loaded = await new ProfileLoader().load(resolve(
+    const loaded = await new ProfileLoader(new NodeFileSystemReader()).load(resolve(
       profilesDirectory,
       "java-spring-clean-multimodule",
       "profile.yaml",
     ));
-    const resolver = new ProfileResolver(profilesDirectory);
+    const resolver = new ProfileResolver(profilesDirectory, new NodeFileSystemReader());
     const singleModule = await resolver.resolve("java-spring-clean");
     const multiModule = await resolver.resolve("java-spring-clean-multimodule");
 
@@ -53,9 +54,11 @@ describe("Java multi-module profile foundation", () => {
   it("resolves the multi-module template pack and its modules deterministically", async () => {
     const profile = await new ProfileResolver(
       resolve(rootDirectory, "profiles"),
+      new NodeFileSystemReader(),
     ).resolve("java-spring-clean-multimodule");
     const templatePack = await new TemplatePackResolver(
       resolve(rootDirectory, "template-packs"),
+      new NodeFileSystemReader(),
     ).resolve(profile.templatePack);
     const resolver = new ModuleResolver();
 

@@ -10,11 +10,13 @@ import {
   TemplatePackResolver,
   TemplatePackResolutionError,
 } from "../src/index.js";
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
 
 describe("TemplatePackResolver", () => {
   it("should resolve a local template pack", async () => {
     const resolver = new TemplatePackResolver(
       fixturePath("template-pack-root"),
+      readerFor("template-pack-root"),
     );
 
     const resolved = await resolver.resolve({
@@ -27,14 +29,14 @@ describe("TemplatePackResolver", () => {
   });
 
   it("should reject a missing template pack", async () => {
-    const resolver = new TemplatePackResolver(fixturePath("template-pack-root"));
+    const resolver = new TemplatePackResolver(fixturePath("template-pack-root"), readerFor("template-pack-root"));
 
     await expect(resolver.resolve({ id: "missing-pack", version: "0.1.0" }))
       .rejects.toBeInstanceOf(TemplatePackResolutionError);
   });
 
   it("should reject a different requested version", async () => {
-    const resolver = new TemplatePackResolver(fixturePath("template-pack-root"));
+    const resolver = new TemplatePackResolver(fixturePath("template-pack-root"), readerFor("template-pack-root"));
 
     try {
       await resolver.resolve({ id: "java-spring-clean", version: "9.0.0" });
@@ -48,6 +50,7 @@ describe("TemplatePackResolver", () => {
   it("should reject an identifier mismatch", async () => {
     const resolver = new TemplatePackResolver(
       fixturePath("template-pack-id-mismatch"),
+      readerFor("template-pack-id-mismatch"),
     );
 
     try {
@@ -59,6 +62,10 @@ describe("TemplatePackResolver", () => {
     }
   });
 });
+
+function readerFor(fileName: string): InMemoryFileSystemReader {
+  return InMemoryFileSystemReader.fromDirectory(fixturePath(fileName));
+}
 
 function fixturePath(fileName: string): string {
   return fileURLToPath(new URL(

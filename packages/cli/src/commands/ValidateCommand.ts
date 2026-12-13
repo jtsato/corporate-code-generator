@@ -10,18 +10,24 @@ import {
   SemanticValidator,
   UnsupportedSchemaVersionError,
 } from "@corporate-code-generator/core";
+import type { FileSystemReader } from "@corporate-code-generator/core";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
 
 export interface ValidateCommandResult {
   readonly exitCode: number;
 }
 
 export class ValidateCommand {
+  public constructor(
+    private readonly fileSystemReader: FileSystemReader = new NodeFileSystemReader(),
+  ) {}
+
   public async execute(
     modelPath: string,
   ): Promise<ValidateCommandResult> {
     try {
       const loader: ModelLoader =
-        new ModelLoader();
+        new ModelLoader(this.fileSystemReader);
 
       const parser: ModelParser =
         new ModelParser();

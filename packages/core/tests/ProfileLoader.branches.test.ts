@@ -1,10 +1,9 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ProfileLoader, ProfileValidationError } from "../src/index.js";
+import { InMemoryFileSystemReader } from "./support/InMemoryFileSystemReader.js";
 
 const base = [
   "id: p",
@@ -16,20 +15,17 @@ const base = [
 ];
 
 describe("ProfileLoader structural validation branches", () => {
-  let directory: string;
+  const directory = join("virtual", "ccg-profile-loader-");
+  let reader: InMemoryFileSystemReader;
 
-  beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), "ccg-profile-loader-"));
-  });
-
-  afterEach(async () => {
-    await rm(directory, { recursive: true, force: true });
+  beforeEach(() => {
+    reader = new InMemoryFileSystemReader();
   });
 
   async function load(lines: readonly string[]) {
     const path = join(directory, "profile.yaml");
-    await writeFile(path, `${lines.join("\n")}\n`, "utf8");
-    return new ProfileLoader().load(path);
+    reader.set(path, `${lines.join("\n")}\n`);
+    return new ProfileLoader(reader).load(path);
   }
 
   async function issuesFor(lines: readonly string[]) {

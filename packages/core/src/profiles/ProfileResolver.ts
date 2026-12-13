@@ -1,6 +1,6 @@
-import { access } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { FileSystemReader } from "../io/FileSystemReader.js";
 import {
   ProfileIdentifierMismatchError,
 } from "./ProfileIdentifierMismatchError.js";
@@ -15,7 +15,8 @@ import type { Profile } from "./Profile.js";
 export class ProfileResolver {
   public constructor(
     private readonly profilesDirectory: string,
-    private readonly profileLoader: ProfileLoader = new ProfileLoader(),
+    private readonly reader: FileSystemReader,
+    private readonly profileLoader: ProfileLoader = new ProfileLoader(reader),
   ) {}
 
   public async resolve(profileId: string): Promise<Profile> {
@@ -25,9 +26,7 @@ export class ProfileResolver {
       "profile.yaml",
     );
 
-    try {
-      await access(profilePath);
-    } catch {
+    if (!(await this.reader.exists(profilePath))) {
       throw new ProfileNotFoundError(profileId);
     }
 

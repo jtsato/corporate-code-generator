@@ -12,6 +12,7 @@ import {
   SemanticValidator,
   TemplatePackResolver,
   FilePlan,
+  type FileSystemReader,
   type GenerationArtifactProducer,
   type GenerationRequest,
 } from "@corporate-code-generator/core";
@@ -37,7 +38,7 @@ import {
   NestJsMultimoduleBuildArtifactProducer,
 } from "@corporate-code-generator/adapter-nestjs";
 import { NunjucksTemplateEngine } from "@corporate-code-generator/template-engine-nunjucks";
-import { NodeFileWriter } from "@corporate-code-generator/file-writer-node";
+import { NodeFileSystemReader, NodeFileWriter } from "@corporate-code-generator/file-writer-node";
 import { formatCliError } from "../CliErrorFormatter.js";
 import type { GenerateOptions } from "./GenerateOptions.js";
 
@@ -94,6 +95,7 @@ const PRODUCER_REGISTRY: Readonly<Record<string, Readonly<Record<string, Produce
 export class GenerateCommand {
   public constructor(
     private readonly writeFilePlan: WriteFilePlan = (plan, output) => new NodeFileWriter().write(plan, output),
+    private readonly fileSystemReader: FileSystemReader = new NodeFileSystemReader(),
   ) {}
 
   public async execute(options: GenerateOptions): Promise<number> {
@@ -102,7 +104,7 @@ export class GenerateCommand {
         throw new CliUsageError("Option '--output' is required unless '--dry-run' is used.");
       }
       const application = await this.loadApplication(options.modelPath);
-      const profile = await new ProfileResolver(resolve(process.cwd(), "profiles")).resolve(options.profileId);
+      const profile = await new ProfileResolver(resolve(process.cwd(), "profiles"), this.fileSystemReader).resolve(options.profileId);
       const modules = options.moduleIds.length === 0
         ? new ModuleResolver().resolveAll(profile.modules)
         : new ModuleResolver().resolveSelected(profile.modules, options.moduleIds);
@@ -110,6 +112,7 @@ export class GenerateCommand {
       const producers = this.createProducers(profile.id, modules);
       const resolvedPack = await new TemplatePackResolver(
         resolve(process.cwd(), "template-packs"),
+        this.fileSystemReader,
       ).resolve(profile.templatePack);
       const request = { application, profile, modules, options: resolvedOptions } satisfies GenerationRequest;
       const operations = [];
@@ -138,7 +141,7 @@ export class GenerateCommand {
   }
 
   private async loadApplication(modelPath: string) {
-    const document = await new ModelLoader().load(modelPath);
+    const document = await new ModelLoader(this.fileSystemReader).load(modelPath);
     const schemaVersion = new SchemaVersionDetector().detect(document);
     if (schemaVersion === undefined) throw new CliUsageError("Model schema version is missing.");
     const schema = await new ModelSchemaRegistry().get(schemaVersion);

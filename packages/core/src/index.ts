@@ -17,6 +17,8 @@ export type {
   AttributeDocument,
 } from "./model/document/ApplicationModelDocument.js";
 
+export type { FileSystemReader } from "./io/FileSystemReader.js";
+
 export { ModelLoader } from "./parser/ModelLoader.js";
 export { ModelParser } from "./parser/ModelParser.js";
 
