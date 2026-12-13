@@ -84,7 +84,10 @@ export interface GoldenTreeFixture {
   /** Generates the whole profile in-process (no CLI spawn, no filesystem writes). */
   generate(): Promise<void>;
   expectModuleMatches(module: string): void;
-  expectNoUnmatchedFiles(): void;
+  /** Golden paths with no generated counterpart. */
+  unmatchedGoldenFiles(): readonly string[];
+  /** Generated target paths claimed by more than one golden file. */
+  duplicateTargets(): readonly string[];
 }
 
 /**
@@ -110,11 +113,12 @@ export function createGoldenTreeFixture(testCase: GoldenTreeCase): GoldenTreeFix
         expect(normalizeLineEndings(generated as string), file.goldenPath).toBe(normalizeLineEndings(golden));
       }
     },
-    expectNoUnmatchedFiles() {
-      const unmatched = goldenFiles.filter((file) => !plan.has(file.targetPath)).map((file) => file.goldenPath);
-      expect(unmatched).toEqual([]);
+    unmatchedGoldenFiles() {
+      return goldenFiles.filter((file) => !plan.has(file.targetPath)).map((file) => file.goldenPath);
+    },
+    duplicateTargets() {
       const targets = goldenFiles.map((file) => file.targetPath);
-      expect(new Set(targets).size).toBe(goldenFiles.length);
+      return [...new Set(targets.filter((target, index) => targets.indexOf(target) !== index))];
     },
   };
 }

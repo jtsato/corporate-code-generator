@@ -19,6 +19,7 @@ describe("golden tree nestjs-clean-architecture", () => {
   });
 
   it("leaves no golden file unmatched", () => {
-    golden.expectNoUnmatchedFiles();
+    expect(golden.unmatchedGoldenFiles()).toEqual([]);
+    expect(golden.duplicateTargets()).toEqual([]);
   });
 });
