@@ -45,6 +45,15 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
+      # npm test drives Maven through the rest-filter and querydsl-filter
+      # smokes whenever mvn is present, and generated projects target Java 25.
+      - name: Setup Java 25
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
       - name: Install dependencies
         run: npm ci
 

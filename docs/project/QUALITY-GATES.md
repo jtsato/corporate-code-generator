@@ -183,7 +183,7 @@ The layout assertions were proven non-vacuous by relocating one inherited artifa
 
 The repository currently contains three GitHub workflows:
 
-- `.github/workflows/continuous-integration.yml`: lint, typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smokes (in-memory, TypeORM and multi-module) with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud, on Node.js 22. A second job runs lint, typecheck, build and `npm test` on Node.js 24.
+- `.github/workflows/continuous-integration.yml`: lint, typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smokes (in-memory, TypeORM and multi-module) with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud, on Node.js 22. A second job runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, since `npm test` drives Maven when it is installed.
 - `.github/workflows/java-multimodule-maven-smoke.yml`: focused generated Java multi-module Maven smoke with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`.
 - `.github/workflows/mutation-testing.yml`: scheduled and manual mutation testing.
 

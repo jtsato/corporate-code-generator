@@ -67,6 +67,10 @@ must not grow. All other restrictions apply to these files as well.
   `package.json` but unused. Framework and filesystem packages that are not on
   the lists above are not caught either; extend the lists when a new
   technology enters the repository.
+- The relative-escape pattern and the per-package file globs in
+  `eslint.config.mjs` name the workspace package directories explicitly. A new
+  workspace package must be added to both, or it is neither restricted nor
+  protected.
 - It does not replace ArchUnit for generated Java, nor the generated NestJS
   boundary lint; it guards this repository's own packages.
 
