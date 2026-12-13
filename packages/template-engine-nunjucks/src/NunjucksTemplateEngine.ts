@@ -12,10 +12,14 @@ export class NunjucksTemplateEngine
   public constructor(
     templateDirectories: readonly string[],
   ) {
+    // Compiled templates are cached for the lifetime of this engine. An engine
+    // serves a single generation run, so templates cannot change underneath it,
+    // and caching avoids re-reading and recompiling shared templates and macros.
     const loader = new nunjucks.FileSystemLoader(
       [...templateDirectories],
       {
-        noCache: true,
+        noCache: false,
+        watch: false,
       },
     );
 
