@@ -1,14 +1,11 @@
-export type TemplatePackResolutionCode =
-  | "TEMPLATE001"
-  | "TEMPLATE003"
-  | "TEMPLATE004"
-  | "TEMPLATE006";
-
 export class TemplatePackResolutionError extends Error {
-  public readonly code: TemplatePackResolutionCode;
+  public readonly code:
+    | "TEMPLATE001"
+    | "TEMPLATE003"
+    | "TEMPLATE004";
 
   public constructor(
-    code: TemplatePackResolutionCode,
+    code: "TEMPLATE001" | "TEMPLATE003" | "TEMPLATE004",
     message: string,
   ) {
     super(message);

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted — Milestone 7.29, the last of the [NestJS Parity Gap Plan](../project/NESTJS-PARITY-GAP-PLAN.md).
+Superseded by [ADR-099](ADR-099-remove-nestjs-multimodule-variant.md). The multi-module variant described below was removed; the text is kept as history.
+
+Originally: Accepted — Milestone 7.29, the last of the [NestJS Parity Gap Plan](../project/NESTJS-PARITY-GAP-PLAN.md).
 
 ## Context
 

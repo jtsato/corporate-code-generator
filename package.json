@@ -58,8 +58,6 @@
     "smoke:generated-project:nestjs": "npm run build && vitest run tests/smoke/nestjs-generated-project.smoke.test.ts",
     "smoke:persistence:nestjs": "npm run build && vitest run tests/smoke/nestjs-typeorm-persistence.smoke.test.ts",
     "smoke:auditing:nestjs": "npm run build && vitest run tests/smoke/nestjs-auditing.smoke.test.ts",
-    "smoke:multimodule:nestjs": "npm run build && vitest run tests/smoke/nestjs-multimodule.smoke.test.ts",
-    "smoke:generated-project-multimodule:nestjs": "npm run build && vitest run tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
     "smoke:generated-project-typeorm:nestjs": "npm run build && vitest run tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --project unit",

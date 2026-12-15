@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 import { GenerateCommand } from "../src/commands/GenerateCommand.js";
 
@@ -277,4 +281,91 @@ describe("GenerateCommand", () => {
       }
     },
   );
+
+  it("generates the single NestJS profile", async () => {
+    let targetPaths: readonly string[] = [];
+    const writer = vi.fn(async (plan: { readonly operations: readonly { readonly targetPath: string }[] }) => {
+      targetPaths = plan.operations.map((operation) => operation.targetPath);
+    });
+
+    const exitCode = await new GenerateCommand(writer).execute({
+      modelPath: "examples/nestjs-wallet-service/model.yaml",
+      profileId: "nestjs-clean-architecture",
+      moduleIds: [],
+      optionAssignments: new Map(),
+      outputDirectory: "generated",
+      dryRun: false,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(targetPaths).toHaveLength(127);
+    expect(targetPaths).toContain("package.json");
+  });
+
+  it("no longer offers the removed NestJS multi-module profile", async () => {
+    const writer = vi.fn(async () => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const exitCode = await new GenerateCommand(writer).execute({
+        modelPath: "examples/nestjs-wallet-service/model.yaml",
+        profileId: "nestjs-clean-architecture-multimodule",
+        moduleIds: [],
+        optionAssignments: new Map(),
+        outputDirectory: "generated",
+        dryRun: false,
+      });
+
+      expect(exitCode).toBe(1);
+      expect(writer).not.toHaveBeenCalled();
+      expect(error.mock.calls.flat().join("\n")).toContain("PROFILE001");
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("defaults to the local file writer and still plans a dry run", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    try {
+      const exitCode = await new GenerateCommand().execute({
+        modelPath: "examples/nestjs-wallet-service/model.yaml",
+        profileId: "nestjs-clean-architecture",
+        moduleIds: ["build"],
+        optionAssignments: new Map(),
+        outputDirectory: undefined,
+        dryRun: true,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(log.mock.calls.flat().join("\n")).toContain("CREATE package.json");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("rejects a model without a schema version", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ccg-generate-"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const modelPath = join(directory, "model.yaml");
+      await writeFile(modelPath, "kind: Application\n", "utf8");
+
+      const exitCode = await new GenerateCommand(vi.fn(async () => undefined)).execute({
+        modelPath,
+        profileId: "nestjs-clean-architecture",
+        moduleIds: [],
+        optionAssignments: new Map(),
+        outputDirectory: undefined,
+        dryRun: true,
+      });
+
+      expect(exitCode).toBe(1);
+      expect(error.mock.calls.flat().join("\n")).toContain("Model schema version is missing.");
+    } finally {
+      error.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

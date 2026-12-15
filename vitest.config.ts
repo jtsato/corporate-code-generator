@@ -37,7 +37,6 @@ const toolchainSmokes = [
   "tests/smoke/java-multimodule-maven-reactor.smoke.test.ts",
   "tests/smoke/nestjs-generated-project.smoke.test.ts",
   "tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts",
-  "tests/smoke/nestjs-multimodule-generated-project.smoke.test.ts",
 ];
 
 const baseExclude = [

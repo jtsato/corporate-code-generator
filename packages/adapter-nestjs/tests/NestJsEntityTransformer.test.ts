@@ -113,6 +113,25 @@ describe("NestJsEntityTransformer", () => {
     ]));
   });
 
+  it.each([
+    ["int32", "Number(id)"],
+    ["decimal", "Number(id)"],
+    ["boolean", '(id === "true" ? true : id === "false" ? false : id as never)'],
+    ["string", "id"],
+  ] as const)(
+    "derives the %s path identifier expression",
+    (type, expression) => {
+      const model = transformer.transform(entity({
+        attributes: [
+          { name: "id", type, required: true, identifier: true },
+          { name: "balance", type: "decimal", required: true, identifier: false },
+        ],
+      }));
+
+      expect(model.identifier.pathValueExpression).toBe(expression);
+    },
+  );
+
   it.each(["date", "datetime"] as const)(
     "normalizes %s path identifiers as dates while preserving invalid dates for Core validation",
     (type) => {
