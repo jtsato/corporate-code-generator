@@ -347,14 +347,10 @@ describe("Java multi-module generation", () => {
         goldenModule,
         goldenPathFor(operation.targetPath),
       ), "utf8");
-      expect(normalize(operation.content)).toBe(normalize(golden));
+      expect(operation.content).toBe(golden);
     }
   });
 });
-
-function normalize(value: string): string {
-  return value.replaceAll("\r\n", "\n");
-}
 
 // The generated `.gitignore` is stored without its leading dot so that it does
 // not act as a live ignore file over the golden tree itself. `.dockerignore`

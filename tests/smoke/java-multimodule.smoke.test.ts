@@ -158,7 +158,7 @@ describe("Java multi-module CLI smoke test", () => {
             ...goldenPath(targetPath).split("/"),
           ), "utf8"),
         ]);
-        expect(normalizeLineEndings(generated)).toBe(normalizeLineEndings(golden));
+        expect(generated).toBe(golden);
       }
     } finally {
       await rm(outputRoot, { recursive: true, force: true });
@@ -168,10 +168,6 @@ describe("Java multi-module CLI smoke test", () => {
     // only ever passed because the suite was small enough to run unopposed.
   }, 60_000);
 });
-
-function normalizeLineEndings(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
 
 // The generated `.gitignore` is stored without its leading dot so that it does
 // not act as a live ignore file over the golden tree itself. `.dockerignore`

@@ -97,3 +97,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [097](ADR-097-core-filesystem-port.md) | Core Filesystem Port | Accepted — round 2, item A | Not recorded | Not recorded | Not recorded |
 | [098](ADR-098-startup-performance.md) | Start-up and Generation Performance | Accepted — round 2, item B | Not recorded | Not recorded | Not recorded |
 | [099](ADR-099-remove-nestjs-multimodule-variant.md) | Remove the NestJS Multi-Module Variant | Accepted | Withdraws milestone 7.29 | 095 | Not recorded |
+| [100](ADR-100-lf-line-endings.md) | LF Line Endings on Every Platform | Accepted | Not recorded | Not recorded | Not recorded |

@@ -41,10 +41,6 @@ interface GoldenFile {
   readonly targetPath: string;
 }
 
-function normalizeLineEndings(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
-
 function listGoldenFiles(testCase: GoldenTreeCase): readonly GoldenFile[] {
   const treeRoot = join(repoRoot, "tests", "golden", testCase.tree);
   const entries = readdirSync(treeRoot, { recursive: true, withFileTypes: true });
@@ -110,7 +106,7 @@ export function createGoldenTreeFixture(testCase: GoldenTreeCase): GoldenTreeFix
         const generated = plan.get(file.targetPath);
         expect(generated, `${file.goldenPath} has no generated counterpart ${file.targetPath}`).toBeDefined();
         const golden = readFileSync(join(repoRoot, "tests", "golden", testCase.tree, ...file.goldenPath.split("/")), "utf8");
-        expect(normalizeLineEndings(generated as string), file.goldenPath).toBe(normalizeLineEndings(golden));
+        expect(generated as string, file.goldenPath).toBe(golden);
       }
     },
     unmatchedGoldenFiles() {

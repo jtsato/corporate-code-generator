@@ -58,7 +58,7 @@ describe("precompiled model schema validator", () => {
     const committed = readFileSync(
       fileURLToPath(new URL("../src/schema/1.0/model.schema.validator.ts", import.meta.url)),
       "utf8",
-    ).replace(/\r\n/g, "\n");
+    );
 
     expect(validatorPath).toContain("model.schema.validator.ts");
     expect(await generateModelSchemaValidatorSource()).toBe(committed);
