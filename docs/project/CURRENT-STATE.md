@@ -340,7 +340,8 @@ Measured on branch `feat/dotnet-8.1-skeleton` ([ADR-102](../adr/ADR-102-dotnet-s
 - Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 98.16% (322 killed, 51 timed out, 6 survived, 1 without coverage), exit 0 against the break threshold of 85.
 - `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet`: 3 tests passed; the smoke logged SDK `10.0.115`. `[build]` and `[build, core]` both built with exit 0 and no CS diagnostics; `dotnet sln list` equalled the generated projects; the nullable probe failed with `CS8618`; the derived implicit-using list equalled the adapter's.
 - `npm run smoke:dotnet` (8 tests), `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core` and `examples/` are unchanged.
-- `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET skeleton. The `setup-dotnet` roll-forward behaviour is documentation evidence until the first remote CI run.
+- `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET skeleton.
+- First remote CI run (2026-12-15, run 49537227207, merge commit `e39d61e`): `actions/setup-dotnet` read the golden `global.json` (`10.0.115`, `latestPatch`) and installed SDK `10.0.116`, the newest `1xx` patch, confirming the roll-forward behaviour at runtime. `Smoke .NET golden` (8 tests) and `.NET solution build smoke` (3 tests, `CODEGEN_REQUIRE_DOTNET_SMOKE=true`) passed on it; the Java Multimodule Maven Smoke workflow also passed.
 
 ## Milestone 7.7 Validation
 

@@ -112,8 +112,10 @@ equals the adapter's constants, so the CI runner and the generated `global.json`
 step is in the `validate` job, not a separate workflow, because the smoke runs there.
 
 `setup-dotnet`'s README at the pinned SHA says that, with a `global-json-file`, it installs the highest
-SDK the roll-forward policy allows. That is documentation evidence, not a runtime observation: the first
-remote run is what confirms it, and the smoke logs the SDK version it resolved so the run shows it.
+SDK the roll-forward policy allows. The first remote run confirmed it at runtime: on 2026-12-15, CI run
+49537227207 for merge commit `e39d61e` installed SDK `10.0.116`, the newest patch in the pinned `1xx`
+band, from a `global.json` pinning `10.0.115`, and both .NET smokes passed on it (8 and 3 tests, the
+build smoke with `CODEGEN_REQUIRE_DOTNET_SMOKE=true`).
 
 ### D-B — Build files
 
