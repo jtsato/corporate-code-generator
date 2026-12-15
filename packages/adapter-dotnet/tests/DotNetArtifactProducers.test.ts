@@ -5,6 +5,7 @@ import type { GenerationRequest } from "@corporate-code-generator/core";
 import { DotNetCleanArchitectureBuildArtifactProducer } from "../src/generation/DotNetCleanArchitectureBuildArtifactProducer.js";
 import { DotNetCleanArchitectureCoreArtifactProducer } from "../src/generation/DotNetCleanArchitectureCoreArtifactProducer.js";
 import { DotNetCleanArchitectureInfraPersistenceArtifactProducer } from "../src/generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
+import { DotNetCleanArchitectureWebApiArtifactProducer } from "../src/generation/DotNetCleanArchitectureWebApiArtifactProducer.js";
 import { DotNetModelValidationError } from "../src/validation/DotNetModelValidationError.js";
 
 function requestWith(
@@ -42,8 +43,10 @@ describe("dotnet clean architecture artifact producers", () => {
     const build = new DotNetCleanArchitectureBuildArtifactProducer();
     const core = new DotNetCleanArchitectureCoreArtifactProducer();
     const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer();
+    const webApi = new DotNetCleanArchitectureWebApiArtifactProducer();
 
     expect([infra.profileId, infra.moduleId]).toEqual(["dotnet-clean-architecture", "infra-persistence"]);
+    expect([webApi.profileId, webApi.moduleId]).toEqual(["dotnet-clean-architecture", "web-api"]);
     expect([build.profileId, build.moduleId]).toEqual(["dotnet-clean-architecture", "build"]);
     expect([core.profileId, core.moduleId]).toEqual(["dotnet-clean-architecture", "core"]);
   });
@@ -72,7 +75,10 @@ describe("dotnet clean architecture artifact producers", () => {
       languageVersion: "14",
       testRunner: "Microsoft.Testing.Platform",
       nugetSource: { key: "nuget.org", url: "https://api.nuget.org/v3/index.json" },
-      packageVersions: [{ id: "xunit.v3", version: "4.0.4" }],
+      packageVersions: [
+        { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
+        { id: "xunit.v3", version: "4.0.4" },
+      ],
       folders: [
         { name: "/src/", projects: [] },
         { name: "/src/main/", projects: ["src/main/Core/Core.csproj"] },
@@ -235,8 +241,119 @@ describe("dotnet clean architecture artifact producers", () => {
     });
   });
 
+  it("lists the web API projects in the solution when web-api is selected", () => {
+    const [invocation] = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "web-api"]),
+    );
+
+    expect(invocation?.model).toMatchObject({
+      folders: [
+        { name: "/src/", projects: [] },
+        {
+          name: "/src/main/",
+          projects: ["src/main/Core/Core.csproj", "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj"],
+        },
+        {
+          name: "/src/test/",
+          projects: [
+            "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
+            "src/test/UnitTest.Core/UnitTest.Core.csproj",
+          ],
+        },
+      ],
+    });
+  });
+
+  it("produces the web API projects, the shared files and the files of every entity, in order", () => {
+    const invocations = new DotNetCleanArchitectureWebApiArtifactProducer().produce(requestWith());
+    const webApiFiles = (featureName: string, typeName: string): [string, object][] => [
+      ["web-api-create-request", { featureName, className: `Create${typeName}Request` }],
+      ["web-api-response", { featureName, className: `${typeName}Response` }],
+      ["web-api-presenter", { featureName, className: `${typeName}Presenter` }],
+      ["web-api-endpoints", { featureName, className: `${typeName}Endpoints` }],
+    ];
+    const testFiles = (featureName: string, typeName: string): [string, object][] => [
+      ["web-api-create-endpoint-test", { featureName, className: `Create${typeName}EndpointTests` }],
+      ["web-api-get-by-id-endpoint-test", { featureName, className: `Get${typeName}ByIdEndpointTests` }],
+    ];
+
+    expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
+      ["web-api-project", {}],
+      ["web-api-response-status", {}],
+      ["web-api-response-status-field", {}],
+      ["web-api-exception-handler", {}],
+      ["web-api-invariant-text", {}],
+      ["web-api-date-time-offset-json-converter", {}],
+      ...webApiFiles("Wallets", "Wallet"),
+      ...webApiFiles("Accounts", "Account"),
+      ["web-api-integration-test-project", {}],
+      ["web-api-test-host", {}],
+      ["web-api-exception-handler-test", {}],
+      ["web-api-date-time-offset-json-converter-test", {}],
+      ...testFiles("Wallets", "Wallet"),
+      ...testFiles("Accounts", "Account"),
+    ]);
+    expect(invocations).toHaveLength(1 + 5 + 8 + 1 + 3 + 4);
+  });
+
+  it("gives the web API templates their projects, namespaces, names and values", () => {
+    const invocations = new DotNetCleanArchitectureWebApiArtifactProducer().produce(requestWith());
+    const model = (templateId: string, index = 0): unknown =>
+      invocations.filter((invocation) => invocation.templateId === templateId)[index]?.model;
+
+    expect(model("web-api-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi",
+      assemblyName: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi",
+      frameworkReferences: ["Microsoft.AspNetCore.App"],
+      projectReferences: ["../Core/Core.csproj"],
+    });
+    expect(model("web-api-integration-test-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi",
+      assemblyName: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi",
+      packageReferences: ["Microsoft.AspNetCore.TestHost", "xunit.v3"],
+      projectReferences: ["../../main/EntryPoint.WebApi/EntryPoint.WebApi.csproj"],
+    });
+
+    const shared = {
+      namespaces: {
+        coreExceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        models: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models",
+        exceptions: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
+        presenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters",
+        testCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
+        testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
+        testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
+      },
+      invalidValueMessageKey: "common.error.invalid-value",
+      invalidValueMessage: "Invalid value.",
+      internalServerErrorMessage: "Internal server error.",
+      unhandledExceptionLogMessage: "Unhandled exception.",
+    };
+
+    for (const templateId of [
+      "web-api-response-status",
+      "web-api-response-status-field",
+      "web-api-exception-handler",
+      "web-api-invariant-text",
+      "web-api-date-time-offset-json-converter",
+      "web-api-test-host",
+      "web-api-exception-handler-test",
+      "web-api-date-time-offset-json-converter-test",
+    ]) {
+      expect(model(templateId), templateId).toEqual(shared);
+    }
+
+    expect(model("web-api-endpoints", 1)).toMatchObject({
+      typeName: "Account",
+      names: { endpoints: "AccountEndpoints", createRequest: "CreateAccountRequest" },
+      namespaces: { webApiEntryPoints: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Accounts.EntryPoints" },
+      web: { route: "/accounts", mapMethodName: "MapAccountEndpoints" },
+    });
+  });
+
   it.each([
     ["build", new DotNetCleanArchitectureBuildArtifactProducer()],
+    ["web-api", new DotNetCleanArchitectureWebApiArtifactProducer()],
     ["core", new DotNetCleanArchitectureCoreArtifactProducer()],
     ["infra-persistence", new DotNetCleanArchitectureInfraPersistenceArtifactProducer()],
   ])("rejects an invalid model in the %s producer", (_name, producer) => {

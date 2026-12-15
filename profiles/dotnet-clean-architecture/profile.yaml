@@ -21,3 +21,6 @@ modules:
   - id: infra-persistence
     requires:
       - core
+  - id: web-api
+    requires:
+      - core

@@ -24,12 +24,14 @@ export interface DotNetPackageVersion {
 }
 
 /**
- * Central Package Management catalog. Core references the base class library
- * alone; only the unit-test projects reference packages, and every version lives
- * here. xunit.v3 on the Microsoft Testing Platform brings its dependencies
- * transitively (ADR-103).
+ * Central Package Management catalog. Core and the web API reference only the
+ * shared framework; only the test projects reference packages, and every version
+ * lives here. xunit.v3 on the Microsoft Testing Platform brings its dependencies
+ * transitively (ADR-103). Microsoft.AspNetCore.TestHost hosts the web API in
+ * memory for the integration tests (ADR-105).
  */
 export const DOTNET_PACKAGE_VERSIONS: readonly DotNetPackageVersion[] = [
+  { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
   { id: "xunit.v3", version: "4.0.4" },
 ];
 
@@ -58,3 +60,12 @@ export const UNIT_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];
 
 /** Package identifiers the integration-test projects reference; versions come from the catalog. */
 export const INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];
+
+/** Shared frameworks the EntryPoint.WebApi class library references; they carry no version. */
+export const WEB_API_FRAMEWORK_REFERENCES: readonly string[] = ["Microsoft.AspNetCore.App"];
+
+/** Package identifiers the web API integration-test project references; versions come from the catalog. */
+export const WEB_API_INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = [
+  "Microsoft.AspNetCore.TestHost",
+  "xunit.v3",
+];

@@ -458,6 +458,151 @@ describe("DotNetModelValidator", () => {
     ]);
   });
 
+  it("DOTNET015: entity named like a shared web API type reports its qualified name", () => {
+    expect(issuesOf(application([entity("ResponseStatus")]))).toEqual([{
+      code: "DOTNET015",
+      message:
+        "Entity 'ResponseStatus' has the C# type name 'ResponseStatus', which is also the generated type 'EntryPoint.WebApi.Commons.Models.ResponseStatus'; generated code that refers to both could not compile.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET015: an entity named like the web API test host is rejected, one named like a handler is not", () => {
+    expect(codesOf(application([entity("WebApiTestHost")]))).toEqual(["DOTNET015"]);
+    expect(codesOf(application([entity("WebApiHandler")]))).toEqual([]);
+  });
+
+  it("DOTNET017: root segment that is a shared web API type", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "acme.ResponseStatus" }))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'ResponseStatus' of the root namespace 'Acme.ResponseStatus' is also the type 'EntryPoint.WebApi.Commons.Models.ResponseStatus' that generated code refers to by its simple name; inside that namespace 'ResponseStatus' would resolve to the namespace.",
+      path: "application.namespace",
+    }]);
+  });
+
+  it("DOTNET017: root segment that is a framework type the web API code uses", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "acme.ILogger" }))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'ILogger' of the root namespace 'Acme.ILogger' is also the type 'Microsoft.Extensions.Logging.ILogger' that generated code refers to by its simple name; inside that namespace 'ILogger' would resolve to the namespace.",
+      path: "application.namespace",
+    }]);
+  });
+
+  it("DOTNET017: a segment spelled like the attribute JsonPropertyName is qualified by the namespace of its attribute class", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: "acme.JsonPropertyName" }))).toEqual(["DOTNET017"]);
+  });
+
+  it("DOTNET017: entity feature segment that is a framework type the web API code uses", () => {
+    expect(issuesOf(application([entity("StatusCode")]))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'StatusCodes' of entity 'StatusCode' is also the type 'Microsoft.AspNetCore.Http.StatusCodes' that generated code refers to by its simple name; inside that namespace 'StatusCodes' would resolve to the namespace.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET017: does not reserve a framework type the web API code does not use", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: "acme.Results" }))).toEqual([]);
+    expect(codesOf(application([entity("Route")]))).toEqual([]);
+  });
+
+  it("DOTNET018: attribute named like the web API create request or response record", () => {
+    for (const [name, record] of [["createWalletRequest", "CreateWalletRequest"], ["walletResponse", "WalletResponse"]]) {
+      const wallet = entity("Wallet", identifier, { name: name as string, type: "string", required: false, identifier: false });
+
+      expect(issuesOf(application([wallet]))).toEqual([{
+        code: "DOTNET018",
+        message:
+          `Attribute '${name}' of entity 'Wallet' becomes property '${record}', which is also the name of the generated record '${record}' that declares it; C# does not allow a member named like its enclosing type.`,
+        path: "entities.Wallet.attributes[1].name",
+      }]);
+    }
+  });
+
+  it("DOTNET018: an identifier named like the web API create request or response record", () => {
+    for (const [name, record] of [["createWalletRequest", "CreateWalletRequest"], ["walletResponse", "WalletResponse"]]) {
+      const wallet = entity("Wallet", { name: name as string, type: "uuid", required: true, identifier: true });
+
+      expect(issuesOf(application([wallet]))).toEqual([{
+        code: "DOTNET018",
+        message:
+          `Attribute '${name}' of entity 'Wallet' becomes property '${record}', which is also the name of the generated record '${record}' that declares it; C# does not allow a member named like its enclosing type.`,
+        path: "entities.Wallet.attributes[0].name",
+      }]);
+    }
+  });
+
+  it("DOTNET018: attributes named like the presenter and the endpoints are accepted", () => {
+    const wallet = entity(
+      "Wallet",
+      identifier,
+      ...["walletPresenter", "walletEndpoints", "createWalletEndpointTests"]
+        .map((name): Attribute => ({ name, type: "string", required: false, identifier: false })),
+    );
+
+    expect(codesOf(application([wallet]))).toEqual([]);
+  });
+
+  it("DOTNET019: root namespace segment equal to a web API type an entity generates", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "io.WalletEndpoints" }))).toEqual([{
+      code: "DOTNET019",
+      message:
+        "Entity 'Wallet' generates the type 'EntryPoint.WebApi.Domains.Wallets.EntryPoints.WalletEndpoints', whose name is also the namespace segment 'WalletEndpoints' of the root namespace 'Io.WalletEndpoints'; generated code that refers to 'WalletEndpoints' by its simple name would resolve to the namespace.",
+      path: "entities[0].name",
+    }]);
+    expect(issuesOf(application([entity("Wallet")], { namespace: "io.createWalletRequest" })).map((issue) => issue.code))
+      .toEqual(["DOTNET019"]);
+  });
+
+  it("DOTNET019: a root segment that matches no generated name of the web API is accepted", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.AccountEndpoints" }))).toEqual([]);
+  });
+
+  it("DOTNET020: response record that the Microsoft.AspNetCore.Http namespace also declares", () => {
+    expect(issuesOf(application([entity("Http")]))).toEqual([{
+      code: "DOTNET020",
+      message:
+        "Entity 'Http' generates the type 'EntryPoint.WebApi.Domains.Https.Models.HttpResponse', which the generated web API endpoints refer to by its simple name while importing 'Microsoft.AspNetCore.Http', which also declares 'HttpResponse'; the reference would be ambiguous.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET020: entity record that Microsoft.Extensions.DependencyInjection also declares", () => {
+    expect(issuesOf(application([entity("ServiceCollection")]))).toEqual([{
+      code: "DOTNET020",
+      message:
+        "Entity 'ServiceCollection' generates the type 'Core.Domains.ServiceCollections.Models.ServiceCollection', which the generated web API endpoint tests refer to by its simple name while importing 'Microsoft.Extensions.DependencyInjection', which also declares 'ServiceCollection'; the reference would be ambiguous.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET020: names the first imported namespace in the group's order that declares the type", () => {
+    // HttpResponse is declared by Microsoft.AspNetCore.Http alone; the namespace is the one that declares it.
+    expect(issuesOf(application([entity("Http")]))[0]?.message).toContain("while importing 'Microsoft.AspNetCore.Http'");
+  });
+
+  it("DOTNET020: accepts ordinary entities and types the imported namespaces do not declare", () => {
+    expect(codesOf(application([entity("Wallet"), entity("Account"), entity("HttpRequest")]))).toEqual([]);
+  });
+
+  it("DOTNET020: reported after DOTNET019 and before DOTNET008 for one entity", () => {
+    const issues = issuesOf(application([entity("Http"), entity("http")], { namespace: "io.createHttpRequest" }));
+
+    expect(issues.map((issue) => `${issue.code} ${issue.path}`)).toEqual([
+      "DOTNET019 entities[0].name",
+      "DOTNET020 entities[0].name",
+      "DOTNET019 entities[1].name",
+      "DOTNET020 entities[1].name",
+      "DOTNET008 entities[1].name",
+    ]);
+  });
+
+  it("DOTNET020: skipped when the entity name is invalid", () => {
+    expect(codesOf(application([entity("http-x")]))).toEqual(["DOTNET006"]);
+  });
+
   it("DOTNET018: an ordinary attribute may be named like the get-by-id query", () => {
     const wallet = entity("Wallet", identifier, { name: "getWalletByIdQuery", type: "string", required: false, identifier: false });
 

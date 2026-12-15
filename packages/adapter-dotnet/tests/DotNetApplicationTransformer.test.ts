@@ -39,6 +39,7 @@ describe("DotNetApplicationTransformer", () => {
     ["date", "DateOnly", "new DateOnly(2025, 1, 1)", true],
     ["datetime", "DateTimeOffset", "new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero)", true],
   ])("renders a required %s as a required %s and an optional one as nullable", (type, csharp, sample, valueType) => {
+    const converters = type === "datetime" ? ["[JsonConverter(typeof(DateTimeOffsetJsonConverter))]"] : [];
     const model = new DotNetApplicationTransformer().transform(applicationWith(
       { name: "mandatory", type, required: true, identifier: false },
       { name: "optional", type, required: false, identifier: false },
@@ -55,6 +56,10 @@ describe("DotNetApplicationTransformer", () => {
         sampleValue: sample,
         toEntityValue: "model.Mandatory",
         toModelValue: "entity.Mandatory",
+        jsonName: "mandatory",
+        requestConverterAttributes: converters,
+        toCommandValue: "request.Mandatory",
+        toResponseValue: "model.Mandatory",
       },
       {
         name: "Optional",
@@ -66,6 +71,10 @@ describe("DotNetApplicationTransformer", () => {
         sampleValue: sample,
         toEntityValue: "model.Optional",
         toModelValue: "entity.Optional",
+        jsonName: "optional",
+        requestConverterAttributes: converters,
+        toCommandValue: "request.Optional",
+        toResponseValue: "model.Optional",
       },
     ]);
   });
@@ -92,6 +101,10 @@ describe("DotNetApplicationTransformer", () => {
         sampleValue: "1L",
         toEntityValue: "model.Id",
         toModelValue: "entity.Id",
+        jsonName: "id",
+        requestConverterAttributes: [],
+        toCommandValue: "request.Id",
+        toResponseValue: "model.Id",
       },
     ]);
   });
@@ -132,6 +145,13 @@ describe("DotNetApplicationTransformer", () => {
       persistenceRepositories: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories",
       persistenceProviders: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers",
       integrationTests: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Domains.Wallets.Providers",
+      webApiCommonsModels: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models",
+      webApiCommonsPresenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters",
+      webApiModels: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.Models",
+      webApiPresenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.Presenters",
+      webApiEntryPoints: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
+      webApiTestCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
+      webApiTests: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
     });
     expect(model.entities[0]?.names).toEqual({
       createCommand: "CreateWalletCommand",
@@ -155,6 +175,13 @@ describe("DotNetApplicationTransformer", () => {
       getByIdProvider: "GetWalletByIdProvider",
       createProviderTests: "CreateWalletProviderTests",
       getByIdProviderTests: "GetWalletByIdProviderTests",
+      createRequest: "CreateWalletRequest",
+      response: "WalletResponse",
+      presenter: "WalletPresenter",
+      endpoints: "WalletEndpoints",
+      endpointGatewayFake: "FakeWalletGateway",
+      createEndpointTests: "CreateWalletEndpointTests",
+      getByIdEndpointTests: "GetWalletByIdEndpointTests",
     });
   });
 
@@ -261,6 +288,96 @@ describe("DotNetApplicationTransformer", () => {
       "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence",
     );
     expect(model.entities[0]?.alreadyExistsMessage).toBe("Wallet already exists.");
+  });
+
+  it("derives the web API project namespaces and the shared files' model", () => {
+    const model = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(model.webApiRootNamespace).toBe("Io.Github.Jtsato.Walletservice.EntryPoint.WebApi");
+    expect(model.webApiIntegrationTestRootNamespace).toBe(
+      "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi",
+    );
+    expect(model.webApi).toEqual({
+      namespaces: {
+        coreExceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        models: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models",
+        exceptions: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
+        presenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters",
+        testCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
+        testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
+        testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
+      },
+      invalidValueMessageKey: "common.error.invalid-value",
+      invalidValueMessage: "Invalid value.",
+      internalServerErrorMessage: "Internal server error.",
+      unhandledExceptionLogMessage: "Unhandled exception.",
+    });
+  });
+
+  it("derives the routes, names, JSON bodies and expectations of the web API of an entity", () => {
+    const application: ApplicationModel = {
+      ...applicationWith(),
+      entities: [{
+        name: "LedgerEntry",
+        attributes: [
+          identifier,
+          { name: "amount", type: "decimal", required: true, identifier: false },
+          { name: "note", type: "string", required: false, identifier: false },
+          { name: "postedAt", type: "datetime", required: true, identifier: false },
+        ],
+      }],
+    };
+    const [entry] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(entry?.web).toEqual({
+      route: "/ledger-entrys",
+      tag: "ledger-entrys",
+      createOperationName: "CreateLedgerEntry",
+      getByIdOperationName: "GetLedgerEntryById",
+      mapMethodName: "MapLedgerEntryEndpoints",
+      requestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters"],
+      identifierParsers: [{ type: "Guid" }],
+      queryIdentifierValue: "value",
+      locationValue: "InvariantText.Format(model.Id)",
+      identifierJsonName: "id",
+      sampleRouteValue: "00000000-0000-4000-8000-000000000001",
+      sampleBody:
+        "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
+      mistypedBody:
+        "{\"id\":\"rejected-value\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
+      missingFields:
+        "{\"name\":\"id\",\"message\":\"Identifier is required.\"},{\"name\":\"amount\",\"message\":\"Amount is required.\"},{\"name\":\"postedAt\",\"message\":\"PostedAt is required.\"}",
+      malformedIdentifierTests: [{ path: "/ledger-entrys/rejected-value" }],
+      invalidValueMessageKey: "common.error.invalid-value",
+      invalidValueMessage: "Invalid value.",
+      invalidRequestMessage: "Invalid request.",
+    });
+    expect(entry?.properties[3]?.requestConverterAttributes).toEqual([
+      "[JsonConverter(typeof(DateTimeOffsetJsonConverter))]",
+    ]);
+  });
+
+  it("parses nothing for a string identifier and imports nothing for a request without a date time", () => {
+    const application: ApplicationModel = {
+      ...applicationWith(),
+      entities: [{
+        name: "Ledger",
+        attributes: [{ name: "code", type: "string", required: false, identifier: true }],
+      }],
+    };
+    const [ledger] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(ledger?.web).toMatchObject({
+      requestUsings: [],
+      identifierParsers: [],
+      queryIdentifierValue: "id",
+      locationValue: "InvariantText.Format(model.Code)",
+      identifierJsonName: "code",
+      sampleRouteValue: "sample",
+      sampleBody: "{\"code\":\"sample\"}",
+      mistypedBody: "{\"code\":[\"rejected-value\"]}",
+      malformedIdentifierTests: [],
+    });
   });
 
   it("validates before transforming", () => {

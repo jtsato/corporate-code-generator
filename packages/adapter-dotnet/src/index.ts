@@ -8,6 +8,8 @@ export {
   DOTNET_TEST_RUNNER,
   INTEGRATION_TEST_PACKAGE_REFERENCES,
   UNIT_TEST_PACKAGE_REFERENCES,
+  WEB_API_FRAMEWORK_REFERENCES,
+  WEB_API_INTEGRATION_TEST_PACKAGE_REFERENCES,
 } from "./platform/DotNetPlatform.js";
 
 export type { DotNetNuGetSource, DotNetPackageVersion } from "./platform/DotNetPlatform.js";
@@ -15,6 +17,8 @@ export type { DotNetNuGetSource, DotNetPackageVersion } from "./platform/DotNetP
 export { CSharpSampleValueResolver } from "./types/CSharpSampleValueResolver.js";
 
 export { CSharpTypeResolver } from "./types/CSharpTypeResolver.js";
+
+export { JsonSampleValueResolver } from "./types/JsonSampleValueResolver.js";
 
 export {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
@@ -36,6 +40,23 @@ export {
 
 export { alreadyExistsMessage } from "./rules/PersistenceMessageRules.js";
 
+export {
+  INTERNAL_SERVER_ERROR_MESSAGE,
+  INVALID_VALUE_DEFAULT_MESSAGE,
+  INVALID_VALUE_MESSAGE_KEY,
+  UNHANDLED_EXCEPTION_LOG_MESSAGE,
+} from "./rules/WebMessageRules.js";
+
+export {
+  collectionPath,
+  collectionSegment,
+  createEndpointName,
+  endpointTag,
+  getByIdEndpointName,
+  mapEndpointsMethodName,
+  toKebabCase,
+} from "./naming/RestNames.js";
+
 export { entityTypeNames, generatedTypeNames } from "./naming/GeneratedTypeNames.js";
 
 export type { EntityTypeNames, GeneratedTypeName } from "./naming/GeneratedTypeNames.js";
@@ -44,10 +65,13 @@ export { IMPLICIT_USING_TYPE_NAMES } from "./naming/ImplicitUsingTypeNames.js";
 
 export { TEST_FRAMEWORK_TYPE_NAMES } from "./naming/TestFrameworkTypeNames.js";
 
+export { WEB_API_TYPE_NAMES } from "./naming/WebApiTypeNames.js";
+
 export {
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
+  WEB_API_REFERENCED_FRAMEWORK_TYPES,
 } from "./naming/ReservedNames.js";
 
 export { DotNetModelValidator } from "./validation/DotNetModelValidator.js";
@@ -65,14 +89,19 @@ export type {
   DotNetEntityNamesTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
+  DotNetEntityWebTemplateModel,
+  DotNetIdentifierParserTemplateModel,
   DotNetIdentifierTemplateModel,
   DotNetInitializerTemplateModel,
+  DotNetMalformedIdentifierTestTemplateModel,
   DotNetMissingValueTestTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetSolutionFolderTemplateModel,
   DotNetSolutionTemplateModel,
   DotNetViolationExpectationTemplateModel,
   DotNetViolationTemplateModel,
+  DotNetWebApiNamespacesTemplateModel,
+  DotNetWebApiTemplateModel,
 } from "./model/DotNetTemplateModels.js";
 
 export {
@@ -94,3 +123,7 @@ export {
 export {
   DotNetCleanArchitectureInfraPersistenceArtifactProducer,
 } from "./generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
+
+export {
+  DotNetCleanArchitectureWebApiArtifactProducer,
+} from "./generation/DotNetCleanArchitectureWebApiArtifactProducer.js";

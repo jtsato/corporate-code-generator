@@ -1,0 +1,81 @@
+using System.Text.Json;
+using {{ namespaces.coreExceptions }};
+using {{ namespaces.models }};
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace {{ namespaces.exceptions }};
+
+public sealed class WebApiExceptionHandler : IExceptionHandler
+{
+    private const string JsonPathPrefix = "$.";
+
+    private readonly ILogger<WebApiExceptionHandler> logger;
+
+    public WebApiExceptionHandler(ILogger<WebApiExceptionHandler> logger)
+    {
+        this.logger = logger;
+    }
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(exception);
+
+        var status = exception switch
+        {
+            ValidationException validation => ToStatus(StatusCodes.Status400BadRequest, validation),
+            NotFoundException notFound => ToStatus(StatusCodes.Status404NotFound, notFound),
+            BadHttpRequestException { InnerException: JsonException json } =>
+                ToStatus(StatusCodes.Status400BadRequest, new ValidationException(ViolationsAt(json.Path))),
+            BadHttpRequestException badRequest => ToStatus(badRequest.StatusCode, new ValidationException([])),
+            _ => null,
+        };
+
+        if (status is null)
+        {
+            logger.LogError(exception, "{{ unhandledExceptionLogMessage }}");
+            status = new ResponseStatus
+            {
+                Code = StatusCodes.Status500InternalServerError,
+                Message = "{{ internalServerErrorMessage }}",
+                Fields = [],
+            };
+        }
+
+        httpContext.Response.StatusCode = status.Code;
+        await httpContext.Response.WriteAsJsonAsync(status, cancellationToken);
+
+        return true;
+    }
+
+    private static ResponseStatus ToStatus(int code, CoreException exception)
+    {
+        var violations = exception is ValidationException validation ? validation.Violations : [];
+
+        return new ResponseStatus
+        {
+            Code = code,
+            Message = exception.Message,
+            Fields = [.. violations.Select(violation => new ResponseStatusField { Name = violation.Field, Message = violation.DefaultMessage })],
+        };
+    }
+
+    private static IReadOnlyList<FieldViolation> ViolationsAt(string? path)
+    {
+        if (path is null || !path.StartsWith(JsonPathPrefix, StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        var field = path[JsonPathPrefix.Length..];
+
+        if (field.Length == 0 || !char.IsAsciiLetter(field[0]) || !field.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
+        {
+            return [];
+        }
+
+        return [new FieldViolation(field, "{{ invalidValueMessageKey }}", "{{ invalidValueMessage }}")];
+    }
+}

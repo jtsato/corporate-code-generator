@@ -1,3 +1,5 @@
+import { WEB_API_TYPE_NAMES } from "./WebApiTypeNames.js";
+
 /**
  * Namespace segments the generated project layout owns, now or in a later
  * milestone. An entity whose type name equals one of them would have its simple
@@ -53,6 +55,58 @@ export const GENERATED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
   ["FieldViolation", "Core.Commons.Exceptions"],
   ["NotFoundException", "Core.Commons.Exceptions"],
   ["ValidationException", "Core.Commons.Exceptions"],
+  ["ResponseStatus", "EntryPoint.WebApi.Commons.Models"],
+  ["ResponseStatusField", "EntryPoint.WebApi.Commons.Models"],
+  ["WebApiExceptionHandler", "EntryPoint.WebApi.Commons.Exceptions"],
+  ["InvariantText", "EntryPoint.WebApi.Commons.Presenters"],
+  ["DateTimeOffsetJsonConverter", "EntryPoint.WebApi.Commons.Presenters"],
+  ["WebApiTestHost", "IntegrationTest.EntryPoint.WebApi.Commons"],
   // Generated into the UnitTest.Core assembly by the Microsoft Testing Platform build targets.
   ["SelfRegisteredExtensions", "UnitTest.Core"],
 ]);
+
+/**
+ * Framework types the generated web API code refers to by their simple name, from
+ * the namespaces it imports. A namespace segment spelled like one of them would
+ * make that simple name resolve to the namespace. `JsonPropertyName` is used as
+ * an attribute; the framework declares it as `JsonPropertyNameAttribute`.
+ */
+const WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES: readonly string[] = [
+  "BadHttpRequestException",
+  "HttpContext",
+  "StatusCodes",
+  "Created",
+  "Ok",
+  "TypedResults",
+  "CultureInfo",
+  "DateTimeStyles",
+  "NumberStyles",
+  "ExceptionHandlerOptions",
+  "WebApplication",
+  "WebApplicationOptions",
+  "IExceptionHandler",
+  "IEndpointRouteBuilder",
+  "RouteGroupBuilder",
+  "RouteHandlerOptions",
+  "ILogger",
+  "IServiceCollection",
+  "JsonException",
+  "JsonSerializer",
+  "JsonSerializerOptions",
+  "JsonTokenType",
+  "Utf8JsonReader",
+  "Utf8JsonWriter",
+  "JsonConverter",
+  "JsonNumberHandling",
+  "JsonPropertyName",
+];
+
+/** The test of this module asserts that every curated name resolves; the lookup cannot fail otherwise. */
+function declaringNamespace(name: string): string {
+  return (WEB_API_TYPE_NAMES.get(name) ?? WEB_API_TYPE_NAMES.get(`${name}Attribute`) as readonly string[])[0] as string;
+}
+
+/** The curated framework types above, mapped to the namespace WebApiTypeNames derives for each. */
+export const WEB_API_REFERENCED_FRAMEWORK_TYPES: ReadonlyMap<string, string> = new Map(
+  WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES.map((name): [string, string] => [name, declaringNamespace(name)]),
+);

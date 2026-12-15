@@ -30,8 +30,8 @@ describe("DotNetSolutionTransformer", () => {
   });
 
   it("rejects a module the adapter owns no project for", () => {
-    expect(() => new DotNetSolutionTransformer().transform(["web-api"])).toThrow(
-      "Module 'web-api' has no solution projects declared by the .NET adapter.",
+    expect(() => new DotNetSolutionTransformer().transform(["bootstrap"])).toThrow(
+      "Module 'bootstrap' has no solution projects declared by the .NET adapter.",
     );
   });
 
@@ -54,6 +54,25 @@ describe("DotNetSolutionTransformer", () => {
     });
   });
 
+  it("lists the web API projects next to the Core ones when web-api is selected", () => {
+    expect(new DotNetSolutionTransformer().transform(["build", "core", "web-api"])).toEqual({
+      folders: [
+        { name: "/src/", projects: [] },
+        {
+          name: "/src/main/",
+          projects: ["src/main/Core/Core.csproj", "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj"],
+        },
+        {
+          name: "/src/test/",
+          projects: [
+            "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
+            "src/test/UnitTest.Core/UnitTest.Core.csproj",
+          ],
+        },
+      ],
+    });
+  });
+
   it("declares that build owns no project and core owns Core and UnitTest.Core", () => {
     expect(PROJECTS_BY_MODULE.build).toEqual([]);
     expect(PROJECTS_BY_MODULE.core).toEqual([
@@ -63,6 +82,10 @@ describe("DotNetSolutionTransformer", () => {
     expect(PROJECTS_BY_MODULE["infra-persistence"]).toEqual([
       "src/main/Infra.Persistence/Infra.Persistence.csproj",
       "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+    ]);
+    expect(PROJECTS_BY_MODULE["web-api"]).toEqual([
+      "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+      "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
     ]);
   });
 

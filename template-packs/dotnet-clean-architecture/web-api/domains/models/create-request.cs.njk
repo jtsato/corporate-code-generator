@@ -1,0 +1,17 @@
+using System.Text.Json.Serialization;
+{%- for namespace in web.requestUsings %}
+using {{ namespace }};
+{%- endfor %}
+
+namespace {{ namespaces.webApiModels }};
+
+public sealed record {{ names.createRequest }}
+{
+{%- for property in properties %}
+    [JsonPropertyName("{{ property.jsonName }}")]
+{%- for attribute in property.requestConverterAttributes %}
+    {{ attribute }}
+{%- endfor %}
+    public {{ property.inputType }} {{ property.name }} { get; init; }
+{%- endfor %}
+}

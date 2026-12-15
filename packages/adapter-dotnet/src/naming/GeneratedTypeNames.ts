@@ -17,6 +17,10 @@ export interface EntityTypeNames {
   readonly repository: string;
   readonly createProvider: string;
   readonly getByIdProvider: string;
+  readonly createRequest: string;
+  readonly response: string;
+  readonly presenter: string;
+  readonly endpoints: string;
 }
 
 /** A type an entity generates, with the namespace that declares it, relative to the root namespace. */
@@ -43,6 +47,10 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     repository: `${typeName}Repository`,
     createProvider: `Create${typeName}Provider`,
     getByIdProvider: `Get${typeName}ByIdProvider`,
+    createRequest: `Create${typeName}Request`,
+    response: `${typeName}Response`,
+    presenter: `${typeName}Presenter`,
+    endpoints: `${typeName}Endpoints`,
   };
 }
 
@@ -54,6 +62,7 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
   const names = entityTypeNames(typeName);
   const core = `Core.Domains.${toFeatureName(typeName)}`;
   const infra = `Infra.Persistence.Domains.${toFeatureName(typeName)}`;
+  const webApi = `EntryPoint.WebApi.Domains.${toFeatureName(typeName)}`;
 
   return [
     { name: names.createCommand, location: `${core}.Commands` },
@@ -71,5 +80,9 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
     { name: names.repository, location: `${infra}.Repositories` },
     { name: names.createProvider, location: `${infra}.Providers` },
     { name: names.getByIdProvider, location: `${infra}.Providers` },
+    { name: names.createRequest, location: `${webApi}.Models` },
+    { name: names.response, location: `${webApi}.Models` },
+    { name: names.presenter, location: `${webApi}.Presenters` },
+    { name: names.endpoints, location: `${webApi}.EntryPoints` },
   ];
 }
