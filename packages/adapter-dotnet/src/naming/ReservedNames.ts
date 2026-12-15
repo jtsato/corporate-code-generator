@@ -41,3 +41,18 @@ export const RECORD_MEMBER_NAMES: readonly string[] = [
   "ReferenceEquals",
   "ToString",
 ];
+
+/**
+ * Public types the generated code itself declares and refers to by their simple
+ * name, mapped to the namespace (relative to the root namespace) that declares
+ * them. An entity with one of these type names would declare a second type of
+ * that name that generated code could not tell apart.
+ */
+export const GENERATED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  ["CoreException", "Core.Commons.Exceptions"],
+  ["FieldViolation", "Core.Commons.Exceptions"],
+  ["NotFoundException", "Core.Commons.Exceptions"],
+  ["ValidationException", "Core.Commons.Exceptions"],
+  // Generated into the UnitTest.Core assembly by the Microsoft Testing Platform build targets.
+  ["SelfRegisteredExtensions", "UnitTest.Core"],
+]);

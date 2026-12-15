@@ -25,4 +25,17 @@ describe("CSharpTypeResolver", () => {
       expect(resolver.resolve(type)).not.toBe("");
     }
   });
+
+  it.each<[PrimitiveType, boolean]>([
+    ["string", false],
+    ["boolean", true],
+    ["int32", true],
+    ["int64", true],
+    ["decimal", true],
+    ["uuid", true],
+    ["date", true],
+    ["datetime", true],
+  ])("reports %s as a value type: %s", (type, expected) => {
+    expect(new CSharpTypeResolver().isValueType(type)).toBe(expected);
+  });
 });

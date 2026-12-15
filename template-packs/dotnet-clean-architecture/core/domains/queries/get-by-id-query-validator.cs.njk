@@ -1,0 +1,23 @@
+using {{ namespaces.commons }};
+
+namespace {{ namespaces.queries }};
+
+internal static class {{ names.getByIdQueryValidator }}
+{
+    public static void Validate({{ names.getByIdQuery }} query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var violations = new List<FieldViolation>();
+{% for violation in getByIdViolations %}
+        if ({{ violation.condition }})
+        {
+            violations.Add(new FieldViolation("{{ violation.field }}", "{{ violation.messageKey }}", "{{ violation.defaultMessage }}"));
+        }
+{% endfor %}
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+    }
+}

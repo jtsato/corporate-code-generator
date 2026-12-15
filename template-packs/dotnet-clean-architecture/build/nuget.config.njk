@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+
+  <packageSources>
+    <clear />
+    <add key="{{ nugetSource.key }}" value="{{ nugetSource.url }}" protocolVersion="3" />
+  </packageSources>
+
+  <packageSourceMapping>
+    <packageSource key="{{ nugetSource.key }}">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+
+</configuration>

@@ -1,4 +1,4 @@
-import type { ApplicationModel, Entity } from "@corporate-code-generator/core";
+import type { ApplicationModel, Attribute, Entity } from "@corporate-code-generator/core";
 
 import {
   isValidCSharpName,
@@ -6,13 +6,31 @@ import {
   toFeatureName,
 } from "../naming/CSharpNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
-import { RECORD_MEMBER_NAMES, RESERVED_LAYOUT_SEGMENTS } from "../naming/ReservedNames.js";
+import {
+  GENERATED_TYPE_LOCATIONS,
+  RECORD_MEMBER_NAMES,
+  RESERVED_LAYOUT_SEGMENTS,
+} from "../naming/ReservedNames.js";
+import { TEST_FRAMEWORK_TYPE_NAMES } from "../naming/TestFrameworkTypeNames.js";
 import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
 } from "./DotNetModelValidationError.js";
 
 const APPLICATION_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/**
+ * Types that generated code refers to by their simple name from inside the
+ * generated namespaces: the Core exception contract (every use case) and the
+ * Xunit types every unit test imports. A namespace segment spelled like one of
+ * them would make that simple name resolve to the namespace.
+ */
+const REFERENCED_BY_SIMPLE_NAME: ReadonlyMap<string, string> = new Map([
+  ...[...GENERATED_TYPE_LOCATIONS]
+    .filter(([, location]) => location === "Core.Commons.Exceptions")
+    .map(([name, location]): [string, string] => [name, `${location}.${name}`]),
+  ...[...TEST_FRAMEWORK_TYPE_NAMES.keys()].map((name): [string, string] => [name, `Xunit.${name}`]),
+]);
 
 interface EntityNames {
   readonly entity: Entity;
@@ -94,6 +112,12 @@ export class DotNetModelValidator {
       if (importedFrom !== undefined) {
         issues.push(this.implicitSegmentIssue(segment, importedFrom, `the root namespace '${root}'`, path));
       }
+
+      const referenced = REFERENCED_BY_SIMPLE_NAME.get(segment);
+
+      if (referenced !== undefined) {
+        issues.push(this.referencedSegmentIssue(segment, referenced, `the root namespace '${root}'`, path));
+      }
     }
 
     return rootSegments;
@@ -163,6 +187,12 @@ export class DotNetModelValidator {
       issues.push(this.implicitSegmentIssue(featureName, featureImportedFrom, `entity '${entity.name}'`, path));
     }
 
+    const featureReferenced = REFERENCED_BY_SIMPLE_NAME.get(featureName);
+
+    if (featureReferenced !== undefined) {
+      issues.push(this.referencedSegmentIssue(featureName, featureReferenced, `entity '${entity.name}'`, path));
+    }
+
     const importedFrom = IMPLICIT_USING_TYPE_NAMES.get(typeName);
 
     if (importedFrom !== undefined) {
@@ -170,6 +200,26 @@ export class DotNetModelValidator {
         code: "DOTNET007",
         message:
           `Entity '${entity.name}' has the C# type name '${typeName}', which is also imported implicitly from '${importedFrom}' (ImplicitUsings); consuming code would find '${typeName}' ambiguous.`,
+        path,
+      });
+    }
+
+    const generatedLocation = GENERATED_TYPE_LOCATIONS.get(typeName);
+
+    if (generatedLocation !== undefined) {
+      issues.push({
+        code: "DOTNET015",
+        message:
+          `Entity '${entity.name}' has the C# type name '${typeName}', which is also the generated type '${generatedLocation}.${typeName}'; generated code that refers to both could not compile.`,
+        path,
+      });
+    }
+
+    if (TEST_FRAMEWORK_TYPE_NAMES.has(typeName)) {
+      issues.push({
+        code: "DOTNET016",
+        message:
+          `Entity '${entity.name}' has the C# type name '${typeName}', which is also the type 'Xunit.${typeName}' that every generated unit test imports; the tests would find '${typeName}' ambiguous.`,
         path,
       });
     }
@@ -205,6 +255,20 @@ export class DotNetModelValidator {
     };
   }
 
+  private referencedSegmentIssue(
+    segment: string,
+    qualified: string,
+    origin: string,
+    path: string,
+  ): DotNetModelValidationIssue {
+    return {
+      code: "DOTNET017",
+      message:
+        `Namespace segment '${segment}' of ${origin} is also the type '${qualified}' that generated code refers to by its simple name; inside that namespace '${segment}' would resolve to the namespace.`,
+      path,
+    };
+  }
+
   private validateIdentifiers(
     entity: Entity,
     issues: DotNetModelValidationIssue[],
@@ -231,6 +295,22 @@ export class DotNetModelValidator {
         path,
       });
     }
+  }
+
+  /**
+   * The generated records that declare a property for this attribute besides the
+   * entity itself (DOTNET012 covers that): the create command takes every
+   * attribute, the get-by-id query only the identifier.
+   */
+  private declaringRecords(
+    attribute: Attribute,
+    typeName: string | undefined,
+  ): readonly string[] {
+    if (typeName === undefined) return [];
+
+    return attribute.identifier
+      ? [`Create${typeName}Command`, `Get${typeName}ByIdQuery`]
+      : [`Create${typeName}Command`];
   }
 
   private validateProperties(
@@ -272,6 +352,17 @@ export class DotNetModelValidator {
             `Attribute '${attribute.name}' of entity '${entity.name}' becomes property '${property}', which a C# record already declares or inherits.`,
           path,
         });
+      }
+
+      for (const record of this.declaringRecords(attribute, typeName)) {
+        if (property === record) {
+          issues.push({
+            code: "DOTNET018",
+            message:
+              `Attribute '${attribute.name}' of entity '${entity.name}' becomes property '${property}', which is also the name of the generated record '${record}' that declares it; C# does not allow a member named like its enclosing type.`,
+            path,
+          });
+        }
       }
 
       const first = seen.get(property);

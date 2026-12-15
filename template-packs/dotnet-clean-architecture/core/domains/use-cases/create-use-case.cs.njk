@@ -1,0 +1,29 @@
+using {{ namespaces.commands }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.createUseCase }} : {{ names.createUseCaseInterface }}
+{
+    private readonly {{ names.createGateway }} gateway;
+
+    public {{ names.createUseCase }}({{ names.createGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task<{{ typeName }}> ExecuteAsync({{ names.createCommand }} command, CancellationToken cancellationToken)
+    {
+        {{ names.createCommandValidator }}.Validate(command);
+
+        var entity = new {{ typeName }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.commandValue }},
+{%- endfor %}
+        };
+
+        return await gateway.ExecuteAsync(entity, cancellationToken);
+    }
+}

@@ -5,11 +5,13 @@ import type {
 } from "@corporate-code-generator/core";
 
 import {
+  DOTNET_NUGET_SOURCE,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_SDK_ALLOW_PRERELEASE,
   DOTNET_SDK_ROLL_FORWARD,
   DOTNET_SDK_VERSION,
   DOTNET_TARGET_FRAMEWORK,
+  DOTNET_TEST_RUNNER,
 } from "../platform/DotNetPlatform.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
 import { DotNetSolutionTransformer } from "../transformers/DotNetSolutionTransformer.js";
@@ -40,6 +42,8 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       sdkAllowPrerelease: DOTNET_SDK_ALLOW_PRERELEASE,
       targetFramework: DOTNET_TARGET_FRAMEWORK,
       languageVersion: request.profile.technology.languageVersion,
+      testRunner: DOTNET_TEST_RUNNER,
+      nugetSource: DOTNET_NUGET_SOURCE,
       packageVersions: DOTNET_PACKAGE_VERSIONS,
       ...this.solutionTransformer.transform(request.modules.map((module) => module.id)),
     };
@@ -48,6 +52,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       { templateId: "build-global-json", model, outputVariables: {} },
       { templateId: "build-directory-build-props", model, outputVariables: {} },
       { templateId: "build-directory-packages-props", model, outputVariables: {} },
+      { templateId: "build-nuget-config", model, outputVariables: {} },
       {
         templateId: "build-solution",
         model,
