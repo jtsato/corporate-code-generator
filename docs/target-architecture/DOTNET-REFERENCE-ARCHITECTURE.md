@@ -333,6 +333,82 @@ list.
     generated output; if the copy error reproduces in a generated project, it gets its own fix.
 12. **`global.json` drift** between the four projects, described above.
 
+## Recommended practices for the defects
+
+Each defect above is paired with the established ASP.NET Core and PostgreSQL practice that replaces it,
+with where that practice sits in the template's design, and with the open decision it informs. These
+are recommendations for the ADR, reviewed against current platform documentation in December 2026
+(sources at the end of this section); where a row departs from an accepted generator ADR, it says so,
+and the ADR decides.
+
+| # | Practice | Owner in the template | Informs |
+| --- | --- | --- | --- |
+| 1 | Register request localization (`AddRequestLocalization`/`UseRequestLocalization`) with a custom `RequestCultureProvider` that calls a pure, unit-tested `NegotiateLanguage` function. Follow ADR-088's policy, the more complete of the two: quality weights win over header order, `q=0` excludes a tag, a malformed weight disqualifies its tag, `*` matches the fallback, and regional tags collapse to their base language, so `pt-BR` and `pt-PT` both select the `pt` catalog. ADR-067's Java allowlist names `pt-BR`; the ADR states how .NET resource culture names map onto the negotiated base language. The middleware sets `CurrentCulture`/`CurrentUICulture` per request and nothing writes `DefaultThread*Culture`. Machine input — filter values, query parameters, dates — is always parsed with `CultureInfo.InvariantCulture` and ISO 8601, never with the request's culture. `IStringLocalizer` is the recommended accessor, but the resource format remains open decision 10. | Web module **Module** content; negotiation function is a **Rule**; supported languages are a **Profile** value. | 10 |
+| 2 | Never build SQL identifiers from input. The transformer emits, per entity, a static map from API property name to quoted column name; filters and sorts are accepted only for mapped properties and rejected with 400 otherwise (ADR-041, ADR-092). Values are only ever bound parameters, each with a unique generated name (`p0`, `p1`, …), so two filters on one property do not collide. Clauses are joined with `string.Join`, which is safe on an empty list. Ordering follows ADR-092's contract: `NULLS LAST` in both directions (PostgreSQL defaults to nulls first on `DESC`), and the identifier appended as a final tiebreaker only when the caller did not already sort by it. The REST contract passes filter values as strings (ADR-034); whether the adapter compares with `CAST(column AS TEXT)`, as ADR-092 does, or parses to typed parameters is an adapter decision to state. Generated tests cover no filter, a range on one property, multi-key sort with nulls, and a rejected unknown property. If the ADR chooses EF Core, the same allowlist feeds expression building instead of SQL text. | Column map and allowlist are **Transformer** output; query building is **Technology Adapter** code in `infra-persistence`. | 1 |
+| 3 | Delete the quote-doubling. Parameterization is the escaping. If a `like`/`contains` operator is ever offered, escape `%`, `_` and the escape character in the bound value and emit an `ESCAPE` clause. | **Technology Adapter**. | 1 |
+| 4 | Fully asynchronous data access: one singleton `NpgsqlDataSource`, a scoped unit of work that uses `OpenConnectionAsync`, `BeginTransactionAsync`, `CommitAsync` and `await using`, and a `CancellationToken` flowing from `HttpContext.RequestAborted` through use case and gateway. Use PostgreSQL's default `Read Committed` isolation. Keep the existing uniqueness contract (ADR-052, ADR-054): the provider's precheck produces the standard 409 and the database constraint guards concurrent writes. In addition — a step neither existing Golden Path takes — map a unique violation (SQLSTATE `23505`) to `UniqueConstraintException` through a transformer-generated map from constraint name to field, so a concurrent duplicate also returns the same 409 message instead of 500. Soft-deleted rows must not hold a value: either ADR-052's deletion-scope column or a partial unique index over active rows, chosen in the ADR. | **Technology Adapter** (`infra-persistence`); constraint map is **Transformer** output; cancellation in the use-case and gateway signatures is a **Rule**. | 4 |
+| 5 | Handle errors in middleware, not an MVC filter: an `IExceptionHandler` registered with `AddExceptionHandler<T>()` and run by `UseExceptionHandler()` also catches exceptions raised outside MVC. Name the generated handler so it does not collide with the framework interface, as the references' own `IExceptionHandler` does. Validation 400s that `[ApiController]` produces go through `InvalidModelStateResponseFactory` so they share the error body. Map 400 for validation and invalid arguments, 404 not found, 409 unique-constraint conflicts, 503 for `ServiceUnavailableException`, 403 for access denied once authorization exists, and 500 with a generic message for anything else — each Golden Path implements this same status contract in its own adapter. Log the exception with its correlation id inside the handler: since .NET 10, a handler that reports the exception as handled suppresses the framework's own diagnostics. Field errors carry the field name and message only, never the rejected value. The handler runs outside the localization middleware, and the culture set there lives in an async-local context that does not flow back out, so the handler takes the culture from `HttpContext.Features.Get<IRequestCultureFeature>()`; a generated test asserts a Portuguese error body. Whether a parameterless `UseExceptionHandler()` still requires `AddProblemDetails()` when a custom body is kept has not been verified for .NET 10. | **Module** content in the web module. | 9 |
+| 6 | Never derive identity from an unvalidated token. When an authentication capability exists, use `AddAuthentication().AddJwtBearer(...)` with issuer, audience, lifetime and signing-key validation, authorization policies, and expose the caller to Core through a current-user port populated from `HttpContext.User`. Until then the template generates no identity code at all. | Future capability (authentication is a listed platform gap); no template content now. | — |
+| 7 | Derive path base, OpenAPI title and routes from the Application Model; if a path base is offered, it is a configuration value, registered with `UsePathBase` before routing. | **Transformer** and **Profile**. | — |
+| 8 | Use the base library's `TimeProvider` (.NET 8+) instead of a hand-written clock: register `TimeProvider.System`, read `GetUtcNow()` (a `DateTimeOffset`), and use `FakeTimeProvider` from `Microsoft.Extensions.TimeProvider.Testing` in tests. Being part of the base library, it adds no third-party dependency to Core. Whether Core injects `TimeProvider` directly or keeps its own clock port wrapping it, as Java and NestJS do, is for the ADR. Store `timestamptz` in UTC — Npgsql 6 and later reject a `DateTimeOffset` with a non-zero offset on `timestamptz` writes — so client-supplied offsets are converted to UTC first; reading `DateTimeOffset` through Dapper may need a type handler, which is unverified. Never set `TZ` in the container. | **Technology Adapter** (auditing capability); `datetime` → `DateTimeOffset` per §12. | 19 |
+| 9 | Declare the container port once and render it into the `Dockerfile`, the compose mapping and the CI readiness poll, as NestJS milestone 7.25 did from its build producer. The official .NET 8+ images listen on 8080 and ship a non-root `app` user, but only the chiseled images run as it by default: the template sets `USER $APP_UID` explicitly, which ADR-090's runtime-user check already expects. Pin every image to a version, with the same PostgreSQL major in the application and test stacks, and add no connection pooler unless a capability calls for one. Health: Microsoft's health-check documentation notes that `curl` is not included in the .NET Linux images, and chiseled images cannot install it. ADR-090 keeps an in-image `HEALTHCHECK` for NestJS through the BusyBox `wget` its base image ships; the .NET path either departs from that precedent and verifies health from outside the container (orchestrator HTTP probes and the CI readiness poll), or ships a small probe in the image — the ADR records which. | **Module** (`build`); the port is a value declared once by the build producer. | — |
+| 10 | No finalizers. Classes are `sealed` by default; implement `IDisposable`/`IAsyncDisposable` only when a class owns a resource, and release connections with `await using`. | **Template** convention. | — |
+| 11 | No `--force` or `--no-cache` restores, and layer caching by copying `global.json`, `Directory.Build.props`, `Directory.Packages.props`, any generated `nuget.config` and the project files before restoring. NuGet lock files (`RestorePackagesWithLockFile`, committed `packages.lock.json`, `dotnet restore --locked-mode`) give the strongest reproducibility, but they run against ADR-091, which rejected generating a lockfile because it becomes a golden to regenerate whenever any version moves. If the adapter renders them, it must carry the full transitive closure with content hashes; if the generated project creates them on first restore, its CI and `Dockerfile` depend on a file the generator does not emit and must be copied before restore. How `--locked-mode` behaves without a lock file is unverified. | **Module** (`build`). | 15 |
+| 12 | Pin the SDK in `global.json` with `allowPrerelease: false`, and install that version in CI through `actions/setup-dotnet`'s `global-json-file` input. `latestPatch` — the default roll-forward when a version is given — is the stricter of the two options considered, but it still selects the highest installed patch in the pinned feature band, so a runner with a newer patch preinstalled builds with that; only `rollForward: disable` guarantees the exact SDK. Whether setup-dotnet honours `rollForward` is unverified. | **Technology Adapter** value rendered by `build`. | 14 |
+
+Central Package Management practices that inform open decision 15:
+
+* **Transitive pinning.** Enable `CentralPackageTransitivePinningEnabled` so a patched version of a
+  transitive dependency is declared once in `Directory.Packages.props`, instead of being added as a
+  direct reference the way the references appear to pin `SharpCompress`.
+* **NuGet Audit.** For projects targeting .NET 10, `NuGetAuditMode` defaults to `all`, so transitive
+  packages are audited, and package pruning removes packages the runtime already provides, which cuts
+  false positives. Failing generated CI on high and critical advisories surfaces vulnerabilities early,
+  but it also turns an unchanged commit red when the advisory database changes — a trade-off against
+  the reproducibility row 11 argues for.
+
+Practices that bear on the other open decisions:
+
+* **Solution format (decision 13).** The .NET 10 SDK's `dotnet new sln` produces `.slnx`, which has no
+  project GUIDs to derive. It is the platform default and the simpler deterministic choice; `.sln`
+  remains possible with GUIDs derived from declared inputs.
+* **OpenAPI (decision 16).** ASP.NET Core's built-in document generation (`Microsoft.AspNetCore.OpenApi`)
+  has been the template default since .NET 9. Swashbuckle is community-maintained, compatible with
+  .NET 10, and no longer in Microsoft's templates. The built-in generator plus a separately chosen UI
+  is the lower-dependency option.
+* **Error body (decision 9).** `ProblemDetails` (RFC 9457, `AddProblemDetails`) is the platform
+  standard. The generator, however, promises one REST contract across Golden Paths, and the Java
+  path's `ResponseStatus` already matches the references. The ADR has to choose between platform
+  convention and cross-path parity; the handling mechanism in row 5 applies either way.
+* **Persistence tests (decision 17).** Testcontainers for .NET with its PostgreSQL module, together with
+  `WebApplicationFactory` for HTTP-level tests, is the common practice and removes the per-project
+  compose files and `SHOULD_START_CONTAINER_ON_TEST`. It matches the Java path's choice of container
+  (milestone 6.49), where ADR-070 makes the container suite opt-in behind an `integration-test`
+  profile; how the .NET suite is gated is for the ADR.
+* **Project defaults (decision 12).** Nullable reference types and implicit usings have been on in
+  Microsoft's project templates since .NET 6. Generated code can be correct by construction, so
+  enabling nullable annotations with `WarningsAsErrors` set to `nullable` costs the generator little and
+  protects the user's own code later; full `TreatWarningsAsErrors` is a broader choice.
+* **Registration (decisions 6 and 8).** Per-layer `IServiceCollection` extension methods
+  (`AddCore()`, `AddInfrastructure(configuration)`, `AddWebApi()`) are the common way to keep
+  `Program.cs` thin while each module owns its registrations. An `AddCore()` placed in Core makes Core
+  depend on `Microsoft.Extensions.DependencyInjection.Abstractions`, which is the Core-purity question
+  of decision 6; placing the Core registrations in the composition root avoids it. Unlike that package,
+  `TimeProvider` in row 8 is part of the base library.
+
+Sources consulted, December 2026:
+[OpenAPI documents in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/using-openapi-documents);
+[`dotnet new sln` defaults to SLNX](https://learn.microsoft.com/dotnet/core/compatibility/sdk/10.0/dotnet-new-sln-slnx-default);
+[Handle errors in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/error-handling);
+[Exception handler diagnostics suppressed (.NET 10)](https://learn.microsoft.com/dotnet/core/compatibility/aspnet-core/10/exception-handler-diagnostics-suppressed);
+[Central Package Management](https://learn.microsoft.com/nuget/consume-packages/central-package-management);
+[NuGet audits transitive packages (.NET 10)](https://learn.microsoft.com/dotnet/core/compatibility/sdk/10.0/nugetaudit-transitive-packages);
+[NuGet package pruning in .NET 10](https://devblogs.microsoft.com/dotnet/nuget-package-pruning-in-dotnet-10/);
+[Health checks in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks);
+[Default ASP.NET Core container port changed to 8080](https://learn.microsoft.com/dotnet/core/compatibility/containers/8.0/aspnet-port);
+[What is TimeProvider?](https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview);
+[Npgsql date and time handling](https://www.npgsql.org/doc/types/datetime.html).
+
 ## Semantic type mapping
 
 [Solution Specification §12](../SOLUTION-SPECIFICATION.md) already gives a C# column in its example
@@ -366,7 +442,8 @@ is.
    hard-coded `long Id`.
 4. Unit-of-work model: transaction isolation level and fully asynchronous execution.
 5. Commands: raw strings validated then parsed, or typed values.
-6. Whether Core may depend on FluentValidation, the core-purity question ADR-057 answered for NestJS.
+6. Core's third-party dependencies — FluentValidation, and the dependency-injection abstractions if
+   registrations live in Core — the core-purity question ADR-057 answered for NestJS.
 7. Entrypoint shape: the `ApiMethod`/`Controller` split, one controller class per endpoint, or Minimal
    APIs.
 8. Module names, and whether the composition root is a separate host module (`bootstrap` or
@@ -384,6 +461,8 @@ is.
 16. OpenAPI: Swashbuckle, as the references use, or ASP.NET Core's built-in OpenAPI document generation.
 17. Persistence tests: FluentDocker with compose, or Testcontainers for .NET.
 18. Whether an architecture-test suite is generated, as ArchUnit is on the Java path.
+19. Clock: Core injects the base library's `TimeProvider` directly, or keeps its own clock port, as
+    Java and NestJS do.
 
 ## Conclusion
 
