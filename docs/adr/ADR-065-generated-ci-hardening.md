@@ -141,3 +141,15 @@ dry-run CREATE count.
   package already used elsewhere in the repository, confirming the `# vX.Y.Z`
   comments and the `{% raw %}`-escaped GitHub Actions expressions serialize
   as valid YAML.
+
+## Amendment — 2026-12-15
+
+The pins moved to `actions/checkout` v6.1.0
+(`d23441a48e516b6c34aea4fa41551a30e30af803`) and `actions/setup-java` v5.0.0
+(`dded0888837ed1f317902acf8a20df0ad188d165`). The v4 releases target the
+deprecated Node.js 20 Actions runtime (GitHub deprecation; runners force them
+onto Node 24), so the generated workflow would have run on a runtime it did not
+declare. Both SHAs were verified against their tags through the GitHub API and
+match the pins in this repository's own CI. This was the one-line adapter edit
+the Consequences section anticipated; the original Decision above is kept as
+written for the record.

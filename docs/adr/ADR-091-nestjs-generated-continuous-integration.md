@@ -125,3 +125,11 @@ The new assertions were proven non-vacuous by pointing a workflow step at an
 undeclared npm script and unpinning `actions/setup-node` to a tag, which failed
 exactly the two relevant cases; the template was then restored. Goldens were
 derived by copying built-CLI output.
+
+## Amendment — 2026-12-15
+
+`actions/checkout` moved to v6.1.0
+(`d23441a48e516b6c34aea4fa41551a30e30af803`) for the Node.js 24 Actions runtime,
+following the same change to the Java workflow ([ADR-065](ADR-065-generated-ci-hardening.md)),
+so the checkout pin is still the one the Java workflow uses. `actions/setup-node`
+v7.0.0 already ran on Node.js 24 and is unchanged.

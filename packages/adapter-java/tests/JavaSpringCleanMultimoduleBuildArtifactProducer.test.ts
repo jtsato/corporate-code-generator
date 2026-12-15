@@ -143,8 +143,8 @@ describe("JavaSpringCleanMultimoduleBuildArtifactProducer", () => {
         templateId: "build-github-actions-java-ci",
         model: {
           javaVersion: "25",
-          checkoutActionRef: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1",
-          setupJavaActionRef: "actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0",
+          checkoutActionRef: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0",
+          setupJavaActionRef: "actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0",
           sonarProjectKey: "wallet-service",
           mutationCommand: "mvn -B -P mutation -pl core verify",
         }, outputVariables: {},
