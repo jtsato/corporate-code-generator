@@ -138,3 +138,67 @@ templates:
     module: infra-persistence
     template: infra-persistence/test/domains/providers/get-by-id-provider-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: web-api-project
+    module: web-api
+    template: web-api/EntryPoint.WebApi.csproj.njk
+    output: src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj
+  - id: web-api-response-status
+    module: web-api
+    template: web-api/commons/models/response-status.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Models/ResponseStatus.cs
+  - id: web-api-response-status-field
+    module: web-api
+    template: web-api/commons/models/response-status-field.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Models/ResponseStatusField.cs
+  - id: web-api-exception-handler
+    module: web-api
+    template: web-api/commons/exceptions/web-api-exception-handler.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Exceptions/WebApiExceptionHandler.cs
+  - id: web-api-invariant-text
+    module: web-api
+    template: web-api/commons/presenters/invariant-text.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/InvariantText.cs
+  - id: web-api-date-time-offset-json-converter
+    module: web-api
+    template: web-api/commons/presenters/date-time-offset-json-converter.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverter.cs
+  - id: web-api-create-request
+    module: web-api
+    template: web-api/domains/models/create-request.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-response
+    module: web-api
+    template: web-api/domains/models/response.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-presenter
+    module: web-api
+    template: web-api/domains/presenters/presenter.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Presenters/{{ className }}.cs
+  - id: web-api-endpoints
+    module: web-api
+    template: web-api/domains/entrypoints/endpoints.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-integration-test-project
+    module: web-api
+    template: web-api/test/IntegrationTest.EntryPoint.WebApi.csproj.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj
+  - id: web-api-test-host
+    module: web-api
+    template: web-api/test/commons/web-api-test-host.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/WebApiTestHost.cs
+  - id: web-api-exception-handler-test
+    module: web-api
+    template: web-api/test/commons/exceptions/web-api-exception-handler-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/Exceptions/WebApiExceptionHandlerTests.cs
+  - id: web-api-date-time-offset-json-converter-test
+    module: web-api
+    template: web-api/test/commons/presenters/date-time-offset-json-converter-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverterTests.cs
+  - id: web-api-create-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/create-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-get-by-id-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/get-by-id-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs

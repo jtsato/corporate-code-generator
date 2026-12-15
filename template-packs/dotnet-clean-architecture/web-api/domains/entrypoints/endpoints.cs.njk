@@ -1,0 +1,51 @@
+using {{ namespaces.useCases }};
+using {{ namespaces.webApiCommonsModels }};
+using {{ namespaces.webApiModels }};
+using {{ namespaces.webApiPresenters }};
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+
+namespace {{ namespaces.webApiEntryPoints }};
+
+public static class {{ names.endpoints }}
+{
+    public static RouteGroupBuilder {{ web.mapMethodName }}(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        var group = endpoints.MapGroup("{{ web.route }}").WithTags("{{ web.tag }}");
+
+        group.MapPost(string.Empty, CreateAsync)
+            .WithName("{{ web.createOperationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/{id}", GetByIdAsync)
+            .WithName("{{ web.getByIdOperationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
+        return group;
+    }
+
+    private static async Task<Created<{{ names.response }}>> CreateAsync(
+        {{ names.createRequest }} request,
+        {{ names.createUseCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync({{ names.presenter }}.ToCommand(request), cancellationToken);
+
+        return TypedResults.Created({{ names.presenter }}.ToLocation(model), {{ names.presenter }}.ToResponse(model));
+    }
+
+    private static async Task<Ok<{{ names.response }}>> GetByIdAsync(
+        string id,
+        {{ names.getByIdUseCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync({{ names.presenter }}.ToQuery(id), cancellationToken);
+
+        return TypedResults.Ok({{ names.presenter }}.ToResponse(model));
+    }
+}

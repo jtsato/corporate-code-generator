@@ -5,16 +5,26 @@ import type {
   DotNetEntityNamesTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
+  DotNetEntityWebTemplateModel,
   DotNetIdentifierTemplateModel,
   DotNetInitializerTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetViolationTemplateModel,
+  DotNetWebApiTemplateModel,
 } from "../model/DotNetTemplateModels.js";
 import { toCSharpName, toCSharpRootNamespace, toFeatureName } from "../naming/CSharpNames.js";
 import { entityTypeNames } from "../naming/GeneratedTypeNames.js";
 import {
+  collectionPath,
+  createEndpointName,
+  endpointTag,
+  getByIdEndpointName,
+  mapEndpointsMethodName,
+} from "../naming/RestNames.js";
+import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
+  VALIDATION_DEFAULT_MESSAGE,
   VALIDATION_MESSAGE_KEY,
   notFoundDefaultMessage,
   notFoundMessageKey,
@@ -22,8 +32,15 @@ import {
   requiredMessageKey,
 } from "../rules/CoreMessageRules.js";
 import { alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
+import {
+  INTERNAL_SERVER_ERROR_MESSAGE,
+  INVALID_VALUE_DEFAULT_MESSAGE,
+  INVALID_VALUE_MESSAGE_KEY,
+  UNHANDLED_EXCEPTION_LOG_MESSAGE,
+} from "../rules/WebMessageRules.js";
 import { CSharpSampleValueResolver } from "../types/CSharpSampleValueResolver.js";
 import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
+import { JsonSampleValueResolver } from "../types/JsonSampleValueResolver.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
 
 /** An attribute with the facts every derived value needs, computed once. */
@@ -35,6 +52,8 @@ interface ResolvedAttribute {
   readonly baseType: string;
   readonly valueType: boolean;
   readonly sampleValue: string;
+  /** The sample's text in a JSON body. */
+  readonly jsonValue: string;
 }
 
 export class DotNetApplicationTransformer {
@@ -42,6 +61,7 @@ export class DotNetApplicationTransformer {
     private readonly typeResolver: CSharpTypeResolver = new CSharpTypeResolver(),
     private readonly validator: DotNetModelValidator = new DotNetModelValidator(),
     private readonly sampleResolver: CSharpSampleValueResolver = new CSharpSampleValueResolver(),
+    private readonly jsonResolver: JsonSampleValueResolver = new JsonSampleValueResolver(),
   ) {}
 
   /**
@@ -60,7 +80,31 @@ export class DotNetApplicationTransformer {
       unitTestRootNamespace: `${rootNamespace}.UnitTest.Core`,
       infraPersistenceRootNamespace: `${rootNamespace}.Infra.Persistence`,
       integrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Infra.Persistence`,
+      webApiRootNamespace: `${rootNamespace}.EntryPoint.WebApi`,
+      webApiIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi`,
+      webApi: this.webApiOf(rootNamespace),
       entities: application.entities.map((entity) => this.transformEntity(rootNamespace, entity)),
+    };
+  }
+
+  private webApiOf(rootNamespace: string): DotNetWebApiTemplateModel {
+    const webApi = `${rootNamespace}.EntryPoint.WebApi.Commons`;
+    const test = `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`;
+
+    return {
+      namespaces: {
+        coreExceptions: `${rootNamespace}.Core.Commons.Exceptions`,
+        models: `${webApi}.Models`,
+        exceptions: `${webApi}.Exceptions`,
+        presenters: `${webApi}.Presenters`,
+        testCommons: test,
+        testExceptions: `${test}.Exceptions`,
+        testPresenters: `${test}.Presenters`,
+      },
+      invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
+      invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
+      internalServerErrorMessage: INTERNAL_SERVER_ERROR_MESSAGE,
+      unhandledExceptionLogMessage: UNHANDLED_EXCEPTION_LOG_MESSAGE,
     };
   }
 
@@ -104,12 +148,56 @@ export class DotNetApplicationTransformer {
         defaultMessage: notFoundDefaultMessage(typeName),
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
+      web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations),
+    };
+  }
+
+  private webOf(
+    rootNamespace: string,
+    typeName: string,
+    namespaces: DotNetEntityNamespacesTemplateModel,
+    attributes: readonly ResolvedAttribute[],
+    identifier: ResolvedAttribute,
+    createViolations: readonly { readonly violation: DotNetViolationTemplateModel }[],
+  ): DotNetEntityWebTemplateModel {
+    const route = collectionPath(typeName);
+    const body = (valueOf: (resolved: ResolvedAttribute) => string): string =>
+      `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
+    const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
+
+    return {
+      route,
+      tag: endpointTag(typeName),
+      createOperationName: createEndpointName(typeName),
+      getByIdOperationName: getByIdEndpointName(typeName),
+      mapMethodName: mapEndpointsMethodName(typeName),
+      requestUsings: attributes.some((resolved) => resolved.attribute.type === "datetime")
+        ? [namespaces.webApiCommonsPresenters]
+        : [],
+      identifierParsers: parsers,
+      queryIdentifierValue: identifier.valueType ? "value" : "id",
+      locationValue: `InvariantText.Format(model.${identifier.propertyName})`,
+      identifierJsonName: identifier.attribute.name,
+      sampleRouteValue: this.jsonResolver.resolveRoute(identifier.attribute.type),
+      sampleBody: body((resolved) => resolved.jsonValue),
+      mistypedBody: body((resolved) =>
+        resolved === identifier
+          ? this.jsonResolver.resolveMistyped(resolved.attribute.type)
+          : resolved.jsonValue),
+      missingFields: createViolations
+        .map(({ violation }) => `{"name":"${violation.field}","message":"${violation.defaultMessage}"}`)
+        .join(","),
+      malformedIdentifierTests: parsers.map(() => ({ path: `${route}/rejected-value` })),
+      invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
+      invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
+      invalidRequestMessage: VALIDATION_DEFAULT_MESSAGE,
     };
   }
 
   private namespacesOf(rootNamespace: string, featureName: string): DotNetEntityNamespacesTemplateModel {
     const feature = `${rootNamespace}.Core.Domains.${featureName}`;
     const persistence = `${rootNamespace}.Infra.Persistence.Domains.${featureName}`;
+    const webApi = `${rootNamespace}.EntryPoint.WebApi.Domains.${featureName}`;
 
     return {
       commons: `${rootNamespace}.Core.Commons.Exceptions`,
@@ -124,6 +212,13 @@ export class DotNetApplicationTransformer {
       persistenceRepositories: `${persistence}.Repositories`,
       persistenceProviders: `${persistence}.Providers`,
       integrationTests: `${rootNamespace}.IntegrationTest.Infra.Persistence.Domains.${featureName}.Providers`,
+      webApiCommonsModels: `${rootNamespace}.EntryPoint.WebApi.Commons.Models`,
+      webApiCommonsPresenters: `${rootNamespace}.EntryPoint.WebApi.Commons.Presenters`,
+      webApiModels: `${webApi}.Models`,
+      webApiPresenters: `${webApi}.Presenters`,
+      webApiEntryPoints: `${webApi}.EntryPoints`,
+      webApiTestCommons: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`,
+      webApiTests: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Domains.${featureName}.EntryPoints`,
     };
   }
 
@@ -152,6 +247,13 @@ export class DotNetApplicationTransformer {
       getByIdProvider: names.getByIdProvider,
       createProviderTests: `${names.createProvider}Tests`,
       getByIdProviderTests: `${names.getByIdProvider}Tests`,
+      createRequest: names.createRequest,
+      response: names.response,
+      presenter: names.presenter,
+      endpoints: names.endpoints,
+      endpointGatewayFake: `Fake${typeName}Gateway`,
+      createEndpointTests: `Create${typeName}EndpointTests`,
+      getByIdEndpointTests: `Get${typeName}ByIdEndpointTests`,
     };
   }
 
@@ -163,6 +265,7 @@ export class DotNetApplicationTransformer {
       baseType: this.typeResolver.resolve(attribute.type),
       valueType: this.typeResolver.isValueType(attribute.type),
       sampleValue: this.sampleResolver.resolve(attribute.type),
+      jsonValue: this.jsonResolver.resolve(attribute.type),
     };
   }
 
@@ -179,6 +282,11 @@ export class DotNetApplicationTransformer {
       sampleValue,
       toEntityValue: `model.${propertyName}`,
       toModelValue: `entity.${propertyName}`,
+      jsonName: resolved.attribute.name,
+      requestConverterAttributes:
+        resolved.attribute.type === "datetime" ? ["[JsonConverter(typeof(DateTimeOffsetJsonConverter))]"] : [],
+      toCommandValue: `request.${propertyName}`,
+      toResponseValue: `model.${propertyName}`,
     };
   }
 

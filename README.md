@@ -23,7 +23,7 @@ AI can assist development of the generator, models, tests, templates, and docume
 - `java-spring-clean`: single-module Java/Spring Clean Architecture scaffold.
 - `java-spring-clean-multimodule`: multi-module Java/Spring Clean Architecture scaffold with build, core, REST entrypoint, database infrastructure, and configuration modules.
 - `nestjs-clean-architecture`: TypeScript/NestJS Clean Architecture scaffold with build, core, persistence infrastructure, web-api, and bootstrap modules.
-- `dotnet-clean-architecture`: C#/.NET Clean Architecture solution with build, core and infra-persistence modules (solution, build files, `nuget.config`, and per entity a framework-free record, create and get-by-id use cases with validation and gateway ports, xunit.v3 unit tests, and an in-memory repository, mapper and gateway providers with xunit.v3 integration tests). It builds and its tests pass but it is not a runnable application until milestone 8.5.
+- `dotnet-clean-architecture`: C#/.NET Clean Architecture solution with build, core, infra-persistence and web-api modules (solution, build files, `nuget.config`, and per entity a framework-free record, create and get-by-id use cases with validation and gateway ports, xunit.v3 unit tests, an in-memory repository, mapper and gateway providers with xunit.v3 integration tests, and minimal-API REST endpoints with request and response records, presenters and a shared error contract, tested over an in-memory test server). It builds and its tests pass but it is not a runnable application until milestone 8.5.
 
 For measured profile versions, module selections, artifact counts, implemented runtime capabilities, scripts, smoke files, and CI state, see [Current State](docs/project/CURRENT-STATE.md).
 

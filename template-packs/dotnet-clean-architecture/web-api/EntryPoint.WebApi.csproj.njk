@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>{{ rootNamespace }}</RootNamespace>
+    <AssemblyName>{{ assemblyName }}</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+{%- for framework in frameworkReferences %}
+    <FrameworkReference Include="{{ framework }}" />
+{%- endfor %}
+  </ItemGroup>
+
+  <ItemGroup>
+{%- for project in projectReferences %}
+    <ProjectReference Include="{{ project }}" />
+{%- endfor %}
+  </ItemGroup>
+
+</Project>

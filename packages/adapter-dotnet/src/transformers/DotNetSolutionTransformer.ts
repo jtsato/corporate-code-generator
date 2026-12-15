@@ -15,6 +15,10 @@ export const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
     "src/main/Infra.Persistence/Infra.Persistence.csproj",
     "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
   ],
+  "web-api": [
+    "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+    "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
+  ],
 };
 
 function ordinal(left: string, right: string): number {

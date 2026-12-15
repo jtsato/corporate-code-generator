@@ -5,14 +5,21 @@ import {
   toCSharpName,
   toFeatureName,
 } from "../naming/CSharpNames.js";
-import { entityTypeNames, generatedTypeNames } from "../naming/GeneratedTypeNames.js";
+import {
+  entityTypeNames,
+  generatedTypeNames,
+  type EntityTypeNames,
+  type GeneratedTypeName,
+} from "../naming/GeneratedTypeNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
 import {
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
+  WEB_API_REFERENCED_FRAMEWORK_TYPES,
 } from "../naming/ReservedNames.js";
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../naming/TestFrameworkTypeNames.js";
+import { WEB_API_TYPE_NAMES } from "../naming/WebApiTypeNames.js";
 import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
@@ -20,18 +27,76 @@ import {
 
 const APPLICATION_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/** Where the Microsoft Testing Platform generates the one type no generated code refers to. */
+const UNIT_TEST_ASSEMBLY_LOCATION = "UnitTest.Core";
+
 /**
  * Types that generated code refers to by their simple name from inside the
- * generated namespaces: the Core exception contract (every use case) and the
- * Xunit types every unit test imports. A namespace segment spelled like one of
- * them would make that simple name resolve to the namespace.
+ * generated namespaces: the Core exception contract (every use case), the shared
+ * web API types, the framework types the web API code uses and the Xunit types
+ * every test imports. A namespace segment spelled like one of them would make
+ * that simple name resolve to the namespace.
  */
 const REFERENCED_BY_SIMPLE_NAME: ReadonlyMap<string, string> = new Map([
   ...[...GENERATED_TYPE_LOCATIONS]
-    .filter(([, location]) => location === "Core.Commons.Exceptions")
+    .filter(([, location]) => location !== UNIT_TEST_ASSEMBLY_LOCATION)
     .map(([name, location]): [string, string] => [name, `${location}.${name}`]),
+  ...[...WEB_API_REFERENCED_FRAMEWORK_TYPES]
+    .map(([name, namespace]): [string, string] => [name, `${namespace}.${name}`]),
   ...[...TEST_FRAMEWORK_TYPE_NAMES.keys()].map((name): [string, string] => [name, `Xunit.${name}`]),
 ]);
+
+/**
+ * A set of generated files that refer to generated types by their simple name
+ * while importing framework namespaces. A generated type that one of those
+ * namespaces also declares makes the reference ambiguous.
+ */
+interface ImportedNamespaceGroup {
+  readonly label: string;
+  /** In the order the files import them. */
+  readonly namespaces: readonly string[];
+  /** The generated types the files refer to; the first argument is the entity's own record. */
+  readonly referenced: (typeName: string, names: EntityTypeNames) => readonly string[];
+}
+
+const WEB_API_IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
+  {
+    label: "web API endpoints",
+    namespaces: [
+      "Microsoft.AspNetCore.Builder",
+      "Microsoft.AspNetCore.Http",
+      "Microsoft.AspNetCore.Http.HttpResults",
+      "Microsoft.AspNetCore.Routing",
+    ],
+    referenced: (_, names) => [
+      names.createUseCaseInterface,
+      names.getByIdUseCaseInterface,
+      names.createRequest,
+      names.response,
+      names.presenter,
+    ],
+  },
+  {
+    label: "web API endpoint tests",
+    namespaces: ["Microsoft.Extensions.DependencyInjection"],
+    referenced: (typeName, names) => [
+      typeName,
+      names.createGateway,
+      names.getByIdGateway,
+      names.createUseCaseInterface,
+      names.createUseCase,
+      names.getByIdUseCaseInterface,
+      names.getByIdUseCase,
+    ],
+  },
+];
+
+/** The namespace, relative to the root, that declares the entity's own record or one of its generated types. */
+function locationOf(typeName: string, name: string): string {
+  if (name === typeName) return `Core.Domains.${toFeatureName(typeName)}.Models`;
+
+  return (generatedTypeNames(typeName).find((generated) => generated.name === name) as GeneratedTypeName).location;
+}
 
 interface EntityNames {
   readonly entity: Entity;
@@ -236,6 +301,22 @@ export class DotNetModelValidator {
       }
     }
 
+    for (const group of WEB_API_IMPORTED_NAMESPACE_GROUPS) {
+      for (const name of group.referenced(typeName, entityTypeNames(typeName))) {
+        const namespace = group.namespaces.find((candidate) =>
+          WEB_API_TYPE_NAMES.get(name)?.includes(candidate) === true);
+
+        if (namespace !== undefined) {
+          issues.push({
+            code: "DOTNET020",
+            message:
+              `Entity '${entity.name}' generates the type '${locationOf(typeName, name)}.${name}', which the generated ${group.label} refer to by its simple name while importing '${namespace}', which also declares '${name}'; the reference would be ambiguous.`,
+            path,
+          });
+        }
+      }
+    }
+
     const earlier = all.find(
       (other) =>
         other.index < index &&
@@ -312,8 +393,8 @@ export class DotNetModelValidator {
   /**
    * The generated records that declare a property for this attribute besides the
    * entity itself (DOTNET012 covers that): the create command takes every
-   * attribute, the get-by-id query only the identifier, and the persistence
-   * entity every attribute.
+   * attribute, the get-by-id query only the identifier, the persistence entity
+   * every attribute, and the web API's create request and response every attribute.
    */
   private declaringRecords(
     attribute: Attribute,
@@ -323,9 +404,11 @@ export class DotNetModelValidator {
 
     const names = entityTypeNames(typeName);
 
+    const everyAttribute = [names.createCommand, names.persistenceEntity, names.createRequest, names.response];
+
     return attribute.identifier
-      ? [names.createCommand, names.getByIdQuery, names.persistenceEntity]
-      : [names.createCommand, names.persistenceEntity];
+      ? [names.createCommand, names.getByIdQuery, names.persistenceEntity, names.createRequest, names.response]
+      : everyAttribute;
   }
 
   private validateProperties(

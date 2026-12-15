@@ -1,5 +1,5 @@
 /**
- * Native build gate for the .NET Golden Path (ADR-101 D2, ADR-102, ADR-103).
+ * Native build gate for the .NET Golden Path (ADR-101 D2, ADR-102, ADR-103, ADR-105).
  *
  * Every module selection that includes `build` is generated, restored, built and,
  * when it includes `core`, tested with the .NET SDK the generated `global.json`
@@ -7,8 +7,8 @@
  * produces a solution that builds and passes its tests" is checked per selection,
  * the counterpart of the NestJS per-module gate. It also checks that nullable
  * warnings really are errors, that every primitive type compiles and passes its
- * generated tests, and that the adapter's implicit-using and test-framework type
- * name lists still match what the SDK and the restored packages declare.
+ * generated tests, and that the adapter's implicit-using, test-framework and web
+ * API type name lists still match what the SDK and the restored packages declare.
  *
  * Restore needs the NuGet feed (or a warm cache). Opt-in locally: an unreachable
  * feed (every restore error is NU1301) skips with a warning. CI sets
@@ -23,6 +23,7 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { IMPLICIT_USING_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/ImplicitUsingTypeNames.js";
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/TestFrameworkTypeNames.js";
+import { WEB_API_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/WebApiTypeNames.js";
 import {
   codedDiagnostics,
   detectDotNet,
@@ -47,9 +48,13 @@ const coreAssembly = `src/main/Core/bin/Debug/net10.0/${rootNamespace}.Core.dll`
 const unitTestAssembly = `src/test/UnitTest.Core/bin/Debug/net10.0/${rootNamespace}.UnitTest.Core.dll`;
 const infraPersistenceAssembly = `src/main/Infra.Persistence/bin/Debug/net10.0/${rootNamespace}.Infra.Persistence.dll`;
 const integrationTestAssembly = `src/test/IntegrationTest.Infra.Persistence/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.Infra.Persistence.dll`;
+const webApiAssembly = `src/main/EntryPoint.WebApi/bin/Debug/net10.0/${rootNamespace}.EntryPoint.WebApi.dll`;
+const webApiTestAssembly = `src/test/IntegrationTest.EntryPoint.WebApi/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.EntryPoint.WebApi.dll`;
 const unitTestAssets = "src/test/UnitTest.Core/obj/project.assets.json";
+const webApiTestAssets = "src/test/IntegrationTest.EntryPoint.WebApi/obj/project.assets.json";
 const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
+const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
 
 /** The wallet example: Create (1 + required-or-identifier: id, balance) and GetById (3). */
 const WALLET_CORE_TEST_COUNT = 6;
@@ -57,10 +62,23 @@ const WALLET_CORE_TEST_COUNT = 6;
 /** Per entity, the integration tests of infra-persistence: Create (3: stores, rejects a duplicate, stores nothing when canceled) and GetById (3). */
 const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6;
 
-/** The tests of one module for the wallet example, which has one entity. */
+/** The shared web API tests: the exception handler (1) and the date time offset converter (3). */
+const WEB_API_SHARED_TESTS = 4;
+
+/**
+ * Per entity, the web API tests: create (4: created with its location, missing
+ * values, a value of the wrong type, malformed JSON) and get-by-id (2: found, not
+ * found), plus one for a malformed identifier when the identifier is not a string.
+ */
+function webApiTestsPerEntity(identifierType: string): number {
+  return 4 + 2 + (identifierType === "string" ? 0 : 1);
+}
+
+/** The tests of one module for the wallet example, which has one entity with a uuid identifier. */
 const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
   core: WALLET_CORE_TEST_COUNT,
   "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
+  "web-api": WEB_API_SHARED_TESTS + webApiTestsPerEntity("uuid"),
 };
 
 /**
@@ -70,6 +88,7 @@ const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
 const PROJECT_OWNING_MODULES: Readonly<Record<string, readonly string[]>> = {
   core: [],
   "infra-persistence": ["core"],
+  "web-api": ["core"],
 };
 
 /**
@@ -108,8 +127,13 @@ const PRIMITIVE_ENTITIES: readonly (readonly [string, readonly (readonly [string
 ];
 const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
   (sum, [, attributes]) =>
-    sum + 1 + attributes.filter(([, , kind]) => kind !== "optional").length + 3 + INFRA_PERSISTENCE_TESTS_PER_ENTITY,
-  0,
+    sum +
+    1 +
+    attributes.filter(([, , kind]) => kind !== "optional").length +
+    3 +
+    INFRA_PERSISTENCE_TESTS_PER_ENTITY +
+    webApiTestsPerEntity((attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string),
+  WEB_API_SHARED_TESTS,
 );
 
 /**
@@ -296,7 +320,13 @@ async function generatedTypesIn(objDirectory: string, namespace: string): Promis
 describe("dotnet solution build smoke test", () => {
   it("restores, builds and tests every selection that includes build", async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
-    expect(selections()).toEqual([["build"], ["build", "core"], ["build", "core", "infra-persistence"]]);
+    expect(selections()).toEqual([
+      ["build"],
+      ["build", "core"],
+      ["build", "core", "infra-persistence"],
+      ["build", "core", "web-api"],
+      ["build", "core", "infra-persistence", "web-api"],
+    ]);
 
     for (const moduleIds of selections()) {
       await withTemporaryRoot(async (outputRoot) => {
@@ -346,19 +376,31 @@ describe("dotnet solution build smoke test", () => {
             label,
           ).toEqual(["SelfRegisteredExtensions"]);
         }
+
+        if (moduleIds.includes("web-api")) {
+          await expect(access(join(outputRoot, ...webApiAssembly.split("/")))).resolves.toBeUndefined();
+          await expect(access(join(outputRoot, ...webApiTestAssembly.split("/")))).resolves.toBeUndefined();
+          expect(
+            await generatedTypesIn(
+              join(outputRoot, "src", "test", "IntegrationTest.EntryPoint.WebApi", "obj"),
+              `${rootNamespace}.IntegrationTest.EntryPoint.WebApi`,
+            ),
+            label,
+          ).toEqual(["SelfRegisteredExtensions"]);
+        }
       });
     }
-  }, dotnetSmokeTimeoutMs * 12);
+  }, dotnetSmokeTimeoutMs * 20);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(41);
+    expect(PRIMITIVES_TEST_COUNT).toBe(65);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");
       await writeFile(model, primitivesModel());
       const generated = join(outputRoot, "generated");
       await mkdir(generated);
-      await generate(["build", "core", "infra-persistence"], generated, model);
+      await generate(["build", "core", "infra-persistence", "web-api"], generated, model);
 
       if (await resolveSdk(generated) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));
@@ -430,9 +472,9 @@ describe("dotnet solution build smoke test", () => {
     });
   }, dotnetSmokeTimeoutMs);
 
-  it("keeps the test-framework type names in step with the restored xunit.v3 packages", async ({ skip }) => {
+  it("keeps the test-framework and web API type names in step with the restored packages", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {
-      await generate(["build", "core"], outputRoot);
+      await generate(["build", "core", "web-api"], outputRoot);
 
       if (await resolveSdk(outputRoot) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));
@@ -464,6 +506,26 @@ describe("dotnet solution build smoke test", () => {
 
       expect(derived.length).toBeGreaterThan(0);
       expect(adapter).toEqual(derived);
+
+      const webApiListing = join(outputRoot, "web-api-type-names.txt");
+      const webApiRun = await runDotNet(outputRoot, [
+        "run",
+        webApiScript,
+        "--",
+        join(outputRoot, ...webApiTestAssets.split("/")),
+        webApiListing,
+      ]);
+      expect(webApiRun.code, outputOf(webApiRun)).toBe(0);
+
+      const derivedWebApi = (await readFile(webApiListing, "utf8"))
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => line.split("\t") as [string, string]);
+      const adapterWebApi = [...WEB_API_TYPE_NAMES.entries()].flatMap(([name, namespaces]) =>
+        namespaces.map((namespace): [string, string] => [name, namespace]));
+
+      expect(derivedWebApi.length).toBeGreaterThan(0);
+      expect(adapterWebApi).toEqual(derivedWebApi);
     });
-  }, dotnetSmokeTimeoutMs * 2);
+  }, dotnetSmokeTimeoutMs * 3);
 });

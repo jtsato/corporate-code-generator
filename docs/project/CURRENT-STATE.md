@@ -28,7 +28,7 @@ npm run build
 | `java-spring-clean` | `0.1.0` | Java | `25` | Spring Boot | `build`, `domain`, `application`, `bootstrap`, `api-rest` |
 | `java-spring-clean-multimodule` | `0.1.0` | Java | `25` | Spring Boot | `build`, `core`, `entrypoints-rest`, `infra-database`, `configuration` |
 | `nestjs-clean-architecture` | `0.1.0` | TypeScript | `5.9` | NestJS | `build`, `core`, `infra-persistence`, `web-api`, `bootstrap` |
-| `dotnet-clean-architecture` | `0.1.0` | C# | `14` | ASP.NET Core | `build`, `core`, `infra-persistence` |
+| `dotnet-clean-architecture` | `0.1.0` | C# | `14` | ASP.NET Core | `build`, `core`, `infra-persistence`, `web-api` |
 
 Single-module dependencies:
 
@@ -48,7 +48,7 @@ NestJS dependencies:
 - `web-api` requires `core`.
 - `bootstrap` requires `core`, `infra-persistence`, and `web-api`.
 
-.NET `infra-persistence` requires `core`; modules `build` and `core` require nothing; a `core` selection alone produces no build file (no `global.json`, `nuget.config` or solution) and does not build.
+.NET `infra-persistence` and `web-api` require `core`; modules `build` and `core` require nothing; a `core` selection alone produces no build file (no `global.json`, `nuget.config` or solution) and does not build.
 
 ### Dry-run counts
 
@@ -75,11 +75,13 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 34 CREATE |
+| `dotnet-clean-architecture` full profile | 50 CREATE |
 | `dotnet-clean-architecture --module build` | 6 CREATE |
 | `dotnet-clean-architecture --module core` | 19 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 28 CREATE |
+| `dotnet-clean-architecture --module web-api` | 35 CREATE |
 | `dotnet-clean-architecture --module build --module infra-persistence` | 34 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 41 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -145,7 +147,7 @@ The root `package.json` declares 51 scripts:
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
 - 41 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 314 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 357 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
@@ -372,6 +374,20 @@ Measured on branch `feat/dotnet-8.3-infra-persistence` ([ADR-104](../adr/ADR-104
 - `npm run smoke:dotnet`: 10 tests passed (8 before). `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core`, `examples/` and the CI workflows are unchanged.
 - `audited-wallet-service` and `composite-unique-service` generate with exit 0 and no `unique`, `uniqueGroups` or `audited` artifact.
 - No DI registration is generated; a duplicate identifier surfaces as an `InvalidOperationException` until a later milestone maps it.
+
+## Milestone 8.4 Validation
+
+Measured on branch `feat/dotnet-8.4-web-api` ([ADR-105](../adr/ADR-105-dotnet-web-api-entrypoint-and-error-contract.md)).
+
+- Dry-run, `examples/wallet-service/model.yaml`: full profile 50 CREATE; `--module build` 6; `--module core` 19; `--module infra-persistence` 28; `--module web-api` 35 (the 19 `core` files and 16 of its own: `EntryPoint.WebApi.csproj`, 2 files under `Commons/Models`, 1 under `Commons/Exceptions`, 2 under `Commons/Presenters`, 4 under `Domains/Wallets`, `IntegrationTest.EntryPoint.WebApi.csproj`, `WebApiTestHost`, 2 shared test classes and 2 endpoint test classes); `--module build --module infra-persistence` 34; `--module build --module web-api` 41. The 50 golden files equal the CLI output byte for byte; 16 are new and 2 changed (`Directory.Packages.props`, `wallet-service.slnx`). The .NET template pack has 50 templates (34 before; 16 added).
+- Pinned values (adapter constants in `packages/adapter-dotnet/src/platform/DotNetPlatform.ts`): SDK `10.0.115`, `xunit.v3` `4.0.4` and `Microsoft.AspNetCore.TestHost` `10.0.16` (listed first) as the Central Package Management catalog. `EntryPoint.WebApi.csproj` has one `FrameworkReference` (`Microsoft.AspNetCore.App`) and one `ProjectReference` (Core) and no package. The framework type list (`WebApiTypeNames.ts`: 594 declarations of 593 names in 12 namespaces) is derived from the `Microsoft.AspNetCore.App.Ref` and `Microsoft.NETCore.App.Ref` packs and the restored TestHost package by `scripts/dotnet/list-web-api-type-names.cs`.
+- Coded errors: `DOTNET020` added; `DOTNET015`, `DOTNET017`, `DOTNET018` and `DOTNET019` extended (`DOTNET001` to `DOTNET014` and `DOTNET016` unchanged). The generated names per entity grow from 15 to 19.
+- `npm test`: 96 Vitest files and 881 tests passing (baseline 92 and 803). `npm run test:coverage`: Statements 98%, Branches 92.2%, Functions 99.86%, Lines 98.61% (thresholds 97 / 90 / 99 / 98 unchanged).
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 98.62% (1053 killed, 22 timed out, 15 survived, 0 without coverage; 1090 mutants), exit 0 against the break threshold of 85; an earlier run of the same code scored 98.81% (1054 killed, 27 timed out, 13 survived), and an independent QA rerun scored 98.72% (14 survived, the `Routing` namespace survivor killed), so the survivor count varies between runs. Survivors, all equivalent: the tie-break, equality and `slice(0, -2)` mutants of the ordinal comparator and folder logic in `DotNetSolutionTransformer.ts` (5, unchanged from 8.3); the `other.typeName !== undefined` and `other.index !== index` guards of the feature-collision check and the `declaringRecords` early return in `DotNetModelValidator.ts` (5, unchanged from 8.3); the `name !== undefined` guard of the three generated-list parsers (3: `ImplicitUsingTypeNames.ts`, `TestFrameworkTypeNames.ts` and the new `WebApiTypeNames.ts`, each of which is also a guard that a split line cannot trigger); and the two namespaces `Microsoft.AspNetCore.Http.HttpResults` and `Microsoft.AspNetCore.Routing` of the `DOTNET020` endpoints group in `DotNetModelValidator.ts` (2), which no generated name can collide with in the current 594-type list (the group lists the namespaces the endpoints import, so a future list that adds a colliding type needs them). The new producer, `RestNames.ts`, `JsonSampleValueResolver.ts`, `WebMessageRules.ts`, `ReservedNames.ts` and the transformer are at 100%; `JsonSampleValueResolver.ts` scored 96.49% on the first run until its `int32` and `int64` cases were merged (the separate cases were equivalent mutants) and 100% after.
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet`: 5 tests passed on SDK `10.0.115` (resolved by the generated `global.json`). The selections were exactly `[build]`, `[build, core]`, `[build, core, infra-persistence]`, `[build, core, web-api]` and `[build, core, infra-persistence, web-api]`; the wallet totals were 0, 6, 12, 17 and 23, 0 failed (`web-api` adds 11: the exception handler 1, the converter 3, create 4, get-by-id 3); the primitives model (three entities, every primitive type, all four modules) ran 65 of 65 tests; no coded diagnostic other than `NU1900`; `SelfRegisteredExtensions` was the only generated type in the `UnitTest.Core`, `IntegrationTest.Infra.Persistence` and `IntegrationTest.EntryPoint.WebApi` root namespaces; the nullable probe failed with `CS8618`; the implicit-using (404), Xunit (51) and web API (594) lists equalled the derived ones.
+- `npm run smoke:dotnet`: 12 tests passed (10 before). `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core`, `examples/`, the `build`, `core` and `infra-persistence` templates and the CI workflows are unchanged.
+- `audited-wallet-service` and `composite-unique-service` generate with exit 0 and no `unique`, `uniqueGroups` or `audited` artifact; every `examples/*/model.yaml` generates with exit 0.
+- No host, registration code, OpenAPI package or document is generated; a duplicate identifier is a 500; an unsupported media type, a disallowed method and an unknown route answer with an empty body. CI dependency: the `.NET solution build smoke` step also restores `Microsoft.AspNetCore.TestHost` from nuget.org.
 
 ## Milestone 7.7 Validation
 

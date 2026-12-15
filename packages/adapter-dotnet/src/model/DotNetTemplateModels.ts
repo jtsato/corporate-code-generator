@@ -15,6 +15,14 @@ export interface DotNetPropertyTemplateModel {
   readonly toEntityValue: string;
   /** How the mapper reads this property from `entity`, for example `entity.Balance`. */
   readonly toModelValue: string;
+  /** The JSON member name of this property in a request and a response: the model's attribute name. */
+  readonly jsonName: string;
+  /** Attribute lines a request property needs besides its name; at most one, empty for most types. */
+  readonly requestConverterAttributes: readonly string[];
+  /** How the presenter reads this property from `request`, for example `request.Balance`. */
+  readonly toCommandValue: string;
+  /** How the presenter reads this property from `model`, for example `model.Balance`. */
+  readonly toResponseValue: string;
 }
 
 export interface DotNetViolationTemplateModel {
@@ -70,6 +78,13 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly persistenceRepositories: string;
   readonly persistenceProviders: string;
   readonly integrationTests: string;
+  readonly webApiCommonsModels: string;
+  readonly webApiCommonsPresenters: string;
+  readonly webApiModels: string;
+  readonly webApiPresenters: string;
+  readonly webApiEntryPoints: string;
+  readonly webApiTestCommons: string;
+  readonly webApiTests: string;
 }
 
 export interface DotNetEntityNamesTemplateModel {
@@ -94,6 +109,56 @@ export interface DotNetEntityNamesTemplateModel {
   readonly getByIdProvider: string;
   readonly createProviderTests: string;
   readonly getByIdProviderTests: string;
+  readonly createRequest: string;
+  readonly response: string;
+  readonly presenter: string;
+  readonly endpoints: string;
+  readonly endpointGatewayFake: string;
+  readonly createEndpointTests: string;
+  readonly getByIdEndpointTests: string;
+}
+
+export interface DotNetIdentifierParserTemplateModel {
+  /** The C# type the presenter parses the route text into, for example `Guid`. */
+  readonly type: string;
+}
+
+export interface DotNetMalformedIdentifierTestTemplateModel {
+  /** The request path carrying a value no identifier of the type accepts. */
+  readonly path: string;
+}
+
+export interface DotNetEntityWebTemplateModel {
+  /** The collection route, for example `/wallets`. */
+  readonly route: string;
+  readonly tag: string;
+  readonly createOperationName: string;
+  readonly getByIdOperationName: string;
+  readonly mapMethodName: string;
+  /** Namespaces the create request imports besides the JSON serialization one; at most one. */
+  readonly requestUsings: readonly string[];
+  /** The route-text parser of a non-string identifier; empty for a string identifier. */
+  readonly identifierParsers: readonly DotNetIdentifierParserTemplateModel[];
+  /** What the query takes as the identifier: `value` after a parse, `id` for a string. */
+  readonly queryIdentifierValue: string;
+  /** How the presenter turns the identifier of `model` into route text. */
+  readonly locationValue: string;
+  /** The model's attribute name of the identifier: the field a rejected value is reported under. */
+  readonly identifierJsonName: string;
+  /** The route text of the identifier's sample value. */
+  readonly sampleRouteValue: string;
+  /** The request and response body of the sample entity. */
+  readonly sampleBody: string;
+  /** The same body with a value of the wrong type for the identifier. */
+  readonly mistypedBody: string;
+  /** The `fields` entries (without brackets) a request with no values is rejected with. */
+  readonly missingFields: string;
+  /** One test per non-string identifier: a path no identifier of that type parses from. */
+  readonly malformedIdentifierTests: readonly DotNetMalformedIdentifierTestTemplateModel[];
+  readonly invalidValueMessageKey: string;
+  readonly invalidValueMessage: string;
+  /** The message every validation failure carries, which the response repeats. */
+  readonly invalidRequestMessage: string;
 }
 
 export interface DotNetEntityTemplateModel {
@@ -125,6 +190,26 @@ export interface DotNetEntityTemplateModel {
   };
   /** Message of the failure reported when the identifier is already stored. */
   readonly alreadyExistsMessage: string;
+  readonly web: DotNetEntityWebTemplateModel;
+}
+
+export interface DotNetWebApiNamespacesTemplateModel {
+  /** Namespace of the shared Core exception contract. */
+  readonly coreExceptions: string;
+  readonly models: string;
+  readonly exceptions: string;
+  readonly presenters: string;
+  readonly testCommons: string;
+  readonly testExceptions: string;
+  readonly testPresenters: string;
+}
+
+export interface DotNetWebApiTemplateModel {
+  readonly namespaces: DotNetWebApiNamespacesTemplateModel;
+  readonly invalidValueMessageKey: string;
+  readonly invalidValueMessage: string;
+  readonly internalServerErrorMessage: string;
+  readonly unhandledExceptionLogMessage: string;
 }
 
 export interface DotNetApplicationTemplateModel {
@@ -137,6 +222,12 @@ export interface DotNetApplicationTemplateModel {
   readonly infraPersistenceRootNamespace: string;
   /** Root namespace (and assembly name) of the IntegrationTest.Infra.Persistence project. */
   readonly integrationTestRootNamespace: string;
+  /** Root namespace (and assembly name) of the EntryPoint.WebApi project. */
+  readonly webApiRootNamespace: string;
+  /** Root namespace (and assembly name) of the IntegrationTest.EntryPoint.WebApi project. */
+  readonly webApiIntegrationTestRootNamespace: string;
+  /** What the shared web API files (error contract, parsing, test host) render from. */
+  readonly webApi: DotNetWebApiTemplateModel;
   readonly entities: readonly DotNetEntityTemplateModel[];
 }
 

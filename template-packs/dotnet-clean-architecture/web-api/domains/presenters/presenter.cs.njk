@@ -1,0 +1,56 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commands }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.webApiCommonsPresenters }};
+using {{ namespaces.webApiModels }};
+
+namespace {{ namespaces.webApiPresenters }};
+
+internal static class {{ names.presenter }}
+{
+    public static {{ names.createCommand }} ToCommand({{ names.createRequest }} request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return new {{ names.createCommand }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toCommandValue }},
+{%- endfor %}
+        };
+    }
+
+    public static {{ names.getByIdQuery }} ToQuery(string id)
+    {
+{%- for parser in web.identifierParsers %}
+        if (!InvariantText.TryParse(id, out {{ parser.type }} value))
+        {
+            throw new ValidationException([new FieldViolation("{{ web.identifierJsonName }}", "{{ web.invalidValueMessageKey }}", "{{ web.invalidValueMessage }}")]);
+        }
+{% endfor %}
+        return new {{ names.getByIdQuery }}
+        {
+            {{ identifier.name }} = {{ web.queryIdentifierValue }},
+        };
+    }
+
+    public static {{ names.response }} ToResponse({{ typeName }} model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return new {{ names.response }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toResponseValue }},
+{%- endfor %}
+        };
+    }
+
+    public static string ToLocation({{ typeName }} model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return "{{ web.route }}/" + {{ web.locationValue }};
+    }
+}

@@ -1,0 +1,105 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.useCases }};
+using {{ namespaces.webApiEntryPoints }};
+using {{ namespaces.webApiTestCommons }};
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace {{ namespaces.webApiTests }};
+
+public sealed class {{ names.createEndpointTests }}
+{
+    [Fact]
+    public async Task CreatesTheEntityAndReturnsItsLocation()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.sampleBody }}""", null, "application/json");
+        var expected = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        using var response = await host.Client.PostAsync("{{ web.route }}", content, cancellationToken);
+
+        Assert.Equal(201, (int)response.StatusCode);
+        Assert.Equal("{{ web.route }}/{{ web.sampleRouteValue }}", response.Headers.Location?.OriginalString);
+        Assert.Equal("""{{ web.sampleBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal([expected], gateway.Stored);
+    }
+
+    [Fact]
+    public async Task RejectsMissingValuesWithTheirFields()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("{}", null, "application/json");
+
+        using var response = await host.Client.PostAsync("{{ web.route }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{{ web.missingFields }}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.Stored);
+    }
+
+    [Fact]
+    public async Task RejectsAValueOfTheWrongTypeWithoutEchoingIt()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.mistypedBody }}""", null, "application/json");
+
+        using var response = await host.Client.PostAsync("{{ web.route }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{"name":"{{ web.identifierJsonName }}","message":"{{ web.invalidValueMessage }}"}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.Stored);
+    }
+
+    [Fact]
+    public async Task RejectsMalformedJson()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("{", null, "application/json");
+
+        using var response = await host.Client.PostAsync("{{ web.route }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.Stored);
+    }
+
+    private static Task<WebApiTestHost> StartAsync({{ names.endpointGatewayFake }} gateway) =>
+        WebApiTestHost.StartAsync(
+            services =>
+            {
+                services.AddSingleton<{{ names.createUseCaseInterface }}>(new {{ names.createUseCase }}(gateway));
+                services.AddSingleton<{{ names.getByIdUseCaseInterface }}>(new {{ names.getByIdUseCase }}(gateway));
+            },
+            endpoints => endpoints.{{ web.mapMethodName }}());
+
+    private sealed class {{ names.endpointGatewayFake }} : {{ names.createGateway }}, {{ names.getByIdGateway }}
+    {
+        public List<{{ typeName }}> Stored { get; } = [];
+
+        public Task<{{ typeName }}> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+        {
+            Stored.Add(entity);
+
+            return Task.FromResult(entity);
+        }
+
+        public Task<{{ typeName }}?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Stored.Find(entity => entity.{{ identifier.name }} == id));
+        }
+    }
+}

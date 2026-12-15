@@ -5,7 +5,7 @@ import { entityTypeNames, generatedTypeNames } from "../src/naming/GeneratedType
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
 
 describe("GeneratedTypeNames", () => {
-  it("names the fifteen types of an entity, with the namespace that declares each", () => {
+  it("names the nineteen types of an entity, with the namespace that declares each", () => {
     expect(generatedTypeNames("Wallet")).toEqual([
       { name: "CreateWalletCommand", location: "Core.Domains.Wallets.Commands" },
       { name: "CreateWalletCommandValidator", location: "Core.Domains.Wallets.Commands" },
@@ -22,6 +22,10 @@ describe("GeneratedTypeNames", () => {
       { name: "WalletRepository", location: "Infra.Persistence.Domains.Wallets.Repositories" },
       { name: "CreateWalletProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
       { name: "GetWalletByIdProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
+      { name: "CreateWalletRequest", location: "EntryPoint.WebApi.Domains.Wallets.Models" },
+      { name: "WalletResponse", location: "EntryPoint.WebApi.Domains.Wallets.Models" },
+      { name: "WalletPresenter", location: "EntryPoint.WebApi.Domains.Wallets.Presenters" },
+      { name: "WalletEndpoints", location: "EntryPoint.WebApi.Domains.Wallets.EntryPoints" },
     ]);
   });
 
