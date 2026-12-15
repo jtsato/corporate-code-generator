@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { ApplicationModel, Attribute, Entity } from "@corporate-code-generator/core";
 
-import { RECORD_MEMBER_NAMES, RESERVED_LAYOUT_SEGMENTS } from "../src/naming/ReservedNames.js";
+import {
+  GENERATED_TYPE_LOCATIONS,
+  RECORD_MEMBER_NAMES,
+  RESERVED_LAYOUT_SEGMENTS,
+} from "../src/naming/ReservedNames.js";
+import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
 import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
@@ -281,6 +286,120 @@ describe("DotNetModelValidator", () => {
         "Attributes 'balance' and 'Balance' of entity 'Wallet' both become property 'Balance'.",
       path: "entities.Wallet.attributes[2].name",
     }]);
+  });
+
+  it.each([...GENERATED_TYPE_LOCATIONS])("DOTNET015: entity named like the generated type %s", (name, location) => {
+    expect(issuesOf(application([entity(name)]))).toEqual([{
+      code: "DOTNET015",
+      message:
+        `Entity '${name}' has the C# type name '${name}', which is also the generated type '${location}.${name}'; generated code that refers to both could not compile.`,
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET015: the entity name is upper-cased first", () => {
+    expect(codesOf(application([entity("coreException")]))).toEqual(["DOTNET015"]);
+  });
+
+  it.each([...TEST_FRAMEWORK_TYPE_NAMES.keys()])("DOTNET016: entity named like the Xunit type %s", (name) => {
+    expect(issuesOf(application([entity(name)]))).toEqual([{
+      code: "DOTNET016",
+      message:
+        `Entity '${name}' has the C# type name '${name}', which is also the type 'Xunit.${name}' that every generated unit test imports; the tests would find '${name}' ambiguous.`,
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET015, DOTNET016: each entity reports its own code in model order", () => {
+    expect(codesOf(application([entity("Task"), entity("Assert"), entity("CoreException")]))).toEqual([
+      "DOTNET007",
+      "DOTNET016",
+      "DOTNET015",
+    ]);
+  });
+
+  it("DOTNET017: root segment that is a Xunit type", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "acme.assert" }))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'Assert' of the root namespace 'Acme.Assert' is also the type 'Xunit.Assert' that generated code refers to by its simple name; inside that namespace 'Assert' would resolve to the namespace.",
+      path: "application.namespace",
+    }]);
+  });
+
+  it("DOTNET017: root segment that is a Core exception type", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "acme.ValidationException" }))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'ValidationException' of the root namespace 'Acme.ValidationException' is also the type 'Core.Commons.Exceptions.ValidationException' that generated code refers to by its simple name; inside that namespace 'ValidationException' would resolve to the namespace.",
+      path: "application.namespace",
+    }]);
+  });
+
+  it("DOTNET017: entity feature segment that is a Xunit type", () => {
+    expect(issuesOf(application([entity("TestContextExtension")]))).toEqual([{
+      code: "DOTNET017",
+      message:
+        "Namespace segment 'TestContextExtensions' of entity 'TestContextExtension' is also the type 'Xunit.TestContextExtensions' that generated code refers to by its simple name; inside that namespace 'TestContextExtensions' would resolve to the namespace.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET017: does not list the type the test runner generates into the test root namespace", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: "acme.SelfRegisteredExtensions" }))).toEqual([]);
+  });
+
+  it("DOTNET017: does not reserve the Exceptions segment", () => {
+    expect(codesOf(application([entity("Exception")], { namespace: "acme.exceptions" }))).toEqual(["DOTNET007"]);
+  });
+
+  it("DOTNET018: attribute named like the create command record", () => {
+    const wallet = entity("Wallet", identifier, { name: "createWalletCommand", type: "string", required: false, identifier: false });
+
+    expect(issuesOf(application([wallet]))).toEqual([{
+      code: "DOTNET018",
+      message:
+        "Attribute 'createWalletCommand' of entity 'Wallet' becomes property 'CreateWalletCommand', which is also the name of the generated record 'CreateWalletCommand' that declares it; C# does not allow a member named like its enclosing type.",
+      path: "entities.Wallet.attributes[1].name",
+    }]);
+  });
+
+  it("DOTNET018: identifier named like the get-by-id query or the create command record", () => {
+    for (const [name, record] of [["getWalletByIdQuery", "GetWalletByIdQuery"], ["createWalletCommand", "CreateWalletCommand"]]) {
+      const wallet = entity("Wallet", { name: name as string, type: "uuid", required: true, identifier: true });
+
+      expect(issuesOf(application([wallet]))).toEqual([{
+        code: "DOTNET018",
+        message:
+          `Attribute '${name}' of entity 'Wallet' becomes property '${record}', which is also the name of the generated record '${record}' that declares it; C# does not allow a member named like its enclosing type.`,
+        path: "entities.Wallet.attributes[0].name",
+      }]);
+    }
+  });
+
+  it("DOTNET018: an ordinary attribute may be named like the get-by-id query", () => {
+    const wallet = entity("Wallet", identifier, { name: "getWalletByIdQuery", type: "string", required: false, identifier: false });
+
+    expect(codesOf(application([wallet]))).toEqual([]);
+  });
+
+  it("DOTNET018: an invalid entity name never matches a record name built from it", () => {
+    // With an invalid entity name there is no type name, so declaringRecords must build no
+    // `Create${undefined}Command`; the attribute is named to match that string and would be
+    // wrongly rejected with DOTNET018 if the guard were missing.
+    const wallet = entity("wallet-x", { name: "createundefinedCommand", type: "uuid", required: true, identifier: true });
+
+    expect(codesOf(application([wallet]))).toEqual(["DOTNET006"]);
+  });
+
+  it("DOTNET008: an entity with an invalid name is not compared with a later one", () => {
+    expect(codesOf(application([entity("1bad"), entity("Wallet")]))).toEqual(["DOTNET006"]);
+  });
+
+  it("DOTNET018: skipped when the entity name is invalid", () => {
+    const wallet = entity("wallet-x", { name: "createWallet-xCommand", type: "uuid", required: true, identifier: true });
+
+    expect(codesOf(application([wallet]))).toEqual(["DOTNET006", "DOTNET011"]);
   });
 
   it("aggregates every issue in model order and throws once", () => {

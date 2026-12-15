@@ -19,13 +19,31 @@ const BUILD_PATHS = [
   "global.json",
   "Directory.Build.props",
   "Directory.Packages.props",
+  "nuget.config",
   "wallet-service.slnx",
   ".gitignore",
 ] as const;
 
 const CORE_PATHS = [
   "src/main/Core/Core.csproj",
+  "src/main/Core/Commons/Exceptions/CoreException.cs",
+  "src/main/Core/Commons/Exceptions/FieldViolation.cs",
+  "src/main/Core/Commons/Exceptions/ValidationException.cs",
+  "src/main/Core/Commons/Exceptions/NotFoundException.cs",
   "src/main/Core/Domains/Wallets/Models/Wallet.cs",
+  "src/main/Core/Domains/Wallets/Commands/CreateWalletCommand.cs",
+  "src/main/Core/Domains/Wallets/Commands/CreateWalletCommandValidator.cs",
+  "src/main/Core/Domains/Wallets/Queries/GetWalletByIdQuery.cs",
+  "src/main/Core/Domains/Wallets/Queries/GetWalletByIdQueryValidator.cs",
+  "src/main/Core/Domains/Wallets/Gateways/ICreateWalletGateway.cs",
+  "src/main/Core/Domains/Wallets/Gateways/IGetWalletByIdGateway.cs",
+  "src/main/Core/Domains/Wallets/UseCases/ICreateWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/CreateWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/IGetWalletByIdUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/GetWalletByIdUseCase.cs",
+  "src/test/UnitTest.Core/UnitTest.Core.csproj",
+  "src/test/UnitTest.Core/Domains/Wallets/UseCases/CreateWalletUseCaseTests.cs",
+  "src/test/UnitTest.Core/Domains/Wallets/UseCases/GetWalletByIdUseCaseTests.cs",
 ] as const;
 
 const GENERATED_PATHS = [...BUILD_PATHS, ...CORE_PATHS] as const;
@@ -48,7 +66,9 @@ function goldenPath(targetPath: string): string {
 }
 
 function goldenModule(targetPath: string): string {
-  return targetPath.startsWith("src/main/Core/") ? "core" : "build";
+  return targetPath.startsWith("src/main/Core/") || targetPath.startsWith("src/test/UnitTest.Core/")
+    ? "core"
+    : "build";
 }
 
 function plannedPaths(dryRunOutput: string): readonly string[] {
@@ -117,7 +137,7 @@ describe("dotnet clean architecture smoke test", () => {
     try {
       const dryRun = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--dry-run"]);
       expect(dryRun.code, dryRun.stderr).toBe(0);
-      expect(dryRun.stdout).toContain("CREATE: 2");
+      expect(dryRun.stdout).toContain(`CREATE: ${CORE_PATHS.length}`);
 
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
@@ -133,13 +153,35 @@ describe("dotnet clean architecture smoke test", () => {
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
 
-      for (const targetPath of CORE_PATHS) {
+      const corePrefix = "src/main/Core/";
+      const allowedUsing = /^using Io\.Github\.Jtsato\.Walletservice\.Core(\.[A-Za-z]+)+;$/;
+      for (const targetPath of CORE_PATHS.filter((path) => path.startsWith(corePrefix))) {
         const content = await readFile(join(outputRoot, targetPath), "utf8");
-        for (const forbidden of ["PackageReference", "ProjectReference", "FrameworkReference", "Microsoft.", "using "]) {
+        if (targetPath.endsWith(".csproj")) {
           // The project's own Sdk attribute names Microsoft.NET.Sdk; only references are forbidden there.
-          const scanned = targetPath.endsWith(".csproj") ? content.replace('Sdk="Microsoft.NET.Sdk"', "") : content;
-          expect(scanned, `${targetPath} contains '${forbidden}'`).not.toContain(forbidden);
+          const scanned = content.replace('Sdk="Microsoft.NET.Sdk"', "");
+          for (const forbidden of ["PackageReference", "ProjectReference", "FrameworkReference", "Reference ", "Microsoft."]) {
+            expect(scanned, `${targetPath} contains '${forbidden}'`).not.toContain(forbidden);
+          }
+          continue;
         }
+
+        expect(content, `${targetPath} references Microsoft.`).not.toContain("Microsoft.");
+        for (const line of content.split("\n").filter((candidate) => candidate.startsWith("using "))) {
+          expect(line, `${targetPath} imports outside Core`).toMatch(allowedUsing);
+        }
+      }
+
+      const unitTestProject = await readFile(join(outputRoot, "src/test/UnitTest.Core/UnitTest.Core.csproj"), "utf8");
+      const references = unitTestProject.split("\n").map((line) => line.trim()).filter((line) => line.includes("Reference "));
+      expect(references).toEqual([
+        '<PackageReference Include="xunit.v3" />',
+        '<ProjectReference Include="../../main/Core/Core.csproj" />',
+      ]);
+
+      for (const targetPath of CORE_PATHS.filter((path) => path.endsWith(".csproj"))) {
+        const content = await readFile(join(outputRoot, targetPath), "utf8");
+        expect(content, `${targetPath} pins a version`).not.toContain("Version=");
       }
     } finally {
       await rm(outputRoot, { recursive: true, force: true });

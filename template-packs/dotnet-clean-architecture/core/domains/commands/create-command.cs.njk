@@ -1,0 +1,8 @@
+namespace {{ namespaces.commands }};
+
+public sealed record {{ names.createCommand }}
+{
+{%- for property in properties %}
+    public {{ property.inputType }} {{ property.name }} { get; init; }
+{%- endfor %}
+}

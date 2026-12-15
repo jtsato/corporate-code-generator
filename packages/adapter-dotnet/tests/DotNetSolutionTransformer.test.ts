@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { DotNetSolutionTransformer } from "../src/transformers/DotNetSolutionTransformer.js";
+import { DotNetSolutionTransformer, PROJECTS_BY_MODULE } from "../src/transformers/DotNetSolutionTransformer.js";
 
 describe("DotNetSolutionTransformer", () => {
   it("lists no folder for the build module alone", () => {
     expect(new DotNetSolutionTransformer().transform(["build"])).toEqual({ folders: [] });
   });
 
-  it("lists the ancestor folders and the Core project for build and core", () => {
+  it("lists the ancestor folders, the Core project and its unit-test project for build and core", () => {
     expect(new DotNetSolutionTransformer().transform(["build", "core"])).toEqual({
       folders: [
         { name: "/src/", projects: [] },
         { name: "/src/main/", projects: ["src/main/Core/Core.csproj"] },
+        { name: "/src/test/", projects: ["src/test/UnitTest.Core/UnitTest.Core.csproj"] },
       ],
     });
   });
@@ -24,13 +25,38 @@ describe("DotNetSolutionTransformer", () => {
     );
   });
 
-  it("lists the project of core without build", () => {
-    expect(new DotNetSolutionTransformer().transform(["core"]).folders).toHaveLength(2);
+  it("lists the projects of core without build", () => {
+    expect(new DotNetSolutionTransformer().transform(["core"]).folders).toHaveLength(3);
   });
 
   it("rejects a module the adapter owns no project for", () => {
     expect(() => new DotNetSolutionTransformer().transform(["web-api"])).toThrow(
       "Module 'web-api' has no solution projects declared by the .NET adapter.",
     );
+  });
+
+  it("declares that build owns no project and core owns Core and UnitTest.Core", () => {
+    expect(PROJECTS_BY_MODULE.build).toEqual([]);
+    expect(PROJECTS_BY_MODULE.core).toEqual([
+      "src/main/Core/Core.csproj",
+      "src/test/UnitTest.Core/UnitTest.Core.csproj",
+    ]);
+  });
+
+  it("orders folders and the projects of a folder ordinally, whatever the declaration order", () => {
+    const transformer = new DotNetSolutionTransformer({
+      b: ["src/test/Z/Z.csproj", "src/test/A/A.csproj", "src/main/M/M.csproj"],
+      a: ["src/test/B/B.csproj", "src/main/Zed/Zed.csproj", "src/main/Zed/Zed.csproj", "tools/x/x/x.csproj"],
+    });
+
+    expect(transformer.transform(["b", "a"])).toEqual({
+      folders: [
+        { name: "/src/", projects: [] },
+        { name: "/src/main/", projects: ["src/main/M/M.csproj", "src/main/Zed/Zed.csproj"] },
+        { name: "/src/test/", projects: ["src/test/A/A.csproj", "src/test/B/B.csproj", "src/test/Z/Z.csproj"] },
+        { name: "/tools/", projects: [] },
+        { name: "/tools/x/", projects: ["tools/x/x/x.csproj"] },
+      ],
+    });
   });
 });

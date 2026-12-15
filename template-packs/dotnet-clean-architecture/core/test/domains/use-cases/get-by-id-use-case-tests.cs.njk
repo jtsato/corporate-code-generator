@@ -1,0 +1,83 @@
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.getByIdUseCaseTests }}
+{
+    [Fact]
+    public async Task ReturnsTheEntityTheGatewayFound()
+    {
+        var expected = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        var gateway = new {{ names.getByIdGatewayFake }}(expected);
+        var useCase = new {{ names.getByIdUseCase }}(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var query = new {{ names.getByIdQuery }} { {{ identifier.name }} = {{ identifier.sampleValue }} };
+
+        var result = await useCase.ExecuteAsync(query, cancellationToken);
+
+        Assert.Same(expected, result);
+        Assert.Equal([{{ identifier.sampleValue }}], gateway.Received);
+        Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
+    }
+
+    [Fact]
+    public async Task ThrowsNotFoundWhenTheGatewayFindsNothing()
+    {
+        var gateway = new {{ names.getByIdGatewayFake }}(null);
+        var useCase = new {{ names.getByIdUseCase }}(gateway);
+        var query = new {{ names.getByIdQuery }} { {{ identifier.name }} = {{ identifier.sampleValue }} };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => useCase.ExecuteAsync(query, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ notFound.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ notFound.defaultMessage }}", exception.Message);
+    }
+
+    [Fact]
+    public async Task {{ getByIdMissingValueTest.methodName }}()
+    {
+        var gateway = new {{ names.getByIdGatewayFake }}(null);
+        var useCase = new {{ names.getByIdUseCase }}(gateway);
+        var query = new {{ names.getByIdQuery }} { {{ identifier.name }} = null };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(query, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal([new FieldViolation("{{ getByIdMissingValueTest.violation.field }}", "{{ getByIdMissingValueTest.violation.messageKey }}", "{{ getByIdMissingValueTest.violation.defaultMessage }}")], exception.Violations);
+        Assert.Empty(gateway.Received);
+    }
+
+    private sealed class {{ names.getByIdGatewayFake }} : {{ names.getByIdGateway }}
+    {
+        private readonly {{ typeName }}? found;
+
+        public {{ names.getByIdGatewayFake }}({{ typeName }}? found)
+        {
+            this.found = found;
+        }
+
+        public List<{{ identifier.type }}> Received { get; } = [];
+
+        public CancellationToken ReceivedCancellationToken { get; private set; }
+
+        public Task<{{ typeName }}?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+        {
+            Received.Add(id);
+            ReceivedCancellationToken = cancellationToken;
+
+            return Task.FromResult(found);
+        }
+    }
+}

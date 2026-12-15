@@ -1,0 +1,72 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commands }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.createUseCaseTests }}
+{
+    [Fact]
+    public async Task CreatesTheEntityThroughTheGateway()
+    {
+        var gateway = new {{ names.createGatewayFake }}();
+        var useCase = new {{ names.createUseCase }}(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var command = new {{ names.createCommand }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        var expected = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var result = await useCase.ExecuteAsync(command, cancellationToken);
+
+        Assert.Equal(expected, result);
+        Assert.Equal([expected], gateway.Received);
+        Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
+    }
+{% for test in createMissingValueTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var gateway = new {{ names.createGatewayFake }}();
+        var useCase = new {{ names.createUseCase }}(gateway);
+        var command = new {{ names.createCommand }}
+        {
+{%- for initializer in test.initializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(command, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal([new FieldViolation("{{ test.violation.field }}", "{{ test.violation.messageKey }}", "{{ test.violation.defaultMessage }}")], exception.Violations);
+        Assert.Empty(gateway.Received);
+    }
+{% endfor %}
+    private sealed class {{ names.createGatewayFake }} : {{ names.createGateway }}
+    {
+        public List<{{ typeName }}> Received { get; } = [];
+
+        public CancellationToken ReceivedCancellationToken { get; private set; }
+
+        public Task<{{ typeName }}> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+        {
+            Received.Add(entity);
+            ReceivedCancellationToken = cancellationToken;
+
+            return Task.FromResult(entity);
+        }
+    }
+}

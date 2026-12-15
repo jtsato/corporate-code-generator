@@ -8,9 +8,9 @@ import type {
  * the user did not select never appears in a solution that could not build it.
  * `build` owns solution-level files only.
  */
-const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
+export const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
   build: [],
-  core: ["src/main/Core/Core.csproj"],
+  core: ["src/main/Core/Core.csproj", "src/test/UnitTest.Core/UnitTest.Core.csproj"],
 };
 
 function ordinal(left: string, right: string): number {
@@ -20,6 +20,10 @@ function ordinal(left: string, right: string): number {
 }
 
 export class DotNetSolutionTransformer {
+  public constructor(
+    private readonly projectsByModule: Readonly<Record<string, readonly string[]>> = PROJECTS_BY_MODULE,
+  ) {}
+
   public transform(moduleIds: readonly string[]): DotNetSolutionTemplateModel {
     const projectsByFolder = new Map<string, Set<string>>();
 
@@ -46,7 +50,7 @@ export class DotNetSolutionTransformer {
 
   private projectsOf(moduleIds: readonly string[]): readonly string[] {
     return moduleIds.flatMap((moduleId) => {
-      const projects = PROJECTS_BY_MODULE[moduleId];
+      const projects = this.projectsByModule[moduleId];
 
       if (projects === undefined) {
         throw new Error(`Module '${moduleId}' has no solution projects declared by the .NET adapter.`);

@@ -1,15 +1,18 @@
 /**
- * Native build gate for the .NET Golden Path (ADR-101 D2, ADR-102).
+ * Native build gate for the .NET Golden Path (ADR-101 D2, ADR-102, ADR-103).
  *
- * Every module selection that includes `build` is generated and built with the
- * .NET SDK the generated `global.json` pins, so the guarantee "a selection with
- * `build` and a project-owning module produces a solution that builds" is
- * checked per selection, the counterpart of the NestJS per-module gate. It also
- * checks that nullable warnings really are errors, and that the adapter's
- * implicit-using type-name list still matches the installed reference pack.
+ * Every module selection that includes `build` is generated, restored, built and,
+ * when it includes `core`, tested with the .NET SDK the generated `global.json`
+ * pins, so the guarantee "a selection with `build` and a project-owning module
+ * produces a solution that builds and passes its tests" is checked per selection,
+ * the counterpart of the NestJS per-module gate. It also checks that nullable
+ * warnings really are errors, that every primitive type compiles and passes its
+ * generated tests, and that the adapter's implicit-using and test-framework type
+ * name lists still match what the SDK and the restored packages declare.
  *
- * Opt-in locally; CI sets CODEGEN_REQUIRE_DOTNET_SMOKE=true so an absent SDK
- * fails instead of skipping.
+ * Restore needs the NuGet feed (or a warm cache). Opt-in locally: an unreachable
+ * feed (every restore error is NU1301) skips with a warning. CI sets
+ * CODEGEN_REQUIRE_DOTNET_SMOKE=true so an absent SDK or feed fails instead.
  */
 import { execFile } from "node:child_process";
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -19,12 +22,17 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { IMPLICIT_USING_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/ImplicitUsingTypeNames.js";
+import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/TestFrameworkTypeNames.js";
 import {
+  codedDiagnostics,
   detectDotNet,
   dotnetSmokeRequired,
   dotnetSmokeTimeoutMs,
+  isFeedUnavailable,
+  parseTestSummary,
   runDotNet,
   unavailableMessage,
+  type DotNetResult,
 } from "./support/DotNetSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
@@ -33,13 +41,58 @@ const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
 const profileId = "dotnet-clean-architecture";
 const modelPath = "examples/wallet-service/model.yaml";
 const solutionFile = "wallet-service.slnx";
-const coreAssembly = "src/main/Core/bin/Debug/net10.0/Io.Github.Jtsato.Walletservice.Core.dll";
-const listScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
+const primitivesSolution = "primitives-service.slnx";
+const rootNamespace = "Io.Github.Jtsato.Walletservice";
+const coreAssembly = `src/main/Core/bin/Debug/net10.0/${rootNamespace}.Core.dll`;
+const unitTestAssembly = `src/test/UnitTest.Core/bin/Debug/net10.0/${rootNamespace}.UnitTest.Core.dll`;
+const unitTestAssets = "src/test/UnitTest.Core/obj/project.assets.json";
+const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
+const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
+
+/** The wallet example: Create (1 + required-or-identifier: id, balance) and GetById (3). */
+const WALLET_TEST_COUNT = 6;
 
 /** `build` owns no project; every other module of the profile owns one. */
 const PROJECT_OWNING_MODULES = ["core"] as const;
 
-const DIAGNOSTIC = /(warning|error) CS\d{4}/;
+/**
+ * One entity per way an attribute can be shaped: every primitive type required
+ * and optional, a string identifier, and a non-uuid identifier with its own flag
+ * left false. The expected test count is derived from it, not repeated.
+ */
+type AttributeKind = "identifier" | "required" | "optional";
+const PRIMITIVE_ENTITIES: readonly (readonly [string, readonly (readonly [string, string, AttributeKind])[]])[] = [
+  ["Sample", [
+    ["id", "uuid", "identifier"],
+    ["label", "string", "required"],
+    ["note", "string", "optional"],
+    ["active", "boolean", "required"],
+    ["flagged", "boolean", "optional"],
+    ["quantity", "int32", "required"],
+    ["limit", "int32", "optional"],
+    ["total", "int64", "required"],
+    ["cap", "int64", "optional"],
+    ["amount", "decimal", "required"],
+    ["discount", "decimal", "optional"],
+    ["reference", "uuid", "optional"],
+    ["day", "date", "required"],
+    ["dueDay", "date", "optional"],
+    ["at", "datetime", "required"],
+    ["closedAt", "datetime", "optional"],
+  ]],
+  ["Ledger", [
+    ["code", "string", "identifier"],
+    ["amount", "int64", "optional"],
+  ]],
+  ["Counter", [
+    ["number", "int64", "identifier"],
+    ["day", "date", "required"],
+  ]],
+];
+const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
+  (sum, [, attributes]) => sum + 1 + attributes.filter(([, , kind]) => kind !== "optional").length + 3,
+  0,
+);
 
 /** `build` alone, then `build` with every non-empty subset of the project-owning modules. */
 function selections(): readonly (readonly string[])[] {
@@ -57,8 +110,36 @@ function selections(): readonly (readonly string[])[] {
   return [...unique.values()];
 }
 
-async function generate(moduleIds: readonly string[], outputRoot: string): Promise<void> {
-  const args = [cliEntryPoint, "generate", modelPath, "--profile", profileId, "--output", outputRoot];
+function primitivesModel(): string {
+  const entities = PRIMITIVE_ENTITIES.flatMap(([name, attributes]) => [
+    `  - name: ${name}`,
+    "    attributes:",
+    ...attributes.flatMap(([attribute, type, kind]) => [
+      `      - name: ${attribute}`,
+      `        type: ${type}`,
+      `        identifier: ${String(kind === "identifier")}`,
+      // An identifier's own flag is deliberately left false for Counter: the profile treats it as required.
+      `        required: ${String(kind === "required" || (kind === "identifier" && name !== "Counter"))}`,
+    ]),
+  ]);
+
+  return [
+    'schemaVersion: "1.0"',
+    "application:",
+    "  name: primitives-service",
+    "  namespace: io.github.jtsato.primitives",
+    "entities:",
+    ...entities,
+    "",
+  ].join("\n");
+}
+
+async function generate(
+  moduleIds: readonly string[],
+  outputRoot: string,
+  model: string = modelPath,
+): Promise<void> {
+  const args = [cliEntryPoint, "generate", model, "--profile", profileId, "--output", outputRoot];
   for (const moduleId of moduleIds) args.push("--module", moduleId);
   await execFileAsync(process.execPath, args, { cwd: repoRoot });
 }
@@ -94,6 +175,10 @@ async function withTemporaryRoot<T>(action: (root: string) => Promise<T>): Promi
   }
 }
 
+function outputOf(result: DotNetResult): string {
+  return `${result.stdout}\n${result.stderr}`;
+}
+
 /** Returns the SDK version to log, or undefined after skipping/throwing as policy says. */
 async function resolveSdk(outputRoot: string): Promise<string | undefined> {
   const sdk = await detectDotNet(outputRoot);
@@ -110,8 +195,80 @@ async function resolveSdk(outputRoot: string): Promise<string | undefined> {
   return undefined;
 }
 
+/**
+ * Restores the generated solution. Returns false after a warning when the feed is
+ * unreachable and the smoke is not required; throws when it is required, and for
+ * every restore failure that is not just an unreachable feed.
+ */
+async function restore(outputRoot: string, label: string, solution: string = solutionFile): Promise<boolean> {
+  const restored = await runDotNet(outputRoot, ["restore", solution, "--disable-build-servers"]);
+
+  if (isFeedUnavailable(restored)) {
+    const message = unavailableMessage("the NuGet feed could not be reached", dotnetSmokeRequired());
+    if (dotnetSmokeRequired()) throw new Error(`${message}\n${outputOf(restored)}`);
+    console.warn(message);
+
+    return false;
+  }
+
+  expect(restored.code, `${label} restore\n${outputOf(restored)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(restored)), `${label} restore`).toEqual([]);
+
+  return true;
+}
+
+async function build(outputRoot: string, label: string, solution: string = solutionFile): Promise<void> {
+  const built = await runDotNet(outputRoot, ["build", solution, "--no-restore", "--disable-build-servers", "-nologo"]);
+
+  expect(built.code, `${label} build\n${outputOf(built)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(built)), `${label} build`).toEqual([]);
+}
+
+async function runTests(
+  outputRoot: string,
+  label: string,
+  expectedTests: number,
+  solution: string = solutionFile,
+): Promise<void> {
+  const tested = await runDotNet(outputRoot, [
+    "test",
+    "--solution",
+    solution,
+    "--no-build",
+    "--no-ansi",
+    "--minimum-expected-tests",
+    String(expectedTests),
+  ]);
+
+  expect(tested.code, `${label} test\n${outputOf(tested)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(tested)), `${label} test`).toEqual([]);
+  expect(parseTestSummary(tested.stdout), `${label} test summary\n${tested.stdout}`).toEqual({
+    total: expectedTests,
+    failed: 0,
+    succeeded: expectedTests,
+  });
+}
+
+/** Type names declared in `namespace` by the C# files a build generated under `obj`. */
+async function generatedTypesIn(objDirectory: string, namespace: string): Promise<readonly string[]> {
+  const entries = await readdir(objDirectory, { recursive: true, withFileTypes: true });
+  const types: string[] = [];
+
+  for (const entry of entries.filter((candidate) => candidate.isFile() && candidate.name.endsWith(".cs"))) {
+    const source = await readFile(join(entry.parentPath, entry.name), "utf8");
+    for (const block of source.split(/^namespace /m).slice(1)) {
+      if (!new RegExp(`^${namespace.replaceAll(".", "\\.")}(\\s|;|$)`).test(block)) continue;
+      for (const declaration of block.matchAll(/\b(?:class|struct|record|interface|enum)\s+(\w+)/g)) {
+        types.push(declaration[1] as string);
+      }
+    }
+  }
+
+  return types.sort();
+}
+
 describe("dotnet solution build smoke test", () => {
-  it("builds every selection that includes build", async ({ skip }) => {
+  it("restores, builds and tests every selection that includes build", async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
     expect(selections()).toEqual([["build"], ["build", "core"]]);
 
@@ -127,20 +284,59 @@ describe("dotnet solution build smoke test", () => {
         }
 
         const label = moduleIds.join("+");
-        const build = await runDotNet(outputRoot, ["build", solutionFile, "--disable-build-servers", "-nologo"]);
-        expect(build.code, `${label}\n${build.stdout}\n${build.stderr}`).toBe(0);
-        expect(`${build.stdout}\n${build.stderr}`, label).not.toMatch(DIAGNOSTIC);
+        if (!await restore(outputRoot, label)) {
+          skip(unavailableMessage("the NuGet feed could not be reached", false));
+
+          return;
+        }
+
+        await build(outputRoot, label);
 
         const listed = await runDotNet(outputRoot, ["sln", solutionFile, "list"]);
-        expect(listed.code, `${label}\n${listed.stdout}\n${listed.stderr}`).toBe(0);
+        expect(listed.code, `${label}\n${outputOf(listed)}`).toBe(0);
         expect(listedProjects(listed.stdout), label).toEqual(await projectFiles(outputRoot));
 
         if (moduleIds.includes("core")) {
           await expect(access(join(outputRoot, ...coreAssembly.split("/")))).resolves.toBeUndefined();
+          await expect(access(join(outputRoot, ...unitTestAssembly.split("/")))).resolves.toBeUndefined();
+          await runTests(outputRoot, label, WALLET_TEST_COUNT);
+
+          // The Microsoft Testing Platform generates this one type into the test root namespace.
+          expect(
+            await generatedTypesIn(join(outputRoot, "src", "test", "UnitTest.Core", "obj"), `${rootNamespace}.UnitTest.Core`),
+            label,
+          ).toEqual(["SelfRegisteredExtensions"]);
         }
       });
     }
-  }, dotnetSmokeTimeoutMs * 3);
+  }, dotnetSmokeTimeoutMs * 8);
+
+  it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
+    expect(PRIMITIVES_TEST_COUNT).toBe(23);
+
+    await withTemporaryRoot(async (outputRoot) => {
+      const model = join(outputRoot, "primitives-model.yaml");
+      await writeFile(model, primitivesModel());
+      const generated = join(outputRoot, "generated");
+      await mkdir(generated);
+      await generate(["build", "core"], generated, model);
+
+      if (await resolveSdk(generated) === undefined) {
+        skip(unavailableMessage("the SDK is unavailable", false));
+
+        return;
+      }
+
+      if (!await restore(generated, "primitives", primitivesSolution)) {
+        skip(unavailableMessage("the NuGet feed could not be reached", false));
+
+        return;
+      }
+
+      await build(generated, "primitives", primitivesSolution);
+      await runTests(generated, "primitives", PRIMITIVES_TEST_COUNT, primitivesSolution);
+    });
+  }, dotnetSmokeTimeoutMs * 4);
 
   it("fails the build on a nullable warning, so the setting is not vacuous", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {
@@ -156,10 +352,16 @@ describe("dotnet solution build smoke test", () => {
         join(outputRoot, "src", "main", "Core", "Probe.cs"),
         "namespace Probe;\n\npublic sealed class Holder\n{\n    public string Value { get; set; }\n}\n",
       );
-      const build = await runDotNet(outputRoot, ["build", solutionFile, "--disable-build-servers", "-nologo"]);
+      // Core alone has no package to restore, so this probe needs no network.
+      const built = await runDotNet(outputRoot, [
+        "build",
+        join("src", "main", "Core", "Core.csproj"),
+        "--disable-build-servers",
+        "-nologo",
+      ]);
 
-      expect(build.code).not.toBe(0);
-      expect(`${build.stdout}\n${build.stderr}`).toContain("error CS8618");
+      expect(built.code).not.toBe(0);
+      expect(outputOf(built)).toContain("error CS8618");
     });
   }, dotnetSmokeTimeoutMs);
 
@@ -175,8 +377,8 @@ describe("dotnet solution build smoke test", () => {
 
       const listing = join(outputRoot, "implicit-using-type-names.txt");
       await mkdir(dirname(listing), { recursive: true });
-      const run = await runDotNet(outputRoot, ["run", listScript, "--", listing]);
-      expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(0);
+      const run = await runDotNet(outputRoot, ["run", implicitUsingScript, "--", listing]);
+      expect(run.code, outputOf(run)).toBe(0);
 
       const derived = (await readFile(listing, "utf8"))
         .split("\n")
@@ -188,4 +390,41 @@ describe("dotnet solution build smoke test", () => {
       expect(adapter).toEqual(derived);
     });
   }, dotnetSmokeTimeoutMs);
+
+  it("keeps the test-framework type names in step with the restored xunit.v3 packages", async ({ skip }) => {
+    await withTemporaryRoot(async (outputRoot) => {
+      await generate(["build", "core"], outputRoot);
+
+      if (await resolveSdk(outputRoot) === undefined) {
+        skip(unavailableMessage("the SDK is unavailable", false));
+
+        return;
+      }
+
+      if (!await restore(outputRoot, "test-framework")) {
+        skip(unavailableMessage("the NuGet feed could not be reached", false));
+
+        return;
+      }
+
+      const listing = join(outputRoot, "test-framework-type-names.txt");
+      const run = await runDotNet(outputRoot, [
+        "run",
+        testFrameworkScript,
+        "--",
+        join(outputRoot, ...unitTestAssets.split("/")),
+        listing,
+      ]);
+      expect(run.code, outputOf(run)).toBe(0);
+
+      const derived = (await readFile(listing, "utf8"))
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => line.split("\t") as [string, string]);
+      const adapter = [...TEST_FRAMEWORK_TYPE_NAMES.entries()];
+
+      expect(derived.length).toBeGreaterThan(0);
+      expect(adapter).toEqual(derived);
+    });
+  }, dotnetSmokeTimeoutMs * 2);
 });

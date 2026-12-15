@@ -1,0 +1,8 @@
+using {{ namespaces.models }};
+
+namespace {{ namespaces.gateways }};
+
+public interface {{ names.createGateway }}
+{
+    Task<{{ typeName }}> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken);
+}

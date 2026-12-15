@@ -1,0 +1,8 @@
+using {{ namespaces.models }};
+
+namespace {{ namespaces.gateways }};
+
+public interface {{ names.getByIdGateway }}
+{
+    Task<{{ typeName }}?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken);
+}

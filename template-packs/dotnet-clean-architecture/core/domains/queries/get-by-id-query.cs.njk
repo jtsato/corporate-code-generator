@@ -1,0 +1,6 @@
+namespace {{ namespaces.queries }};
+
+public sealed record {{ names.getByIdQuery }}
+{
+    public {{ identifier.inputType }} {{ identifier.name }} { get; init; }
+}

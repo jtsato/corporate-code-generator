@@ -6,6 +6,7 @@ import {
   DOTNET_SDK_ALLOW_PRERELEASE,
   DOTNET_SDK_ROLL_FORWARD,
   DOTNET_SDK_VERSION,
+  DOTNET_TEST_RUNNER,
 } from "@corporate-code-generator/adapter-dotnet";
 import { createGoldenTreeFixture } from "../../support/GoldenGeneration.js";
 
@@ -38,12 +39,16 @@ describe("golden tree dotnet-clean-architecture", () => {
   it("pins the SDK the adapter declares in the golden global.json", () => {
     const globalJson = JSON.parse(
       readFileSync(join(repoRoot, "tests/golden/dotnet-clean-architecture/build/global.json"), "utf8"),
-    ) as { sdk: { version: string; rollForward: string; allowPrerelease: boolean } };
+    ) as {
+      sdk: { version: string; rollForward: string; allowPrerelease: boolean };
+      test: { runner: string };
+    };
 
     expect(globalJson.sdk).toEqual({
       version: DOTNET_SDK_VERSION,
       rollForward: DOTNET_SDK_ROLL_FORWARD,
       allowPrerelease: DOTNET_SDK_ALLOW_PRERELEASE,
     });
+    expect(globalJson.test).toEqual({ runner: DOTNET_TEST_RUNNER });
   });
 });

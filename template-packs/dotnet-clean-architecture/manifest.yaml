@@ -14,6 +14,10 @@ templates:
     module: build
     template: build/Directory.Packages.props.njk
     output: Directory.Packages.props
+  - id: build-nuget-config
+    module: build
+    template: build/nuget.config.njk
+    output: nuget.config
   - id: build-solution
     module: build
     template: build/solution.slnx.njk
@@ -26,7 +30,75 @@ templates:
     module: core
     template: core/Core.csproj.njk
     output: src/main/Core/Core.csproj
+  - id: core-exception
+    module: core
+    template: core/commons/exceptions/CoreException.cs.njk
+    output: src/main/Core/Commons/Exceptions/CoreException.cs
+  - id: core-field-violation
+    module: core
+    template: core/commons/exceptions/FieldViolation.cs.njk
+    output: src/main/Core/Commons/Exceptions/FieldViolation.cs
+  - id: core-validation-exception
+    module: core
+    template: core/commons/exceptions/ValidationException.cs.njk
+    output: src/main/Core/Commons/Exceptions/ValidationException.cs
+  - id: core-not-found-exception
+    module: core
+    template: core/commons/exceptions/NotFoundException.cs.njk
+    output: src/main/Core/Commons/Exceptions/NotFoundException.cs
   - id: core-domain-model
     module: core
     template: core/domains/models/model.cs.njk
-    output: src/main/Core/Domains/{{ featureName }}/Models/{{ typeName }}.cs
+    output: src/main/Core/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: core-create-command
+    module: core
+    template: core/domains/commands/create-command.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-create-command-validator
+    module: core
+    template: core/domains/commands/create-command-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-get-by-id-query
+    module: core
+    template: core/domains/queries/get-by-id-query.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-by-id-query-validator
+    module: core
+    template: core/domains/queries/get-by-id-query-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-create-gateway
+    module: core
+    template: core/domains/gateways/create-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-get-by-id-gateway
+    module: core
+    template: core/domains/gateways/get-by-id-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-create-use-case-interface
+    module: core
+    template: core/domains/use-cases/create-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-create-use-case
+    module: core
+    template: core/domains/use-cases/create-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-by-id-use-case-interface
+    module: core
+    template: core/domains/use-cases/get-by-id-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-by-id-use-case
+    module: core
+    template: core/domains/use-cases/get-by-id-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-unit-test-project
+    module: core
+    template: core/test/UnitTest.Core.csproj.njk
+    output: src/test/UnitTest.Core/UnitTest.Core.csproj
+  - id: core-create-use-case-test
+    module: core
+    template: core/test/domains/use-cases/create-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-by-id-use-case-test
+    module: core
+    template: core/test/domains/use-cases/get-by-id-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs

@@ -89,15 +89,22 @@ The generated Testcontainers verification additionally requires a reachable Dock
 CODEGEN_REQUIRE_DOCKER_SMOKE=true
 ```
 
-## .NET SDK policy
+## .NET SDK and NuGet policy
 
-The .NET build smoke requires a .NET 10 SDK that satisfies the `global.json` the generator emits (the pin is recorded in [Current State](CURRENT-STATE.md)). It asks the SDK what it would use in the generated output directory with `dotnet --version`, so the answer honours the generated pin, and the SDK version it resolved is logged on every run. By default the smoke skips, with a warning, when `dotnet` is not on `PATH` or when no installed SDK is in the pinned band. To require it and turn absence into a failure, set:
+The .NET build smoke requires a .NET 10 SDK that satisfies the `global.json` the generator emits (the pin is recorded in [Current State](CURRENT-STATE.md)). It asks the SDK what it would use in the generated output directory with `dotnet --version`, so the answer honours the generated pin, and the SDK version it resolved is logged on every run. By default the smoke skips, with a warning, when `dotnet` is not on `PATH`, when no installed SDK is in the pinned band, or when the NuGet feed cannot be reached. To require it and turn absence into a failure, set:
 
 ```bash
 CODEGEN_REQUIRE_DOTNET_SMOKE=true
 ```
 
-CI uses this environment variable for the .NET build smoke step and installs the SDK with `actions/setup-dotnet` from the golden `global.json` ([ADR-102](../adr/ADR-102-dotnet-solution-skeleton.md)). Any other failure of `dotnet --version` is reported as a broken toolchain, never as a skip. The child processes run with `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, `MSBUILDDISABLENODEREUSE=1` and `--disable-build-servers`, so no build node survives the run.
+CI uses this environment variable for the .NET build smoke step and installs the SDK with `actions/setup-dotnet` from the golden `global.json` ([ADR-102](../adr/ADR-102-dotnet-solution-skeleton.md)). Any other failure of `dotnet --version` is reported as a broken toolchain, never as a skip. The child processes run with `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_CLI_UI_LANGUAGE=en`, `DOTNET_NOLOGO=1`, `MSBUILDDISABLENODEREUSE=1`, `TESTINGPLATFORM_TELEMETRY_OPTOUT=1` and `--disable-build-servers`, so no build node survives the run.
+
+The generated solution restores `xunit.v3` from nuget.org, so the smoke needs the feed or a warm package cache ([ADR-103](../adr/ADR-103-dotnet-core-use-cases-and-unit-tests.md)). The smoke decides what a failed `dotnet restore` means:
+
+* The feed is **unavailable** when restore exits non-zero and every `error <CODE>` it printed is `NU1301`. Without the flag the smoke skips with a warning; with the flag it fails.
+* Any other restore failure always fails.
+* `NU1900` (the vulnerability check could not reach the feed) is tolerated. Any other coded diagnostic matching `(warning|error) <LETTERS><DIGITS>` in restore, build or test output fails the smoke, including the vulnerability advisories `NU1901` to `NU1904`, which can therefore turn CI red deliberately. A diagnostic without a code, such as "Unable to find a project to restore!" for the `[build]`-only solution, is tolerated.
+* Tests run with `dotnet test --solution <sln> --no-build --no-ansi --minimum-expected-tests <N>`; the summary must show `total: N`, `failed: 0` and `succeeded: N`.
 
 ## npm registry policy
 
@@ -201,9 +208,9 @@ npm run smoke:dotnet
 npm run smoke:build:dotnet
 ```
 
-`smoke:dotnet` requires no external toolchain and is included in the default `npm test` run. It validates the model, checks the dry-run listing, generates the profile through the built CLI and compares every file with `tests/golden/dotnet-clean-architecture/`, selects `build` and `core` alone, asserts that the generated Core has no `PackageReference`, `ProjectReference` or `FrameworkReference`, generates twice and compares the bytes, generates every `examples/*/model.yaml`, checks that a model without a namespace fails with `DOTNET001`, and asserts that its module list equals the one the profile declares.
+`smoke:dotnet` requires no external toolchain and is included in the default `npm test` run. It validates the model, checks the dry-run listing, generates the profile through the built CLI and compares every file with `tests/golden/dotnet-clean-architecture/`, selects `build` and `core` alone, asserts that the generated Core has no `PackageReference`, `ProjectReference`, `FrameworkReference` or `Microsoft.` reference and imports only its own namespaces, that `UnitTest.Core.csproj` references exactly `xunit.v3` and `Core`, that no project pins a `Version=`, generates twice and compares the bytes, generates every `examples/*/model.yaml`, checks that a model without a namespace fails with `DOTNET001`, and asserts that its module list equals the one the profile declares.
 
-`smoke:build:dotnet` is a `toolchain` smoke. For every module selection that includes `build` (the build module alone, then `build` with each non-empty subset of the project-owning modules) it runs `dotnet build` on the generated solution and requires exit 0 and no `warning CS` or `error CS` line, requires `dotnet sln list` to equal the generated `*.csproj` files, and requires the Core assembly to exist. It also adds a class with a non-nullable `string` property that is never initialized and requires `error CS8618`, so the `nullable` warnings-as-errors setting is proven non-vacuous, and it re-runs `scripts/dotnet/list-implicit-using-type-names.cs` and requires the result to equal the adapter's reserved implicit-using list. It follows the [.NET SDK policy](#net-sdk-policy).
+`smoke:build:dotnet` is a `toolchain` smoke. For every module selection that includes `build` (the build module alone, then `build` with each non-empty subset of the project-owning modules) it runs `dotnet restore`, `dotnet build --no-restore` and, for selections that include `core`, `dotnet test --solution --no-build --minimum-expected-tests`, requires exit 0 and no coded diagnostic (except `NU1900`), requires `dotnet sln list` to equal the generated `*.csproj` files, requires the Core and UnitTest.Core assemblies to exist, requires the wallet test total to be 6 with 0 failures, and requires `SelfRegisteredExtensions` to be the only type the build generates into the test root namespace. A second test generates a model with every primitive type (required and optional) and requires 23 passing tests. It also adds a class with a non-nullable `string` property that is never initialized to Core alone (no network) and requires `error CS8618`, so the `nullable` warnings-as-errors setting is proven non-vacuous, and it re-runs `scripts/dotnet/list-implicit-using-type-names.cs` and `scripts/dotnet/list-test-framework-type-names.cs` and requires the results to equal the adapter's reserved implicit-using and Xunit lists. It follows the [.NET SDK and NuGet policy](#net-sdk-and-nuget-policy).
 
 ## CI workflows
 

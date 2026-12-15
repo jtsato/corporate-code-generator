@@ -52,6 +52,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ["build-global-json", {}],
       ["build-directory-build-props", {}],
       ["build-directory-packages-props", {}],
+      ["build-nuget-config", {}],
       ["build-solution", { solutionName: "wallet-service" }],
       ["build-gitignore", {}],
     ]);
@@ -66,10 +67,13 @@ describe("dotnet clean architecture artifact producers", () => {
       sdkAllowPrerelease: false,
       targetFramework: "net10.0",
       languageVersion: "14",
-      packageVersions: [],
+      testRunner: "Microsoft.Testing.Platform",
+      nugetSource: { key: "nuget.org", url: "https://api.nuget.org/v3/index.json" },
+      packageVersions: [{ id: "xunit.v3", version: "4.0.4" }],
       folders: [
         { name: "/src/", projects: [] },
         { name: "/src/main/", projects: ["src/main/Core/Core.csproj"] },
+        { name: "/src/test/", projects: ["src/test/UnitTest.Core/UnitTest.Core.csproj"] },
       ],
     });
   });
@@ -80,24 +84,76 @@ describe("dotnet clean architecture artifact producers", () => {
     expect(invocation?.model).toMatchObject({ languageVersion: "15", folders: [] });
   });
 
-  it("produces the project and one domain model per entity, in model order", () => {
+  it("produces the projects, the exception contract and the files of every entity, in order", () => {
     const invocations = new DotNetCleanArchitectureCoreArtifactProducer().produce(requestWith());
+    const perEntity = (featureName: string, typeName: string, testsOnly = false): [string, object][] => {
+      const entityFiles: [string, string][] = [
+        ["core-domain-model", typeName],
+        ["core-create-command", `Create${typeName}Command`],
+        ["core-create-command-validator", `Create${typeName}CommandValidator`],
+        ["core-get-by-id-query", `Get${typeName}ByIdQuery`],
+        ["core-get-by-id-query-validator", `Get${typeName}ByIdQueryValidator`],
+        ["core-create-gateway", `ICreate${typeName}Gateway`],
+        ["core-get-by-id-gateway", `IGet${typeName}ByIdGateway`],
+        ["core-create-use-case-interface", `ICreate${typeName}UseCase`],
+        ["core-create-use-case", `Create${typeName}UseCase`],
+        ["core-get-by-id-use-case-interface", `IGet${typeName}ByIdUseCase`],
+        ["core-get-by-id-use-case", `Get${typeName}ByIdUseCase`],
+      ];
+      const testFiles: [string, string][] = [
+        ["core-create-use-case-test", `Create${typeName}UseCaseTests`],
+        ["core-get-by-id-use-case-test", `Get${typeName}ByIdUseCaseTests`],
+      ];
+
+      return (testsOnly ? testFiles : entityFiles).map(([id, className]) => [id, { featureName, className }]);
+    };
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
       ["core-project", {}],
-      ["core-domain-model", { featureName: "Wallets", typeName: "Wallet" }],
-      ["core-domain-model", { featureName: "Accounts", typeName: "Account" }],
+      ["core-exception", {}],
+      ["core-field-violation", {}],
+      ["core-validation-exception", {}],
+      ["core-not-found-exception", {}],
+      ...perEntity("Wallets", "Wallet"),
+      ...perEntity("Accounts", "Account"),
+      ["core-unit-test-project", {}],
+      ...perEntity("Wallets", "Wallet", true),
+      ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations[0]?.model).toEqual({
+    expect(invocations).toHaveLength(5 + 22 + 1 + 4);
+  });
+
+  it("gives the Core templates their namespaces, names and values", () => {
+    const invocations = new DotNetCleanArchitectureCoreArtifactProducer().produce(requestWith());
+    const model = (templateId: string, index = 0): unknown =>
+      invocations.filter((invocation) => invocation.templateId === templateId)[index]?.model;
+
+    expect(model("core-project")).toEqual({
       rootNamespace: "Io.Github.Jtsato.Walletservice.Core",
       assemblyName: "Io.Github.Jtsato.Walletservice.Core",
     });
-    expect(invocations[1]?.model).toMatchObject({
+    expect(model("core-exception")).toEqual({
+      namespace: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+      validationMessageKey: "common.error.invalid-request",
+      validationDefaultMessage: "Invalid request.",
+    });
+    expect(model("core-domain-model")).toMatchObject({
       namespace: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models",
       properties: [
         { name: "Id", type: "Guid", modifiers: "public required" },
         { name: "Balance", type: "decimal", modifiers: "public required" },
       ],
+    });
+    expect(model("core-create-use-case", 1)).toMatchObject({
+      typeName: "Account",
+      namespaces: { useCases: "Io.Github.Jtsato.Walletservice.Core.Domains.Accounts.UseCases" },
+      names: { createUseCase: "CreateAccountUseCase" },
+    });
+    expect(model("core-unit-test-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.UnitTest.Core",
+      assemblyName: "Io.Github.Jtsato.Walletservice.UnitTest.Core",
+      packageReferences: ["xunit.v3"],
+      projectReferences: ["../../main/Core/Core.csproj"],
     });
   });
 

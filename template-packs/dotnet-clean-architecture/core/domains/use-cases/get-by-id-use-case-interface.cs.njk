@@ -1,0 +1,9 @@
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public interface {{ names.getByIdUseCaseInterface }}
+{
+    Task<{{ typeName }}> ExecuteAsync({{ names.getByIdQuery }} query, CancellationToken cancellationToken);
+}

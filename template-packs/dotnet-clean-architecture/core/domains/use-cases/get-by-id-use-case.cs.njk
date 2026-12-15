@@ -1,0 +1,25 @@
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.getByIdUseCase }} : {{ names.getByIdUseCaseInterface }}
+{
+    private readonly {{ names.getByIdGateway }} gateway;
+
+    public {{ names.getByIdUseCase }}({{ names.getByIdGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task<{{ typeName }}> ExecuteAsync({{ names.getByIdQuery }} query, CancellationToken cancellationToken)
+    {
+        {{ names.getByIdQueryValidator }}.Validate(query);
+
+        var entity = await gateway.ExecuteAsync({{ identifier.queryValue }}, cancellationToken);
+
+        return entity ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+    }
+}

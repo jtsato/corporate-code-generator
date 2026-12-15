@@ -24,7 +24,34 @@ export interface DotNetPackageVersion {
 }
 
 /**
- * Central Package Management catalog. Milestone 8.1 generates Core only, and
- * Core references the base class library alone, so the catalog is empty.
+ * Central Package Management catalog. Core references the base class library
+ * alone; only the unit-test projects reference packages, and every version lives
+ * here. xunit.v3 on the Microsoft Testing Platform brings its dependencies
+ * transitively (ADR-103).
  */
-export const DOTNET_PACKAGE_VERSIONS: readonly DotNetPackageVersion[] = [];
+export const DOTNET_PACKAGE_VERSIONS: readonly DotNetPackageVersion[] = [
+  { id: "xunit.v3", version: "4.0.4" },
+];
+
+/**
+ * The runner `dotnet test` uses, declared in the `test` section of the generated
+ * `global.json`. Without it the .NET 10 SDK fails to run xunit.v3 test projects.
+ */
+export const DOTNET_TEST_RUNNER = "Microsoft.Testing.Platform";
+
+export interface DotNetNuGetSource {
+  readonly key: string;
+  readonly url: string;
+}
+
+/**
+ * The only package source of a generated solution: the generated `nuget.config`
+ * clears every inherited source, so restore depends on declared inputs alone.
+ */
+export const DOTNET_NUGET_SOURCE: DotNetNuGetSource = {
+  key: "nuget.org",
+  url: "https://api.nuget.org/v3/index.json",
+};
+
+/** Package identifiers the unit-test projects reference; versions come from the catalog. */
+export const UNIT_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];

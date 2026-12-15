@@ -29,24 +29,40 @@ describe("DotNetApplicationTransformer", () => {
     });
   });
 
-  it.each<[PrimitiveType, string]>([
-    ["string", "string"],
-    ["boolean", "bool"],
-    ["int32", "int"],
-    ["int64", "long"],
-    ["decimal", "decimal"],
-    ["uuid", "Guid"],
-    ["date", "DateOnly"],
-    ["datetime", "DateTimeOffset"],
-  ])("renders a required %s as a required %s and an optional one as nullable", (type, csharp) => {
+  it.each<[PrimitiveType, string, string, boolean]>([
+    ["string", "string", "\"sample\"", false],
+    ["boolean", "bool", "true", true],
+    ["int32", "int", "1", true],
+    ["int64", "long", "1L", true],
+    ["decimal", "decimal", "1.5m", true],
+    ["uuid", "Guid", "new Guid(\"00000000-0000-4000-8000-000000000001\")", true],
+    ["date", "DateOnly", "new DateOnly(2025, 1, 1)", true],
+    ["datetime", "DateTimeOffset", "new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero)", true],
+  ])("renders a required %s as a required %s and an optional one as nullable", (type, csharp, sample, valueType) => {
     const model = new DotNetApplicationTransformer().transform(applicationWith(
       { name: "mandatory", type, required: true, identifier: false },
       { name: "optional", type, required: false, identifier: false },
     ));
 
     expect(model.entities[0]?.properties.slice(1)).toEqual([
-      { name: "Mandatory", type: csharp, required: true, modifiers: "public required" },
-      { name: "Optional", type: `${csharp}?`, required: false, modifiers: "public" },
+      {
+        name: "Mandatory",
+        type: csharp,
+        required: true,
+        modifiers: "public required",
+        inputType: `${csharp}?`,
+        commandValue: valueType ? "command.Mandatory!.Value" : "command.Mandatory!",
+        sampleValue: sample,
+      },
+      {
+        name: "Optional",
+        type: `${csharp}?`,
+        required: false,
+        modifiers: "public",
+        inputType: `${csharp}?`,
+        commandValue: "command.Optional",
+        sampleValue: sample,
+      },
     ]);
   });
 
@@ -62,7 +78,15 @@ describe("DotNetApplicationTransformer", () => {
     };
 
     expect(new DotNetApplicationTransformer().transform(application).entities[0]?.properties).toEqual([
-      { name: "Id", type: "long", required: true, modifiers: "public required" },
+      {
+        name: "Id",
+        type: "long",
+        required: true,
+        modifiers: "public required",
+        inputType: "long?",
+        commandValue: "command.Id!.Value",
+        sampleValue: "1L",
+      },
     ]);
   });
 
@@ -82,6 +106,132 @@ describe("DotNetApplicationTransformer", () => {
 
     expect(model.entities.map((entity) => entity.typeName)).toEqual(["Wallet", "Account"]);
     expect(model.entities[0]?.properties.map((property) => property.name)).toEqual(["Zeta", "Id", "Alpha"]);
+  });
+
+  it("derives the namespaces and type names of the use-case layer", () => {
+    const model = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(model.commonsNamespace).toBe("Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions");
+    expect(model.unitTestRootNamespace).toBe("Io.Github.Jtsato.Walletservice.UnitTest.Core");
+    expect(model.entities[0]?.namespaces).toEqual({
+      commons: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+      models: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models",
+      commands: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Commands",
+      queries: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Queries",
+      gateways: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Gateways",
+      useCases: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.UseCases",
+      unitTests: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Domains.Wallets.UseCases",
+    });
+    expect(model.entities[0]?.names).toEqual({
+      createCommand: "CreateWalletCommand",
+      createCommandValidator: "CreateWalletCommandValidator",
+      createGateway: "ICreateWalletGateway",
+      createGatewayFake: "FakeCreateWalletGateway",
+      createUseCaseInterface: "ICreateWalletUseCase",
+      createUseCase: "CreateWalletUseCase",
+      createUseCaseTests: "CreateWalletUseCaseTests",
+      getByIdQuery: "GetWalletByIdQuery",
+      getByIdQueryValidator: "GetWalletByIdQueryValidator",
+      getByIdGateway: "IGetWalletByIdGateway",
+      getByIdGatewayFake: "FakeGetWalletByIdGateway",
+      getByIdUseCaseInterface: "IGetWalletByIdUseCase",
+      getByIdUseCase: "GetWalletByIdUseCase",
+      getByIdUseCaseTests: "GetWalletByIdUseCaseTests",
+    });
+  });
+
+  it("describes the identifier for the query, the gateway and the tests", () => {
+    const model = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(model.entities[0]?.identifier).toEqual({
+      name: "Id",
+      type: "Guid",
+      inputType: "Guid?",
+      queryValue: "query.Id!.Value",
+      sampleValue: "new Guid(\"00000000-0000-4000-8000-000000000001\")",
+    });
+  });
+
+  it("uses the blank check for a string identifier and a string attribute, and null for a value type", () => {
+    const application: ApplicationModel = {
+      schemaVersion: "1.0",
+      name: "ledger-service",
+      namespace: "ledgers",
+      entities: [{
+        name: "Ledger",
+        attributes: [
+          { name: "code", type: "string", required: false, identifier: true },
+          { name: "amount", type: "int64", required: true, identifier: false },
+          { name: "note", type: "string", required: false, identifier: false },
+          { name: "title", type: "string", required: true, identifier: false },
+        ],
+      }],
+    };
+    const [ledger] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(ledger?.identifier).toMatchObject({ type: "string", inputType: "string?", queryValue: "query.Code!" });
+    expect(ledger?.createViolations).toEqual([
+      {
+        condition: "string.IsNullOrWhiteSpace(command.Code)",
+        field: "code",
+        messageKey: "common.identifier.required",
+        defaultMessage: "Identifier is required.",
+      },
+      {
+        condition: "command.Amount is null",
+        field: "amount",
+        messageKey: "ledger.amount.required",
+        defaultMessage: "Amount is required.",
+      },
+      {
+        condition: "string.IsNullOrWhiteSpace(command.Title)",
+        field: "title",
+        messageKey: "ledger.title.required",
+        defaultMessage: "Title is required.",
+      },
+    ]);
+    expect(ledger?.getByIdViolations).toEqual([{
+      condition: "string.IsNullOrWhiteSpace(query.Code)",
+      field: "code",
+      messageKey: "common.identifier.required",
+      defaultMessage: "Identifier is required.",
+    }]);
+    expect(ledger?.sampleInitializers).toEqual([
+      { name: "Code", value: "\"sample\"" },
+      { name: "Amount", value: "1L" },
+      { name: "Note", value: "\"sample\"" },
+      { name: "Title", value: "\"sample\"" },
+    ]);
+    expect(ledger?.createMissingValueTests.map((test) => test.methodName)).toEqual([
+      "RejectsAMissingCode",
+      "RejectsAMissingAmount",
+      "RejectsAMissingTitle",
+    ]);
+    expect(ledger?.createMissingValueTests[1]).toEqual({
+      methodName: "RejectsAMissingAmount",
+      initializers: [
+        { name: "Code", value: "\"sample\"" },
+        { name: "Amount", value: "null" },
+        { name: "Note", value: "\"sample\"" },
+        { name: "Title", value: "\"sample\"" },
+      ],
+      violation: { field: "amount", messageKey: "ledger.amount.required", defaultMessage: "Amount is required." },
+    });
+    expect(ledger?.getByIdMissingValueTest).toEqual({
+      methodName: "RejectsAMissingCode",
+      violation: {
+        field: "code",
+        messageKey: "common.identifier.required",
+        defaultMessage: "Identifier is required.",
+      },
+    });
+  });
+
+  it("derives the validation summary key and the not-found message from the type name", () => {
+    const [wallet] = new DotNetApplicationTransformer().transform(applicationWith()).entities;
+
+    expect(wallet?.validationMessageKey).toBe("common.error.invalid-request");
+    expect(wallet?.notFound).toEqual({ messageKey: "wallet.not-found", defaultMessage: "Wallet was not found." });
   });
 
   it("validates before transforming", () => {

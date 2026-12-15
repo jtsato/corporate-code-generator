@@ -48,7 +48,7 @@ NestJS dependencies:
 - `web-api` requires `core`.
 - `bootstrap` requires `core`, `infra-persistence`, and `web-api`.
 
-.NET modules `build` and `core` require nothing; a `core` selection alone produces no build file and does not build.
+.NET modules `build` and `core` require nothing; a `core` selection alone produces no build file (no `global.json`, `nuget.config` or solution) and does not build.
 
 ### Dry-run counts
 
@@ -75,9 +75,9 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 7 CREATE |
-| `dotnet-clean-architecture --module build` | 5 CREATE |
-| `dotnet-clean-architecture --module core` | 2 CREATE |
+| `dotnet-clean-architecture` full profile | 25 CREATE |
+| `dotnet-clean-architecture --module build` | 6 CREATE |
+| `dotnet-clean-architecture --module core` | 19 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -342,6 +342,21 @@ Measured on branch `feat/dotnet-8.1-skeleton` ([ADR-102](../adr/ADR-102-dotnet-s
 - `npm run smoke:dotnet` (8 tests), `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core` and `examples/` are unchanged.
 - `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET skeleton.
 - First remote CI run (2026-12-15, run 49537227207, merge commit `e39d61e`): `actions/setup-dotnet` read the golden `global.json` (`10.0.115`, `latestPatch`) and installed SDK `10.0.116`, the newest `1xx` patch, confirming the roll-forward behaviour at runtime. `Smoke .NET golden` (8 tests) and `.NET solution build smoke` (3 tests, `CODEGEN_REQUIRE_DOTNET_SMOKE=true`) passed on it; the Java Multimodule Maven Smoke workflow also passed.
+
+## Milestone 8.2 Validation
+
+Measured on branch `feat/dotnet-8.2-core-use-cases` ([ADR-103](../adr/ADR-103-dotnet-core-use-cases-and-unit-tests.md)).
+
+- Dry-run, `examples/wallet-service/model.yaml`: full profile 25 CREATE; `--module build` 6 (`global.json`, `Directory.Build.props`, `Directory.Packages.props`, `nuget.config`, `wallet-service.slnx`, `.gitignore`); `--module core` 19 (`Core.csproj`, 4 files under `Commons/Exceptions`, 11 files under `Domains/Wallets`, `UnitTest.Core.csproj` and 2 test classes). The 25 golden files equal the CLI output byte for byte; 18 are new and 3 changed (`global.json`, `Directory.Packages.props`, `wallet-service.slnx`).
+- Pinned values (adapter constants in `packages/adapter-dotnet/src/platform/DotNetPlatform.ts`): SDK `10.0.115` (`latestPatch`), target framework `net10.0`, `xunit.v3` `4.0.4` as the whole Central Package Management catalog, test runner `Microsoft.Testing.Platform` (the `test` section of the generated `global.json`), NuGet source `nuget.org` (`https://api.nuget.org/v3/index.json`) in a generated `nuget.config` that clears every other source. Transitive packages restored for `UnitTest.Core`: `xunit.v3.mtp-v2`, `xunit.v3.core.mtp-v2`, `xunit.v3.assert`, `xunit.v3.common`, `xunit.v3.extensibility.core`, `xunit.v3.runner.common`, `xunit.v3.runner.inproc.console` (`4.0.4`), `xunit.analyzers` `2.4.0`, `Microsoft.Testing.Platform`, `.MSBuild`, `Extensions.Telemetry` and `Extensions.TrxReport.Abstractions` (`2.5.3`), `Microsoft.ApplicationInsights` `2.23.0`, `Microsoft.Bcl.AsyncInterfaces` `6.0.0`, `Microsoft.Win32.Registry` `5.0.0`, `System.Security.AccessControl` `6.0.1`; no advisories. The reserved Xunit list (51 type names) is derived from the restored packages by `scripts/dotnet/list-test-framework-type-names.cs`.
+- Coded errors `DOTNET015` to `DOTNET018` added (`DOTNET001` to `DOTNET014` unchanged).
+- `npm test`: 90 Vitest files and 780 tests passing. `npm run test:coverage`: Statements 97.91%, Branches 91.88%, Functions 99.85%, Lines 98.55% (thresholds 97 / 90 / 99 / 98 unchanged).
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 97.87% (634 killed, 9 timed out, 14 survived, 0 without coverage), exit 0 against the break threshold of 85. The survivors are equivalent tie-break and guard mutants in `DotNetSolutionTransformer.ts` (7), the `DotNetModelValidator.ts` feature-collision guard and `declaringRecords` early return (5), and the two generated-list parsers (2).
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet`: 5 tests passed on SDK `10.0.115`. `[build]` and `[build, core]` restored, built and (with `core`) ran `dotnet test`: wallet total 6, failed 0, succeeded 6; a primitives model (three entities covering every primitive type, required and optional) built and ran 23 of 23 tests; no coded diagnostic other than `NU1900`; the nullable probe failed with `CS8618`; the implicit-using list (404) and the Xunit list (51) equalled the derived ones; the only type the build generates into the `<Root>.UnitTest.Core` namespace is `SelfRegisteredExtensions`.
+- Feed unreachable: a restore against a refused `https://127.0.0.1:9` source failed with `NU1301` only and was classified as an unavailable feed (skip with a warning unset, failure with the flag); an `http` source failed with `NU1302`, which is not classified as an unavailable feed.
+- `npm run smoke:dotnet` (8 tests), `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core`, the CLI sources and `examples/` are unchanged.
+- CI dependency: the `.NET solution build smoke` step now restores `xunit.v3` from nuget.org, so the CI job depends on nuget.org reachability; with `CODEGEN_REQUIRE_DOTNET_SMOKE=true` an `NU1301` restore failure fails the job (an advisory `NU1901`-`NU1904` does as well).
+- `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET use-case layer; update, delete, paging, filter and sort are not generated.
 
 ## Milestone 7.7 Validation
 

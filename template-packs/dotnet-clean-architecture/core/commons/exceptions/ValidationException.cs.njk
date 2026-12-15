@@ -1,0 +1,12 @@
+namespace {{ namespace }};
+
+public sealed class ValidationException : CoreException
+{
+    public ValidationException(IReadOnlyList<FieldViolation> violations)
+        : base("{{ validationMessageKey }}", "{{ validationDefaultMessage }}")
+    {
+        Violations = [.. violations];
+    }
+
+    public IReadOnlyList<FieldViolation> Violations { get; }
+}

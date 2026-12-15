@@ -1,0 +1,9 @@
+using {{ namespaces.commands }};
+using {{ namespaces.models }};
+
+namespace {{ namespaces.useCases }};
+
+public interface {{ names.createUseCaseInterface }}
+{
+    Task<{{ typeName }}> ExecuteAsync({{ names.createCommand }} command, CancellationToken cancellationToken);
+}

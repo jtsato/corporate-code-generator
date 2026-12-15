@@ -4,7 +4,34 @@ import type {
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 
+import type { DotNetEntityTemplateModel } from "../model/DotNetTemplateModels.js";
+import { UNIT_TEST_PACKAGE_REFERENCES } from "../platform/DotNetPlatform.js";
+import { VALIDATION_DEFAULT_MESSAGE, VALIDATION_MESSAGE_KEY } from "../rules/CoreMessageRules.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
+
+/** Where UnitTest.Core finds Core, relative to its own project file. */
+const CORE_PROJECT_REFERENCE = "../../main/Core/Core.csproj";
+
+/** The Core files of one entity, in producer order: template id and generated class name. */
+const ENTITY_CORE_FILES: readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[] = [
+  ["core-domain-model", (entity) => entity.typeName],
+  ["core-create-command", (entity) => entity.names.createCommand],
+  ["core-create-command-validator", (entity) => entity.names.createCommandValidator],
+  ["core-get-by-id-query", (entity) => entity.names.getByIdQuery],
+  ["core-get-by-id-query-validator", (entity) => entity.names.getByIdQueryValidator],
+  ["core-create-gateway", (entity) => entity.names.createGateway],
+  ["core-get-by-id-gateway", (entity) => entity.names.getByIdGateway],
+  ["core-create-use-case-interface", (entity) => entity.names.createUseCaseInterface],
+  ["core-create-use-case", (entity) => entity.names.createUseCase],
+  ["core-get-by-id-use-case-interface", (entity) => entity.names.getByIdUseCaseInterface],
+  ["core-get-by-id-use-case", (entity) => entity.names.getByIdUseCase],
+];
+
+/** The UnitTest.Core files of one entity, in producer order. */
+const ENTITY_TEST_FILES: readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[] = [
+  ["core-create-use-case-test", (entity) => entity.names.createUseCaseTests],
+  ["core-get-by-id-use-case-test", (entity) => entity.names.getByIdUseCaseTests],
+];
 
 export class DotNetCleanArchitectureCoreArtifactProducer
   implements GenerationArtifactProducer {
@@ -22,6 +49,19 @@ export class DotNetCleanArchitectureCoreArtifactProducer
   ): readonly TemplateInvocation[] {
     const application = this.transformer.transform(request.application);
     const projectNamespace = `${application.rootNamespace}.Core`;
+    const commonsModel = {
+      namespace: application.commonsNamespace,
+      validationMessageKey: VALIDATION_MESSAGE_KEY,
+      validationDefaultMessage: VALIDATION_DEFAULT_MESSAGE,
+    };
+    const entityInvocations = (
+      files: typeof ENTITY_CORE_FILES,
+    ): readonly TemplateInvocation[] =>
+      application.entities.flatMap((entity) => files.map(([templateId, className]) => ({
+        templateId,
+        model: entity,
+        outputVariables: { featureName: entity.featureName, className: className(entity) },
+      })));
 
     return [
       {
@@ -30,14 +70,22 @@ export class DotNetCleanArchitectureCoreArtifactProducer
         model: { rootNamespace: projectNamespace, assemblyName: projectNamespace },
         outputVariables: {},
       },
-      ...application.entities.map((entity) => ({
-        templateId: "core-domain-model",
-        model: entity,
-        outputVariables: {
-          featureName: entity.featureName,
-          typeName: entity.typeName,
+      { templateId: "core-exception", model: commonsModel, outputVariables: {} },
+      { templateId: "core-field-violation", model: commonsModel, outputVariables: {} },
+      { templateId: "core-validation-exception", model: commonsModel, outputVariables: {} },
+      { templateId: "core-not-found-exception", model: commonsModel, outputVariables: {} },
+      ...entityInvocations(ENTITY_CORE_FILES),
+      {
+        templateId: "core-unit-test-project",
+        model: {
+          rootNamespace: application.unitTestRootNamespace,
+          assemblyName: application.unitTestRootNamespace,
+          packageReferences: UNIT_TEST_PACKAGE_REFERENCES,
+          projectReferences: [CORE_PROJECT_REFERENCE],
         },
-      })),
+        outputVariables: {},
+      },
+      ...entityInvocations(ENTITY_TEST_FILES),
     ];
   }
 }

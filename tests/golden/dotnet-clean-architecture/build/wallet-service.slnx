@@ -3,4 +3,7 @@
   <Folder Name="/src/main/">
     <Project Path="src/main/Core/Core.csproj" />
   </Folder>
+  <Folder Name="/src/test/">
+    <Project Path="src/test/UnitTest.Core/UnitTest.Core.csproj" />
+  </Folder>
 </Solution>

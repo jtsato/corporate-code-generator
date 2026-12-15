@@ -28,4 +28,13 @@ export class CSharpTypeResolver {
         return "DateTimeOffset";
     }
   }
+
+  /**
+   * Whether the C# type is a value type, so that an absent value is `null` of
+   * `T?` (`Nullable<T>`) rather than a null reference. Only `string` is a
+   * reference type among the primitives.
+   */
+  public isValueType(type: PrimitiveType): boolean {
+    return type !== "string";
+  }
 }
