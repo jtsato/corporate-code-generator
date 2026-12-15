@@ -22,10 +22,6 @@ async function runCli(args: readonly string[]): Promise<CommandResult> {
   }
 }
 
-function normalizeLineEndings(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
-
 describe("CLI smoke test", () => {
   it("validates, previews, and generates the wallet Golden Path", async () => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
@@ -59,28 +55,28 @@ describe("CLI smoke test", () => {
       const generatedPath = join(outputRoot, "src", "main", "java", "io", "github", "jtsato", "walletservice", "domain", "Wallet.java");
       const goldenPath = join(repoRoot, "tests", "golden", "java-spring-clean", "domain", "Wallet.java");
       const [generated, golden] = await Promise.all([readFile(generatedPath, "utf8"), readFile(goldenPath, "utf8")]);
-      expect(normalizeLineEndings(generated)).toBe(normalizeLineEndings(golden));
+      expect(generated).toBe(golden);
 
       const generatedServicePath = join(outputRoot, "src", "main", "java", "io", "github", "jtsato", "walletservice", "application", "WalletService.java");
       const serviceGoldenPath = join(repoRoot, "tests", "golden", "java-spring-clean", "application", "WalletService.java");
       const [generatedService, serviceGolden] = await Promise.all([readFile(generatedServicePath, "utf8"), readFile(serviceGoldenPath, "utf8")]);
-      expect(normalizeLineEndings(generatedService)).toBe(normalizeLineEndings(serviceGolden));
+      expect(generatedService).toBe(serviceGolden);
 
       const generatedBootstrap = await readFile(join(outputRoot, "src", "main", "java", "io", "github", "jtsato", "walletservice", "WalletServiceApplication.java"), "utf8");
       const goldenBootstrap = await readFile(join(repoRoot, "tests", "golden", "java-spring-clean", "bootstrap", "WalletServiceApplication.java"), "utf8");
-      expect(normalizeLineEndings(generatedBootstrap)).toBe(normalizeLineEndings(goldenBootstrap));
+      expect(generatedBootstrap).toBe(goldenBootstrap);
 
       const generatedController = await readFile(join(outputRoot, "src", "main", "java", "io", "github", "jtsato", "walletservice", "api", "WalletController.java"), "utf8");
       const goldenController = await readFile(join(repoRoot, "tests", "golden", "java-spring-clean", "api-rest", "WalletController.java"), "utf8");
-      expect(normalizeLineEndings(generatedController)).toBe(normalizeLineEndings(goldenController));
+      expect(generatedController).toBe(goldenController);
 
       const generatedResponse = await readFile(join(outputRoot, "src", "main", "java", "io", "github", "jtsato", "walletservice", "api", "WalletResponse.java"), "utf8");
       const goldenResponse = await readFile(join(repoRoot, "tests", "golden", "java-spring-clean", "api-rest", "WalletResponse.java"), "utf8");
-      expect(normalizeLineEndings(generatedResponse)).toBe(normalizeLineEndings(goldenResponse));
+      expect(generatedResponse).toBe(goldenResponse);
 
       const generatedPom = await readFile(join(outputRoot, "pom.xml"), "utf8");
       const goldenPom = await readFile(join(repoRoot, "tests", "golden", "java-spring-clean", "build", "pom.xml"), "utf8");
-      expect(normalizeLineEndings(generatedPom)).toBe(normalizeLineEndings(goldenPom));
+      expect(generatedPom).toBe(goldenPom);
 
       const buildOnly = await runCli([...common, "--module", "build", "--output", buildRoot]);
       expect(buildOnly.code).toBe(0);

@@ -64,10 +64,6 @@ function goldenModule(targetPath: string): string {
   return "build";
 }
 
-function normalize(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
-
 async function listRelativeFiles(root: string): Promise<readonly string[]> {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
 
@@ -121,7 +117,7 @@ describe("NestJS auditing smoke test", () => {
         readFile(join(plainRoot, path), "utf8"),
         readFile(join(auditedRoot, path), "utf8"),
       ]);
-      if (normalize(fromPlain) !== normalize(fromAudited)) changed.push(path);
+      if (fromPlain !== fromAudited) changed.push(path);
     }
 
     // The opt-in's whole promise: a model that does not ask for auditing pays
@@ -149,7 +145,7 @@ describe("NestJS auditing smoke test", () => {
     for (const path of [...ADDED_PATHS, ...CHANGED_PATHS]) {
       const generated = await readFile(join(auditedRoot, path), "utf8");
       const golden = await readFile(join(goldenRoot, goldenModule(path), path), "utf8");
-      expect(normalize(generated), path).toBe(normalize(golden));
+      expect(generated, path).toBe(golden);
     }
   });
 

@@ -75,10 +75,6 @@ function goldenModule(targetPath: string): string {
   return "build";
 }
 
-function normalize(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
-
 async function listRelativeFiles(root: string): Promise<readonly string[]> {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
 
@@ -145,7 +141,7 @@ describe("NestJS persistence option smoke test", () => {
         readFile(join(defaultRoot, path), "utf8"),
         readFile(join(typeormRoot, path), "utf8"),
       ]);
-      if (normalize(fromDefault) !== normalize(fromTypeorm)) changed.push(path);
+      if (fromDefault !== fromTypeorm) changed.push(path);
     }
 
     // Named explicitly so an unreviewed divergence reads as what it is: the
@@ -176,7 +172,7 @@ describe("NestJS persistence option smoke test", () => {
         readFile(join(defaultRoot, path), "utf8"),
         readFile(join(typeormRoot, path), "utf8"),
       ]);
-      expect(normalize(fromTypeorm), path).toBe(normalize(fromDefault));
+      expect(fromTypeorm, path).toBe(fromDefault);
     }
   });
 
@@ -187,7 +183,7 @@ describe("NestJS persistence option smoke test", () => {
         join(goldenRoot, goldenModule(path), dotlessGoldenPaths.get(path) ?? path),
         "utf8",
       );
-      expect(normalize(generated), path).toBe(normalize(golden));
+      expect(generated, path).toBe(golden);
     }
   });
 

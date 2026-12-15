@@ -1,0 +1,5 @@
+# Every text file is stored and checked out with LF on every platform.
+# Templates and goldens are read from the working tree, so a CRLF checkout
+# (core.autocrlf=true on Windows) would make generated output depend on the
+# machine. See ADR-100.
+* text=auto eol=lf

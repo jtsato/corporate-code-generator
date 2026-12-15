@@ -13,6 +13,10 @@ This repository is a deterministic code generator. Contributions should preserve
 7. Review the full diff, including generated artifacts and documentation links when applicable.
 8. Do not commit, push, merge, rebase, or open pull requests unless the repository owner explicitly asks for it.
 
+## Line endings
+
+Every text file is LF on every platform ([ADR-100](docs/adr/ADR-100-lf-line-endings.md)), enforced by `.gitattributes`. Templates and goldens are read from the working tree, so a CRLF checkout would change generated output. A clone made before `.gitattributes` existed keeps its CRLF files until they are checked out again; with a clean working tree, run `git rm -r --cached -q . && git reset --hard -q`.
+
 ## Documentation-only changes
 
 For documentation-only changes, keep canonical ownership clear:

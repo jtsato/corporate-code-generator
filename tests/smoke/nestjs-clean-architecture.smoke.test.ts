@@ -155,10 +155,6 @@ async function runCli(args: readonly string[]): Promise<CommandResult> {
   }
 }
 
-function normalizeLineEndings(content: string): string {
-  return content.replaceAll("\r\n", "\n");
-}
-
 // Generated dotfiles are stored without their leading dot. `.gitignore` would
 // otherwise act as a live ignore file over the golden tree itself, which is the
 // convention the Java Golden Path already uses; the `.env.*` files would be
@@ -231,7 +227,7 @@ describe("NestJS clean architecture smoke test", () => {
           join(repoRoot, "tests", "golden", profileId, goldenModule(targetPath), goldenPath(targetPath)),
           "utf8",
         );
-        expect(normalizeLineEndings(generated), targetPath).toBe(normalizeLineEndings(golden));
+        expect(generated, targetPath).toBe(golden);
       }
 
       const coreOnly = await runCli([...common, "--module", "core", "--output", coreRoot]);
