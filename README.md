@@ -172,6 +172,7 @@ docs/                     Product, architecture, target architecture, ADR, and p
 - [Solution Specification](docs/SOLUTION-SPECIFICATION.md)
 - [Generated Java Reference Architecture](docs/target-architecture/REFERENCE-ARCHITECTURE.md)
 - [NestJS Reference Architecture](docs/target-architecture/NESTJS-REFERENCE-ARCHITECTURE.md)
+- [.NET Reference Architecture](docs/target-architecture/DOTNET-REFERENCE-ARCHITECTURE.md)
 - [Capability Taxonomy](docs/target-architecture/CAPABILITY-TAXONOMY.md)
 - [ADR index](docs/adr/README.md)
 - [Contributing](CONTRIBUTING.md)
