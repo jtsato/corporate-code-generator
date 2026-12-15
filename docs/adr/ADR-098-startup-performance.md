@@ -108,6 +108,8 @@ each column measured immediately after the change in its heading.
 | nestjs typeorm | 286.0 | 248.6 | 243.8 | 196.8 |
 | nestjs multimodule | 295.3 | 270.3 | 260.7 | 214.8 |
 
+> Note: the `nestjs multimodule` case is historical. That profile was removed by [ADR-099](ADR-099-remove-nestjs-multimodule-variant.md) and is no longer in `npm run bench`.
+
 All three sub-items passed the 10% gate on at least one case (B2a: `validate`
 -26%; B2b: `--help` -69%; B1: `java-spring-clean-multimodule` -24%).
 

@@ -36,11 +36,6 @@ const cases = [
     "examples/nestjs-wallet-service/model.yaml",
     ["--option", "persistence=typeorm"],
   ],
-  [
-    "nestjs-clean-architecture-multimodule",
-    "examples/nestjs-wallet-service/model.yaml",
-    [],
-  ],
 ];
 
 const median = (values) => {

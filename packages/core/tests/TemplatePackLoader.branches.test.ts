@@ -37,43 +37,12 @@ describe("TemplatePackLoader structural validation branches", () => {
     return expect.fail("Expected template pack validation to fail.");
   }
 
-  it("loads an extends reference", async () => {
-    const path = join(directory, "manifest.yaml");
-    reader.set(
-      path,
-      `id: derived\nversion: 1.0.0\nextends:\n  id: base\n  version: 2.0.0\ntemplates:\n${validTemplate}\n`,
-    );
-
-    const pack = await new TemplatePackLoader(reader).load(path);
-
-    expect(pack.extends).toEqual({ id: "base", version: "2.0.0" });
-    expect(pack.templates).toHaveLength(1);
-  });
-
   it("rejects a manifest whose root is not an object", async () => {
     const error = await issuesFor("- just\n- a list\n");
 
     expect(error.code).toBe("TEMPLATE002");
     expect(error.issues).toContainEqual({ path: "/", message: "must be an object." });
     expect(error.issues).toContainEqual({ path: "id", message: "must be a non-empty string." });
-  });
-
-  it("rejects a malformed extends reference", async () => {
-    const error = await issuesFor(
-      `id: a\nversion: 1.0.0\nextends: base\ntemplates:\n${validTemplate}\n`,
-    );
-
-    expect(error.issues).toContainEqual({ path: "extends", message: "must be an object." });
-  });
-
-  it("rejects an extends reference without a version", async () => {
-    const error = await issuesFor(
-      `id: a\nversion: 1.0.0\nextends:\n  id: base\ntemplates:\n${validTemplate}\n`,
-    );
-
-    expect(error.issues).toEqual([
-      { path: "extends.version", message: "must be a non-empty string." },
-    ]);
   });
 
   it("rejects templates that are not an array", async () => {

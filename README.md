@@ -51,20 +51,28 @@ The Java multi-module Golden Path is the most complete path. It generates a Clea
 - optional attribute/composite uniqueness and auditing (`createdAt`/`updatedAt`);
 - Actuator health checks, Docker/Compose packaging, generated tests, architecture and coverage gates, developer scripts, and CI configuration.
 
-The NestJS Golden Path is a functional but intentionally smaller second path. It generates a Clean Architecture TypeScript/NestJS application with framework-free Core, in-memory persistence, CRUD REST endpoints, pagination, deterministic collection sorting, `eq`/`ne` filtering, validation, response envelopes, health checks, Swagger UI, package-backed English/Portuguese `nestjs-i18n` catalogs, identifier/attribute/composite uniqueness with HTTP 409 conflicts, and generated Jest/Supertest tests. Milestone 7.19 final generated-project, NestJS, and default-suite gates are complete.
+The NestJS Golden Path is the second path. It generates a Clean Architecture TypeScript/NestJS application with a framework-free Core. Its generated runtime includes:
+
+- REST collection reads with pagination, deterministic sorting, and `eq`/`ne` filtering;
+- find-by-id, create, full update, partial update, and delete;
+- soft delete, deleted-record queries, and restore;
+- in-memory persistence by default, or TypeORM over PostgreSQL through the `persistence` profile option;
+- validation, response envelopes, Swagger UI, English/Portuguese `nestjs-i18n` catalogs with an explicit locale-negotiation policy, environment configuration, and environment-driven CORS;
+- identifier/attribute/composite uniqueness with HTTP 409 conflicts, and optional auditing (`createdAt`/`updatedAt`) driven by a Core clock port;
+- health checks, Docker/Compose packaging, a generated ESLint layer-boundary configuration, generated Jest/Supertest tests, repository hygiene files, and a GitHub Actions workflow.
 
 The detailed measured inventory and profile-specific endpoint tables are maintained in [Current State](docs/project/CURRENT-STATE.md).
 
 ## What is still missing
 
-The largest current gap is NestJS capability parity. The NestJS path still needs real database/ORM persistence, soft delete and restore, auditing, CORS and environment profiles, generated repository hygiene, container packaging, CI, advanced locale negotiation beyond the generated English/Portuguese catalogs, and an architecture-boundary lint.
+The [NestJS Parity Gap Plan](docs/project/NESTJS-PARITY-GAP-PLAN.md) is closed, but the NestJS path still has open items. Its TypeORM option targets PostgreSQL yet has only been exercised against SQLite, never a live PostgreSQL server. It does not generate Testcontainers-based persistence tests, mutation testing, or a coverage threshold gate, all of which the Java path has.
 
 The generator platform itself still does not model or generate:
 
 - relationships between entities;
 - authentication, authorization, or security-provider integration;
 - optimistic locking, ETags, or conditional requests;
-- additional databases, migrations, Entity Graphs, MapStruct, or P6Spy;
+- databases other than H2, PostgreSQL, and SQLite, schema migrations, Entity Graphs, MapStruct, or P6Spy;
 - deployment, Kubernetes/Helm, Terraform, or broader infrastructure-as-code;
 - additional languages and architectural styles beyond the current Golden Paths;
 - remote profile/template registries, plugin systems, or a public marketplace.

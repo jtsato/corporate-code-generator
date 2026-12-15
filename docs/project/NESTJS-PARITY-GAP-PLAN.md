@@ -1,5 +1,7 @@
 # NestJS Parity Gap Plan
 
+> **Update:** G11, decision N10 and milestone 7.29 (the multi-module variant) were delivered and then withdrawn by [ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md). The NestJS Golden Path is a single profile; the G11/N10/7.29 text below is historical.
+
 ## Purpose
 
 This document turns the remaining NestJS Golden Path parity gap into a sequenced set of
@@ -104,7 +106,7 @@ capability.
 | 7.26 | NestJS ORM Persistence Foundation | Executes N1, N2, and N3: TypeORM persistence entities behind the existing mapper boundary, a `persistence` technology option that retains the in-memory adapter, PostgreSQL runtime configuration, and SQLite-backed generated persistence tests | 7.22, 7.24 |
 | 7.27 | NestJS Soft Delete and Restore | Executes N7: tombstones, active-row filtering, deleted-only query routes, restore semantics, and the uniqueness interaction, mirroring the Java 6.32 and 6.33 contract | 7.26 |
 | 7.28 | NestJS Auditing | Executes N8: Core clock port, opt-in per-entity `createdAt` and `updatedAt`, infra-preserved creation timestamp, and read-only REST exposure, mirroring Java 6.35 | 7.26 |
-| 7.29 | NestJS Multi-Module Variant | Executes N10: a `nestjs-clean-architecture-multimodule` profile and template pack over npm workspaces and tsconfig project references | 7.21, 7.26 |
+| 7.29 | NestJS Multi-Module Variant (withdrawn, see ADR-099) | Executed N10: a `nestjs-clean-architecture-multimodule` profile and template pack over npm workspaces and tsconfig project references | 7.21, 7.26 |
 
 Sequencing rationale: 7.20 through 7.23 are independent, cheap, and carry no new runtime
 dependency, so they close four gaps before anything structural is risked. 7.21 lands early
