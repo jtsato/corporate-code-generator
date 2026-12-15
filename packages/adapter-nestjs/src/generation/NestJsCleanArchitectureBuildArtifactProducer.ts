@@ -44,7 +44,7 @@ const nodeVersion = "22";
  * change what CI executes. Each SHA was verified against its tag through the
  * GitHub API rather than copied from documentation.
  */
-const checkoutActionRef = "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1";
+const checkoutActionRef = "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0";
 const setupNodeActionRef = "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0";
 
 /** Templates that need the packaging coordinates on top of the application model. */
