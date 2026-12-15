@@ -101,3 +101,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [101](ADR-101-dotnet-as-third-golden-path.md) | .NET as the Third Golden Path | Accepted — Milestones 8.0 through 8.5 | Milestones 8.0-8.5 | Not recorded | Not recorded |
 | [102](ADR-102-dotnet-solution-skeleton.md) | .NET Solution Skeleton: In-Project Layout, Reserved Names and SDK Pin | Accepted — Milestone 8.1 | Milestone 8.1 | Not recorded | Not recorded |
 | [103](ADR-103-dotnet-core-use-cases-and-unit-tests.md) | .NET Core Use-Case Layer and Unit Tests | Accepted — Milestone 8.2 | Milestone 8.2 | Not recorded | Not recorded |
+| [104](ADR-104-dotnet-in-memory-infra-persistence.md) | .NET In-Memory Infra-Persistence | Accepted — Milestone 8.3 | Milestone 8.3 | Not recorded | Not recorded |

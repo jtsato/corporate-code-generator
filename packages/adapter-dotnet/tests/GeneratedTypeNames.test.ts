@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import { IMPLICIT_USING_TYPE_NAMES } from "../src/naming/ImplicitUsingTypeNames.js";
+import { entityTypeNames, generatedTypeNames } from "../src/naming/GeneratedTypeNames.js";
+import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
+
+describe("GeneratedTypeNames", () => {
+  it("names the fifteen types of an entity, with the namespace that declares each", () => {
+    expect(generatedTypeNames("Wallet")).toEqual([
+      { name: "CreateWalletCommand", location: "Core.Domains.Wallets.Commands" },
+      { name: "CreateWalletCommandValidator", location: "Core.Domains.Wallets.Commands" },
+      { name: "GetWalletByIdQuery", location: "Core.Domains.Wallets.Queries" },
+      { name: "GetWalletByIdQueryValidator", location: "Core.Domains.Wallets.Queries" },
+      { name: "ICreateWalletGateway", location: "Core.Domains.Wallets.Gateways" },
+      { name: "IGetWalletByIdGateway", location: "Core.Domains.Wallets.Gateways" },
+      { name: "ICreateWalletUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "CreateWalletUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "IGetWalletByIdUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "GetWalletByIdUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "WalletEntity", location: "Infra.Persistence.Domains.Wallets.Models" },
+      { name: "WalletMapper", location: "Infra.Persistence.Domains.Wallets.Mappers" },
+      { name: "WalletRepository", location: "Infra.Persistence.Domains.Wallets.Repositories" },
+      { name: "CreateWalletProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
+      { name: "GetWalletByIdProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
+    ]);
+  });
+
+  it("lists exactly the names entityTypeNames declares", () => {
+    expect(generatedTypeNames("Wallet").map((generated) => generated.name).sort()).toEqual(
+      Object.values(entityTypeNames("Wallet")).sort(),
+    );
+  });
+
+  it("never generates a name that an implicit using or the test framework already declares", () => {
+    for (const typeName of ["Wallet", "A", "Task", "LedgerEntry"]) {
+      for (const { name } of generatedTypeNames(typeName)) {
+        expect(IMPLICIT_USING_TYPE_NAMES.has(name), name).toBe(false);
+        expect(TEST_FRAMEWORK_TYPE_NAMES.has(name), name).toBe(false);
+      }
+    }
+  });
+});

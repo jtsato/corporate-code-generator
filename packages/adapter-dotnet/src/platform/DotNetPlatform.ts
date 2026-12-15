@@ -55,3 +55,6 @@ export const DOTNET_NUGET_SOURCE: DotNetNuGetSource = {
 
 /** Package identifiers the unit-test projects reference; versions come from the catalog. */
 export const UNIT_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];
+
+/** Package identifiers the integration-test projects reference; versions come from the catalog. */
+export const INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];

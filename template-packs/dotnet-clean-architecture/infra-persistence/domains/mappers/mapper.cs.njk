@@ -1,0 +1,27 @@
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+
+namespace {{ namespaces.persistenceMappers }};
+
+internal static class {{ names.mapper }}
+{
+    public static {{ names.persistenceEntity }} ToEntity({{ typeName }} model)
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toEntityValue }},
+{%- endfor %}
+        };
+    }
+
+    public static {{ typeName }} ToModel({{ names.persistenceEntity }} entity)
+    {
+        return new {{ typeName }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toModelValue }},
+{%- endfor %}
+        };
+    }
+}

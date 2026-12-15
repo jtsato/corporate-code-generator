@@ -38,6 +38,7 @@ import {
 import {
   DotNetCleanArchitectureBuildArtifactProducer,
   DotNetCleanArchitectureCoreArtifactProducer,
+  DotNetCleanArchitectureInfraPersistenceArtifactProducer,
 } from "@corporate-code-generator/adapter-dotnet";
 import { NunjucksTemplateEngine } from "@corporate-code-generator/template-engine-nunjucks";
 import { NodeFileSystemReader, NodeFileWriter } from "@corporate-code-generator/file-writer-node";
@@ -73,6 +74,7 @@ const PRODUCER_REGISTRY: Readonly<Record<string, Readonly<Record<string, Produce
   "dotnet-clean-architecture": {
     "build": () => new DotNetCleanArchitectureBuildArtifactProducer(),
     "core": () => new DotNetCleanArchitectureCoreArtifactProducer(),
+    "infra-persistence": () => new DotNetCleanArchitectureInfraPersistenceArtifactProducer(),
   },
 };
 

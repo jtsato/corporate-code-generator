@@ -377,6 +377,87 @@ describe("DotNetModelValidator", () => {
     }
   });
 
+  it("DOTNET018: attribute named like the persistence entity record", () => {
+    const wallet = entity("Wallet", identifier, { name: "walletEntity", type: "string", required: false, identifier: false });
+
+    expect(issuesOf(application([wallet]))).toEqual([{
+      code: "DOTNET018",
+      message:
+        "Attribute 'walletEntity' of entity 'Wallet' becomes property 'WalletEntity', which is also the name of the generated record 'WalletEntity' that declares it; C# does not allow a member named like its enclosing type.",
+      path: "entities.Wallet.attributes[1].name",
+    }]);
+  });
+
+  it("DOTNET018: an identifier named like the persistence entity record", () => {
+    const wallet = entity("Wallet", { name: "walletEntity", type: "uuid", required: true, identifier: true });
+
+    expect(codesOf(application([wallet]))).toEqual(["DOTNET018"]);
+  });
+
+  it("DOTNET018: attributes named like the mapper, repository and providers are accepted", () => {
+    const wallet = entity(
+      "Wallet",
+      identifier,
+      ...["walletMapper", "walletRepository", "createWalletProvider", "getWalletByIdProvider", "model", "entity", "repository"]
+        .map((name): Attribute => ({ name, type: "string", required: false, identifier: false })),
+    );
+
+    expect(codesOf(application([wallet]))).toEqual([]);
+  });
+
+  it("DOTNET019: root namespace segment equal to the persistence entity type", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "io.walletEntity" }))).toEqual([{
+      code: "DOTNET019",
+      message:
+        "Entity 'Wallet' generates the type 'Infra.Persistence.Domains.Wallets.Models.WalletEntity', whose name is also the namespace segment 'WalletEntity' of the root namespace 'Io.WalletEntity'; generated code that refers to 'WalletEntity' by its simple name would resolve to the namespace.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET019: root namespace segment equal to a Core type closes the 8.2 gap", () => {
+    expect(issuesOf(application([entity("Wallet")], { namespace: "io.createWalletCommand" }))).toEqual([{
+      code: "DOTNET019",
+      message:
+        "Entity 'Wallet' generates the type 'Core.Domains.Wallets.Commands.CreateWalletCommand', whose name is also the namespace segment 'CreateWalletCommand' of the root namespace 'Io.CreateWalletCommand'; generated code that refers to 'CreateWalletCommand' by its simple name would resolve to the namespace.",
+      path: "entities[0].name",
+    }]);
+  });
+
+  it("DOTNET019: two colliding segments report two issues in generated-name order", () => {
+    const issues = issuesOf(application([entity("Wallet")], { namespace: "io.WalletEntity.createWalletCommand" }));
+
+    expect(issues.map((issue) => [issue.code, issue.message.match(/the type '[^']+\.(\w+)'/)?.[1]])).toEqual([
+      ["DOTNET019", "CreateWalletCommand"],
+      ["DOTNET019", "WalletEntity"],
+    ]);
+  });
+
+  it("DOTNET019: reported for every colliding entity on its own path", () => {
+    expect(issuesOf(application([entity("Wallet"), entity("Account")], { namespace: "io.AccountRepository" }))
+      .map((issue) => [issue.code, issue.path])).toEqual([["DOTNET019", "entities[1].name"]]);
+  });
+
+  it("DOTNET019: skipped when the root namespace is absent or invalid, or the entity name is invalid", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: undefined }))).toEqual(["DOTNET001"]);
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.wallet-entity" }))).toEqual(["DOTNET002"]);
+    expect(codesOf(application([entity("wallet-x")], { namespace: "io.walletxEntity" }))).toEqual(["DOTNET006"]);
+  });
+
+  it("DOTNET019: reported after DOTNET016 and before DOTNET008 for one entity", () => {
+    const issues = issuesOf(application(
+      [entity("Assert"), entity("assert")],
+      { namespace: "io.createAssertCommand" },
+    ));
+
+    expect(issues.map((issue) => `${issue.code} ${issue.path}`)).toEqual([
+      "DOTNET016 entities[0].name",
+      "DOTNET019 entities[0].name",
+      "DOTNET016 entities[1].name",
+      "DOTNET019 entities[1].name",
+      "DOTNET008 entities[1].name",
+    ]);
+  });
+
   it("DOTNET018: an ordinary attribute may be named like the get-by-id query", () => {
     const wallet = entity("Wallet", identifier, { name: "getWalletByIdQuery", type: "string", required: false, identifier: false });
 

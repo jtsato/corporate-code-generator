@@ -1,0 +1,23 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.getByIdProvider }} : {{ names.getByIdGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.getByIdProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<{{ typeName }}?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        var found = await repository.FindByIdAsync(id, cancellationToken);
+
+        return found is null ? null : {{ names.mapper }}.ToModel(found);
+    }
+}

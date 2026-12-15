@@ -1,0 +1,73 @@
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.createProviderTests }}
+{
+    [Fact]
+    public async Task StoresTheEntityThroughTheRepository()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.createProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var model = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        var expected = new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var result = await provider.ExecuteAsync(model, cancellationToken);
+
+        Assert.Equal(model, result);
+        Assert.Equal(expected, await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    [Fact]
+    public async Task RejectsAnIdentifierAlreadyStored()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.createProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var model = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        await provider.ExecuteAsync(model, cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => provider.ExecuteAsync(model, cancellationToken));
+
+        Assert.Equal("{{ alreadyExistsMessage }}", exception.Message);
+    }
+
+    [Fact]
+    public async Task StoresNothingWhenCanceled()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.createProvider }}(repository);
+        var model = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(model, new CancellationToken(canceled: true)));
+
+        Assert.Null(await repository.FindByIdAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken));
+    }
+}

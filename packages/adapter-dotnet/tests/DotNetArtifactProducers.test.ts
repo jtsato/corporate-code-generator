@@ -4,6 +4,7 @@ import type { GenerationRequest } from "@corporate-code-generator/core";
 
 import { DotNetCleanArchitectureBuildArtifactProducer } from "../src/generation/DotNetCleanArchitectureBuildArtifactProducer.js";
 import { DotNetCleanArchitectureCoreArtifactProducer } from "../src/generation/DotNetCleanArchitectureCoreArtifactProducer.js";
+import { DotNetCleanArchitectureInfraPersistenceArtifactProducer } from "../src/generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
 import { DotNetModelValidationError } from "../src/validation/DotNetModelValidationError.js";
 
 function requestWith(
@@ -40,7 +41,9 @@ describe("dotnet clean architecture artifact producers", () => {
   it("declares the expected profile and module identifiers", () => {
     const build = new DotNetCleanArchitectureBuildArtifactProducer();
     const core = new DotNetCleanArchitectureCoreArtifactProducer();
+    const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer();
 
+    expect([infra.profileId, infra.moduleId]).toEqual(["dotnet-clean-architecture", "infra-persistence"]);
     expect([build.profileId, build.moduleId]).toEqual(["dotnet-clean-architecture", "build"]);
     expect([core.profileId, core.moduleId]).toEqual(["dotnet-clean-architecture", "core"]);
   });
@@ -74,6 +77,29 @@ describe("dotnet clean architecture artifact producers", () => {
         { name: "/src/", projects: [] },
         { name: "/src/main/", projects: ["src/main/Core/Core.csproj"] },
         { name: "/src/test/", projects: ["src/test/UnitTest.Core/UnitTest.Core.csproj"] },
+      ],
+    });
+  });
+
+  it("lists the persistence projects in the solution when infra-persistence is selected", () => {
+    const [invocation] = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "infra-persistence"]),
+    );
+
+    expect(invocation?.model).toMatchObject({
+      folders: [
+        { name: "/src/", projects: [] },
+        {
+          name: "/src/main/",
+          projects: ["src/main/Core/Core.csproj", "src/main/Infra.Persistence/Infra.Persistence.csproj"],
+        },
+        {
+          name: "/src/test/",
+          projects: [
+            "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+            "src/test/UnitTest.Core/UnitTest.Core.csproj",
+          ],
+        },
       ],
     });
   });
@@ -157,9 +183,62 @@ describe("dotnet clean architecture artifact producers", () => {
     });
   });
 
+  it("produces the persistence projects and the files of every entity, in order", () => {
+    const invocations = new DotNetCleanArchitectureInfraPersistenceArtifactProducer().produce(requestWith());
+    const infraFiles = (featureName: string, typeName: string): [string, object][] => [
+      ["infra-persistence-entity", { featureName, className: `${typeName}Entity` }],
+      ["infra-persistence-mapper", { featureName, className: `${typeName}Mapper` }],
+      ["infra-persistence-repository", { featureName, className: `${typeName}Repository` }],
+      ["infra-persistence-create-provider", { featureName, className: `Create${typeName}Provider` }],
+      ["infra-persistence-get-by-id-provider", { featureName, className: `Get${typeName}ByIdProvider` }],
+    ];
+    const testFiles = (featureName: string, typeName: string): [string, object][] => [
+      ["infra-persistence-create-provider-test", { featureName, className: `Create${typeName}ProviderTests` }],
+      ["infra-persistence-get-by-id-provider-test", { featureName, className: `Get${typeName}ByIdProviderTests` }],
+    ];
+
+    expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
+      ["infra-persistence-project", {}],
+      ...infraFiles("Wallets", "Wallet"),
+      ...infraFiles("Accounts", "Account"),
+      ["infra-persistence-integration-test-project", {}],
+      ...testFiles("Wallets", "Wallet"),
+      ...testFiles("Accounts", "Account"),
+    ]);
+    expect(invocations).toHaveLength(1 + 10 + 1 + 4);
+  });
+
+  it("gives the persistence templates their projects, namespaces, names and values", () => {
+    const invocations = new DotNetCleanArchitectureInfraPersistenceArtifactProducer().produce(requestWith());
+    const model = (templateId: string, index = 0): unknown =>
+      invocations.filter((invocation) => invocation.templateId === templateId)[index]?.model;
+
+    expect(model("infra-persistence-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.Infra.Persistence",
+      assemblyName: "Io.Github.Jtsato.Walletservice.Infra.Persistence",
+      projectReferences: ["../Core/Core.csproj"],
+    });
+    expect(model("infra-persistence-integration-test-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence",
+      assemblyName: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence",
+      packageReferences: ["xunit.v3"],
+      projectReferences: ["../../main/Infra.Persistence/Infra.Persistence.csproj"],
+    });
+    expect(model("infra-persistence-repository", 1)).toMatchObject({
+      typeName: "Account",
+      names: { repository: "AccountRepository", persistenceEntity: "AccountEntity" },
+      namespaces: {
+        persistenceRepositories: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Accounts.Repositories",
+      },
+      identifier: { type: "Guid", entityValue: "entity.Id" },
+      alreadyExistsMessage: "Account already exists.",
+    });
+  });
+
   it.each([
     ["build", new DotNetCleanArchitectureBuildArtifactProducer()],
     ["core", new DotNetCleanArchitectureCoreArtifactProducer()],
+    ["infra-persistence", new DotNetCleanArchitectureInfraPersistenceArtifactProducer()],
   ])("rejects an invalid model in the %s producer", (_name, producer) => {
     expect(() => producer.produce(requestWith(["build", "core"], "14", null))).toThrow(
       DotNetModelValidationError,

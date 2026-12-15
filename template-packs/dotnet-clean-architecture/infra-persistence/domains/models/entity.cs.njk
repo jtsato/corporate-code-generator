@@ -1,0 +1,8 @@
+namespace {{ namespaces.persistenceModels }};
+
+public sealed record {{ names.persistenceEntity }}
+{
+{%- for property in properties %}
+    {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
+{%- endfor %}
+}

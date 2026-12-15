@@ -1,0 +1,34 @@
+using System.Collections.Concurrent;
+using {{ namespaces.persistenceModels }};
+
+namespace {{ namespaces.persistenceRepositories }};
+
+public sealed class {{ names.repository }}
+{
+    private readonly ConcurrentDictionary<{{ identifier.type }}, {{ names.persistenceEntity }}> entities = new();
+
+    public Task<{{ names.persistenceEntity }}> AddAsync({{ names.persistenceEntity }} entity, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<{{ names.persistenceEntity }}>(cancellationToken);
+        }
+
+        if (!entities.TryAdd({{ identifier.entityValue }}, entity))
+        {
+            return Task.FromException<{{ names.persistenceEntity }}>(new InvalidOperationException("{{ alreadyExistsMessage }}"));
+        }
+
+        return Task.FromResult(entity);
+    }
+
+    public Task<{{ names.persistenceEntity }}?> FindByIdAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<{{ names.persistenceEntity }}?>(cancellationToken);
+        }
+
+        return Task.FromResult(entities.TryGetValue(id, out var entity) ? entity : null);
+    }
+}

@@ -13,7 +13,7 @@ const profileId = "dotnet-clean-architecture";
 const modelPath = "examples/wallet-service/model.yaml";
 
 /** Every module the profile declares, so a new module cannot silently skip this gate. */
-const MODULE_IDS = ["build", "core"] as const;
+const MODULE_IDS = ["build", "core", "infra-persistence"] as const;
 
 const BUILD_PATHS = [
   "global.json",
@@ -46,7 +46,19 @@ const CORE_PATHS = [
   "src/test/UnitTest.Core/Domains/Wallets/UseCases/GetWalletByIdUseCaseTests.cs",
 ] as const;
 
-const GENERATED_PATHS = [...BUILD_PATHS, ...CORE_PATHS] as const;
+const INFRA_PERSISTENCE_PATHS = [
+  "src/main/Infra.Persistence/Infra.Persistence.csproj",
+  "src/main/Infra.Persistence/Domains/Wallets/Models/WalletEntity.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Mappers/WalletMapper.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Repositories/WalletRepository.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Providers/CreateWalletProvider.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProvider.cs",
+  "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+  "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/CreateWalletProviderTests.cs",
+  "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProviderTests.cs",
+] as const;
+
+const GENERATED_PATHS = [...BUILD_PATHS, ...CORE_PATHS, ...INFRA_PERSISTENCE_PATHS] as const;
 
 interface CommandResult { readonly code: number; readonly stdout: string; readonly stderr: string; }
 
@@ -66,9 +78,15 @@ function goldenPath(targetPath: string): string {
 }
 
 function goldenModule(targetPath: string): string {
-  return targetPath.startsWith("src/main/Core/") || targetPath.startsWith("src/test/UnitTest.Core/")
-    ? "core"
-    : "build";
+  if (targetPath.startsWith("src/main/Core/") || targetPath.startsWith("src/test/UnitTest.Core/")) return "core";
+  if (
+    targetPath.startsWith("src/main/Infra.Persistence/") ||
+    targetPath.startsWith("src/test/IntegrationTest.Infra.Persistence/")
+  ) {
+    return "infra-persistence";
+  }
+
+  return "build";
 }
 
 function plannedPaths(dryRunOutput: string): readonly string[] {
@@ -142,6 +160,61 @@ describe("dotnet clean architecture smoke test", () => {
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
       expect(await listFiles(outputRoot)).toEqual([...CORE_PATHS].sort());
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("selects the infra-persistence module alone, with core and without any build file", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-infra-"));
+    try {
+      const dryRun = await runCli(["generate", modelPath, "--profile", profileId, "--module", "infra-persistence", "--dry-run"]);
+      expect(dryRun.code, dryRun.stderr).toBe(0);
+      expect(dryRun.stdout).toContain(`CREATE: ${CORE_PATHS.length + INFRA_PERSISTENCE_PATHS.length}`);
+
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "infra-persistence", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+      expect(await listFiles(outputRoot)).toEqual([...CORE_PATHS, ...INFRA_PERSISTENCE_PATHS].sort());
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("keeps the generated Infra.Persistence free of packages and of anything but Core and the base class library", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-infra-purity-"));
+    try {
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "infra-persistence", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+
+      const allowedUsing = /^using (System\.Collections\.Concurrent|Io\.Github\.Jtsato\.Walletservice\.(Core|Infra\.Persistence)(\.[A-Za-z]+)+);$/;
+      for (const targetPath of INFRA_PERSISTENCE_PATHS.filter((path) => path.startsWith("src/main/Infra.Persistence/"))) {
+        const content = await readFile(join(outputRoot, targetPath), "utf8");
+        if (targetPath.endsWith(".csproj")) {
+          const scanned = content.replace('Sdk="Microsoft.NET.Sdk"', "");
+          const references = content.split("\n").map((line) => line.trim()).filter((line) => line.includes("Reference "));
+          expect(references, targetPath).toEqual(['<ProjectReference Include="../Core/Core.csproj" />']);
+          for (const forbidden of ["PackageReference", "FrameworkReference", "Version=", "Microsoft."]) {
+            expect(scanned, `${targetPath} contains '${forbidden}'`).not.toContain(forbidden);
+          }
+          continue;
+        }
+
+        expect(content, `${targetPath} references Microsoft.`).not.toContain("Microsoft.");
+        for (const line of content.split("\n").filter((candidate) => candidate.startsWith("using "))) {
+          expect(line, `${targetPath} imports outside Core and Infra.Persistence`).toMatch(allowedUsing);
+        }
+      }
+
+      const integrationProject = await readFile(
+        join(outputRoot, "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj"),
+        "utf8",
+      );
+      const testReferences = integrationProject.split("\n").map((line) => line.trim()).filter((line) => line.includes("Reference "));
+      expect(testReferences).toEqual([
+        '<PackageReference Include="xunit.v3" />',
+        '<ProjectReference Include="../../main/Infra.Persistence/Infra.Persistence.csproj" />',
+      ]);
+      expect(integrationProject).not.toContain("Version=");
     } finally {
       await rm(outputRoot, { recursive: true, force: true });
     }

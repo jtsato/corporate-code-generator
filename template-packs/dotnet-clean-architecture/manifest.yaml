@@ -102,3 +102,39 @@ templates:
     module: core
     template: core/test/domains/use-cases/get-by-id-use-case-tests.cs.njk
     output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: infra-persistence-project
+    module: infra-persistence
+    template: infra-persistence/Infra.Persistence.csproj.njk
+    output: src/main/Infra.Persistence/Infra.Persistence.csproj
+  - id: infra-persistence-entity
+    module: infra-persistence
+    template: infra-persistence/domains/models/entity.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: infra-persistence-mapper
+    module: infra-persistence
+    template: infra-persistence/domains/mappers/mapper.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Mappers/{{ className }}.cs
+  - id: infra-persistence-repository
+    module: infra-persistence
+    template: infra-persistence/domains/repositories/repository.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Repositories/{{ className }}.cs
+  - id: infra-persistence-create-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/create-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-by-id-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/get-by-id-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-integration-test-project
+    module: infra-persistence
+    template: infra-persistence/test/IntegrationTest.Infra.Persistence.csproj.njk
+    output: src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj
+  - id: infra-persistence-create-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/create-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-by-id-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/get-by-id-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
