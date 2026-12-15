@@ -5,6 +5,7 @@ import {
   toCSharpName,
   toFeatureName,
 } from "../naming/CSharpNames.js";
+import { entityTypeNames, generatedTypeNames } from "../naming/GeneratedTypeNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
 import {
   GENERATED_TYPE_LOCATIONS,
@@ -224,6 +225,17 @@ export class DotNetModelValidator {
       });
     }
 
+    for (const generated of generatedTypeNames(typeName)) {
+      if (rootSegments?.includes(generated.name) === true) {
+        issues.push({
+          code: "DOTNET019",
+          message:
+            `Entity '${entity.name}' generates the type '${generated.location}.${generated.name}', whose name is also the namespace segment '${generated.name}' of the root namespace '${rootSegments.join(".")}'; generated code that refers to '${generated.name}' by its simple name would resolve to the namespace.`,
+          path,
+        });
+      }
+    }
+
     const earlier = all.find(
       (other) =>
         other.index < index &&
@@ -300,7 +312,8 @@ export class DotNetModelValidator {
   /**
    * The generated records that declare a property for this attribute besides the
    * entity itself (DOTNET012 covers that): the create command takes every
-   * attribute, the get-by-id query only the identifier.
+   * attribute, the get-by-id query only the identifier, and the persistence
+   * entity every attribute.
    */
   private declaringRecords(
     attribute: Attribute,
@@ -308,9 +321,11 @@ export class DotNetModelValidator {
   ): readonly string[] {
     if (typeName === undefined) return [];
 
+    const names = entityTypeNames(typeName);
+
     return attribute.identifier
-      ? [`Create${typeName}Command`, `Get${typeName}ByIdQuery`]
-      : [`Create${typeName}Command`];
+      ? [names.createCommand, names.getByIdQuery, names.persistenceEntity]
+      : [names.createCommand, names.persistenceEntity];
   }
 
   private validateProperties(

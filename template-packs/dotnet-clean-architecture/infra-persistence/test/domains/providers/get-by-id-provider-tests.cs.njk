@@ -1,0 +1,53 @@
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.getByIdProviderTests }}
+{
+    [Fact]
+    public async Task ReturnsTheStoredEntity()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.getByIdProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var expected = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+
+        var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
+
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public async Task ReturnsNullForAnUnknownIdentifier()
+    {
+        var provider = new {{ names.getByIdProvider }}(new {{ names.repository }}());
+
+        var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ThrowsWhenCanceled()
+    {
+        var provider = new {{ names.getByIdProvider }}(new {{ names.repository }}());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync({{ identifier.sampleValue }}, new CancellationToken(canceled: true)));
+    }
+}

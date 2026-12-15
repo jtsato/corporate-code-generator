@@ -45,15 +45,32 @@ const primitivesSolution = "primitives-service.slnx";
 const rootNamespace = "Io.Github.Jtsato.Walletservice";
 const coreAssembly = `src/main/Core/bin/Debug/net10.0/${rootNamespace}.Core.dll`;
 const unitTestAssembly = `src/test/UnitTest.Core/bin/Debug/net10.0/${rootNamespace}.UnitTest.Core.dll`;
+const infraPersistenceAssembly = `src/main/Infra.Persistence/bin/Debug/net10.0/${rootNamespace}.Infra.Persistence.dll`;
+const integrationTestAssembly = `src/test/IntegrationTest.Infra.Persistence/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.Infra.Persistence.dll`;
 const unitTestAssets = "src/test/UnitTest.Core/obj/project.assets.json";
 const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 
 /** The wallet example: Create (1 + required-or-identifier: id, balance) and GetById (3). */
-const WALLET_TEST_COUNT = 6;
+const WALLET_CORE_TEST_COUNT = 6;
 
-/** `build` owns no project; every other module of the profile owns one. */
-const PROJECT_OWNING_MODULES = ["core"] as const;
+/** Per entity, the integration tests of infra-persistence: Create (3: stores, rejects a duplicate, stores nothing when canceled) and GetById (3). */
+const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6;
+
+/** The tests of one module for the wallet example, which has one entity. */
+const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
+  core: WALLET_CORE_TEST_COUNT,
+  "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
+};
+
+/**
+ * `build` owns no project; every other module of the profile owns one, and the
+ * modules it requires are selected with it.
+ */
+const PROJECT_OWNING_MODULES: Readonly<Record<string, readonly string[]>> = {
+  core: [],
+  "infra-persistence": ["core"],
+};
 
 /**
  * One entity per way an attribute can be shaped: every primitive type required
@@ -90,21 +107,30 @@ const PRIMITIVE_ENTITIES: readonly (readonly [string, readonly (readonly [string
   ]],
 ];
 const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
-  (sum, [, attributes]) => sum + 1 + attributes.filter(([, , kind]) => kind !== "optional").length + 3,
+  (sum, [, attributes]) =>
+    sum + 1 + attributes.filter(([, , kind]) => kind !== "optional").length + 3 + INFRA_PERSISTENCE_TESTS_PER_ENTITY,
   0,
 );
 
-/** `build` alone, then `build` with every non-empty subset of the project-owning modules. */
+/**
+ * `build` alone, then `build` with every non-empty subset of the project-owning
+ * modules, each closed over the modules it requires (the resolver selects them
+ * too) and de-duplicated by the resulting set.
+ */
 function selections(): readonly (readonly string[])[] {
   const subsets: string[][] = [[]];
-  for (const moduleId of PROJECT_OWNING_MODULES) {
+  for (const moduleId of Object.keys(PROJECT_OWNING_MODULES)) {
     subsets.push(...subsets.map((subset) => [...subset, moduleId]));
   }
 
   const unique = new Map<string, readonly string[]>();
   for (const subset of subsets) {
-    const resolved = ["build", ...subset];
-    unique.set([...resolved].sort().join(","), resolved);
+    const closed = new Set(subset);
+    for (const moduleId of subset) {
+      for (const required of PROJECT_OWNING_MODULES[moduleId] ?? []) closed.add(required);
+    }
+    const resolved = ["build", ...[...closed].sort()];
+    unique.set(resolved.join(","), resolved);
   }
 
   return [...unique.values()];
@@ -270,7 +296,7 @@ async function generatedTypesIn(objDirectory: string, namespace: string): Promis
 describe("dotnet solution build smoke test", () => {
   it("restores, builds and tests every selection that includes build", async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
-    expect(selections()).toEqual([["build"], ["build", "core"]]);
+    expect(selections()).toEqual([["build"], ["build", "core"], ["build", "core", "infra-persistence"]]);
 
     for (const moduleIds of selections()) {
       await withTemporaryRoot(async (outputRoot) => {
@@ -299,7 +325,8 @@ describe("dotnet solution build smoke test", () => {
         if (moduleIds.includes("core")) {
           await expect(access(join(outputRoot, ...coreAssembly.split("/")))).resolves.toBeUndefined();
           await expect(access(join(outputRoot, ...unitTestAssembly.split("/")))).resolves.toBeUndefined();
-          await runTests(outputRoot, label, WALLET_TEST_COUNT);
+          const expectedTests = moduleIds.reduce((sum, moduleId) => sum + (WALLET_TEST_COUNTS[moduleId] ?? 0), 0);
+          await runTests(outputRoot, label, expectedTests);
 
           // The Microsoft Testing Platform generates this one type into the test root namespace.
           expect(
@@ -307,19 +334,31 @@ describe("dotnet solution build smoke test", () => {
             label,
           ).toEqual(["SelfRegisteredExtensions"]);
         }
+
+        if (moduleIds.includes("infra-persistence")) {
+          await expect(access(join(outputRoot, ...infraPersistenceAssembly.split("/")))).resolves.toBeUndefined();
+          await expect(access(join(outputRoot, ...integrationTestAssembly.split("/")))).resolves.toBeUndefined();
+          expect(
+            await generatedTypesIn(
+              join(outputRoot, "src", "test", "IntegrationTest.Infra.Persistence", "obj"),
+              `${rootNamespace}.IntegrationTest.Infra.Persistence`,
+            ),
+            label,
+          ).toEqual(["SelfRegisteredExtensions"]);
+        }
       });
     }
-  }, dotnetSmokeTimeoutMs * 8);
+  }, dotnetSmokeTimeoutMs * 12);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(23);
+    expect(PRIMITIVES_TEST_COUNT).toBe(41);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");
       await writeFile(model, primitivesModel());
       const generated = join(outputRoot, "generated");
       await mkdir(generated);
-      await generate(["build", "core"], generated, model);
+      await generate(["build", "core", "infra-persistence"], generated, model);
 
       if (await resolveSdk(generated) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));

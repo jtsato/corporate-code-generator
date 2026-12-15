@@ -6,6 +6,7 @@ export {
   DOTNET_SDK_VERSION,
   DOTNET_TARGET_FRAMEWORK,
   DOTNET_TEST_RUNNER,
+  INTEGRATION_TEST_PACKAGE_REFERENCES,
   UNIT_TEST_PACKAGE_REFERENCES,
 } from "./platform/DotNetPlatform.js";
 
@@ -32,6 +33,12 @@ export {
   toCSharpRootNamespace,
   toFeatureName,
 } from "./naming/CSharpNames.js";
+
+export { alreadyExistsMessage } from "./rules/PersistenceMessageRules.js";
+
+export { entityTypeNames, generatedTypeNames } from "./naming/GeneratedTypeNames.js";
+
+export type { EntityTypeNames, GeneratedTypeName } from "./naming/GeneratedTypeNames.js";
 
 export { IMPLICIT_USING_TYPE_NAMES } from "./naming/ImplicitUsingTypeNames.js";
 
@@ -83,3 +90,7 @@ export {
 export {
   DotNetCleanArchitectureCoreArtifactProducer,
 } from "./generation/DotNetCleanArchitectureCoreArtifactProducer.js";
+
+export {
+  DotNetCleanArchitectureInfraPersistenceArtifactProducer,
+} from "./generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";

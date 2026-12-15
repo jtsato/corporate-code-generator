@@ -53,6 +53,8 @@ describe("DotNetApplicationTransformer", () => {
         inputType: `${csharp}?`,
         commandValue: valueType ? "command.Mandatory!.Value" : "command.Mandatory!",
         sampleValue: sample,
+        toEntityValue: "model.Mandatory",
+        toModelValue: "entity.Mandatory",
       },
       {
         name: "Optional",
@@ -62,6 +64,8 @@ describe("DotNetApplicationTransformer", () => {
         inputType: `${csharp}?`,
         commandValue: "command.Optional",
         sampleValue: sample,
+        toEntityValue: "model.Optional",
+        toModelValue: "entity.Optional",
       },
     ]);
   });
@@ -86,6 +90,8 @@ describe("DotNetApplicationTransformer", () => {
         inputType: "long?",
         commandValue: "command.Id!.Value",
         sampleValue: "1L",
+        toEntityValue: "model.Id",
+        toModelValue: "entity.Id",
       },
     ]);
   });
@@ -121,6 +127,11 @@ describe("DotNetApplicationTransformer", () => {
       gateways: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Gateways",
       useCases: "Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.UseCases",
       unitTests: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Domains.Wallets.UseCases",
+      persistenceModels: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models",
+      persistenceMappers: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Mappers",
+      persistenceRepositories: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories",
+      persistenceProviders: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers",
+      integrationTests: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Domains.Wallets.Providers",
     });
     expect(model.entities[0]?.names).toEqual({
       createCommand: "CreateWalletCommand",
@@ -137,6 +148,13 @@ describe("DotNetApplicationTransformer", () => {
       getByIdUseCaseInterface: "IGetWalletByIdUseCase",
       getByIdUseCase: "GetWalletByIdUseCase",
       getByIdUseCaseTests: "GetWalletByIdUseCaseTests",
+      persistenceEntity: "WalletEntity",
+      mapper: "WalletMapper",
+      repository: "WalletRepository",
+      createProvider: "CreateWalletProvider",
+      getByIdProvider: "GetWalletByIdProvider",
+      createProviderTests: "CreateWalletProviderTests",
+      getByIdProviderTests: "GetWalletByIdProviderTests",
     });
   });
 
@@ -148,6 +166,7 @@ describe("DotNetApplicationTransformer", () => {
       type: "Guid",
       inputType: "Guid?",
       queryValue: "query.Id!.Value",
+      entityValue: "entity.Id",
       sampleValue: "new Guid(\"00000000-0000-4000-8000-000000000001\")",
     });
   });
@@ -232,6 +251,16 @@ describe("DotNetApplicationTransformer", () => {
 
     expect(wallet?.validationMessageKey).toBe("common.error.invalid-request");
     expect(wallet?.notFound).toEqual({ messageKey: "wallet.not-found", defaultMessage: "Wallet was not found." });
+  });
+
+  it("derives the persistence project namespaces and the duplicate-identifier message", () => {
+    const model = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(model.infraPersistenceRootNamespace).toBe("Io.Github.Jtsato.Walletservice.Infra.Persistence");
+    expect(model.integrationTestRootNamespace).toBe(
+      "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence",
+    );
+    expect(model.entities[0]?.alreadyExistsMessage).toBe("Wallet already exists.");
   });
 
   it("validates before transforming", () => {

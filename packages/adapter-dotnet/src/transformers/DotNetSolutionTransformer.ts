@@ -11,6 +11,10 @@ import type {
 export const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
   build: [],
   core: ["src/main/Core/Core.csproj", "src/test/UnitTest.Core/UnitTest.Core.csproj"],
+  "infra-persistence": [
+    "src/main/Infra.Persistence/Infra.Persistence.csproj",
+    "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+  ],
 };
 
 function ordinal(left: string, right: string): number {

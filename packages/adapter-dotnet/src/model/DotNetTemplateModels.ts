@@ -11,6 +11,10 @@ export interface DotNetPropertyTemplateModel {
   readonly commandValue: string;
   /** A fixed C# literal of this property's type, for the generated unit tests. */
   readonly sampleValue: string;
+  /** How the mapper reads this property from `model`, for example `model.Balance`. */
+  readonly toEntityValue: string;
+  /** How the mapper reads this property from `entity`, for example `entity.Balance`. */
+  readonly toModelValue: string;
 }
 
 export interface DotNetViolationTemplateModel {
@@ -48,6 +52,8 @@ export interface DotNetIdentifierTemplateModel {
   readonly inputType: string;
   /** How the use case reads the identifier from `query`, for example `query.Id!.Value`. */
   readonly queryValue: string;
+  /** How the repository reads the identifier from a persistence entity, for example `entity.Id`. */
+  readonly entityValue: string;
   readonly sampleValue: string;
 }
 
@@ -59,6 +65,11 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly gateways: string;
   readonly useCases: string;
   readonly unitTests: string;
+  readonly persistenceModels: string;
+  readonly persistenceMappers: string;
+  readonly persistenceRepositories: string;
+  readonly persistenceProviders: string;
+  readonly integrationTests: string;
 }
 
 export interface DotNetEntityNamesTemplateModel {
@@ -76,6 +87,13 @@ export interface DotNetEntityNamesTemplateModel {
   readonly getByIdUseCaseInterface: string;
   readonly getByIdUseCase: string;
   readonly getByIdUseCaseTests: string;
+  readonly persistenceEntity: string;
+  readonly mapper: string;
+  readonly repository: string;
+  readonly createProvider: string;
+  readonly getByIdProvider: string;
+  readonly createProviderTests: string;
+  readonly getByIdProviderTests: string;
 }
 
 export interface DotNetEntityTemplateModel {
@@ -105,6 +123,8 @@ export interface DotNetEntityTemplateModel {
     readonly messageKey: string;
     readonly defaultMessage: string;
   };
+  /** Message of the failure reported when the identifier is already stored. */
+  readonly alreadyExistsMessage: string;
 }
 
 export interface DotNetApplicationTemplateModel {
@@ -113,6 +133,10 @@ export interface DotNetApplicationTemplateModel {
   readonly commonsNamespace: string;
   /** Root namespace (and assembly name) of the UnitTest.Core project. */
   readonly unitTestRootNamespace: string;
+  /** Root namespace (and assembly name) of the Infra.Persistence project. */
+  readonly infraPersistenceRootNamespace: string;
+  /** Root namespace (and assembly name) of the IntegrationTest.Infra.Persistence project. */
+  readonly integrationTestRootNamespace: string;
   readonly entities: readonly DotNetEntityTemplateModel[];
 }
 

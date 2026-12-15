@@ -4,6 +4,7 @@ import {
   DOTNET_NUGET_SOURCE,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_TEST_RUNNER,
+  INTEGRATION_TEST_PACKAGE_REFERENCES,
   UNIT_TEST_PACKAGE_REFERENCES,
 } from "../src/platform/DotNetPlatform.js";
 
@@ -17,6 +18,15 @@ describe("DotNetPlatform", () => {
 
     expect(UNIT_TEST_PACKAGE_REFERENCES).toEqual(["xunit.v3"]);
     for (const reference of UNIT_TEST_PACKAGE_REFERENCES) {
+      expect(catalog).toContain(reference);
+    }
+  });
+
+  it("references from the integration-test project only packages the catalog pins", () => {
+    const catalog = DOTNET_PACKAGE_VERSIONS.map((entry) => entry.id);
+
+    expect(INTEGRATION_TEST_PACKAGE_REFERENCES).toEqual(["xunit.v3"]);
+    for (const reference of INTEGRATION_TEST_PACKAGE_REFERENCES) {
       expect(catalog).toContain(reference);
     }
   });

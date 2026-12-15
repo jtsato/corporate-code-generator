@@ -2,8 +2,10 @@
   <Folder Name="/src/" />
   <Folder Name="/src/main/">
     <Project Path="src/main/Core/Core.csproj" />
+    <Project Path="src/main/Infra.Persistence/Infra.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/test/">
+    <Project Path="src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj" />
     <Project Path="src/test/UnitTest.Core/UnitTest.Core.csproj" />
   </Folder>
 </Solution>

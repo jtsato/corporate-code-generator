@@ -263,9 +263,10 @@ Future schema work must validate incompatible combinations, such as a provider o
 | NestJS uniqueness | Supported in NestJS Golden Path | In-memory persistence rejects duplicate identifiers, `unique: true` values, and complete non-null `uniqueGroups` tuples with HTTP 409; update/PATCH ignores the current record. Soft-delete reuse is not implied because NestJS DELETE remains physical. |
 | .NET solution skeleton and Core records | Supported in .NET Golden Path (8.1) | The `dotnet-clean-architecture` profile generates `global.json`, `Directory.Build.props`, `Directory.Packages.props`, a solution file and `Core.csproj` with one framework-free `sealed record` per entity; model names that C# or `ImplicitUsings` cannot use are rejected with `DOTNET` codes. `unique`, `uniqueGroups` and `audited` are accepted and not yet rendered. |
 | .NET Core use cases, validation and unit tests (8.2) | Supported in .NET Golden Path (8.2) | Per entity, create and get-by-id use cases with typed commands and queries, presence validation that throws one `ValidationException`, `NotFoundException`, gateway ports and `UnitTest.Core` tests on xunit.v3 and the Microsoft Testing Platform. Update, delete, paging, filtering and uniqueness are not generated. |
+| .NET in-memory persistence (8.3) | Supported in .NET Golden Path (8.3) | Per entity, a persistence record, mapper, thread-safe in-memory repository and providers implementing the create and get-by-id gateways in `Infra.Persistence`, with `IntegrationTest.Infra.Persistence` tests. A duplicate identifier is rejected with an `InvalidOperationException`; no database, uniqueness, update, delete or dependency-injection registration is generated. |
 | Security | Planned/future | Requires explicit model/profile decisions. |
 | Deployment/IaC | Planned/future | Not implied by current Java Golden Path. |
-| Additional languages/stacks | NestJS supported; .NET Core use cases and unit tests only (8.2); others planned/future | Additional Golden Paths must preserve technology-agnostic Core/model boundaries. |
+| Additional languages/stacks | NestJS supported; .NET Core use cases, unit tests and in-memory persistence only (8.3); others planned/future | Additional Golden Paths must preserve technology-agnostic Core/model boundaries. |
 
 ## Compatibility and non-regression rules
 

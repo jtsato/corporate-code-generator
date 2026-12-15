@@ -11,6 +11,7 @@ import type {
   DotNetViolationTemplateModel,
 } from "../model/DotNetTemplateModels.js";
 import { toCSharpName, toCSharpRootNamespace, toFeatureName } from "../naming/CSharpNames.js";
+import { entityTypeNames } from "../naming/GeneratedTypeNames.js";
 import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
@@ -20,6 +21,7 @@ import {
   requiredDefaultMessage,
   requiredMessageKey,
 } from "../rules/CoreMessageRules.js";
+import { alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
 import { CSharpSampleValueResolver } from "../types/CSharpSampleValueResolver.js";
 import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
@@ -56,6 +58,8 @@ export class DotNetApplicationTransformer {
       rootNamespace,
       commonsNamespace: `${rootNamespace}.Core.Commons.Exceptions`,
       unitTestRootNamespace: `${rootNamespace}.UnitTest.Core`,
+      infraPersistenceRootNamespace: `${rootNamespace}.Infra.Persistence`,
+      integrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Infra.Persistence`,
       entities: application.entities.map((entity) => this.transformEntity(rootNamespace, entity)),
     };
   }
@@ -99,11 +103,13 @@ export class DotNetApplicationTransformer {
         messageKey: notFoundMessageKey(typeName),
         defaultMessage: notFoundDefaultMessage(typeName),
       },
+      alreadyExistsMessage: alreadyExistsMessage(typeName),
     };
   }
 
   private namespacesOf(rootNamespace: string, featureName: string): DotNetEntityNamespacesTemplateModel {
     const feature = `${rootNamespace}.Core.Domains.${featureName}`;
+    const persistence = `${rootNamespace}.Infra.Persistence.Domains.${featureName}`;
 
     return {
       commons: `${rootNamespace}.Core.Commons.Exceptions`,
@@ -113,25 +119,39 @@ export class DotNetApplicationTransformer {
       gateways: `${feature}.Gateways`,
       useCases: `${feature}.UseCases`,
       unitTests: `${rootNamespace}.UnitTest.Core.Domains.${featureName}.UseCases`,
+      persistenceModels: `${persistence}.Models`,
+      persistenceMappers: `${persistence}.Mappers`,
+      persistenceRepositories: `${persistence}.Repositories`,
+      persistenceProviders: `${persistence}.Providers`,
+      integrationTests: `${rootNamespace}.IntegrationTest.Infra.Persistence.Domains.${featureName}.Providers`,
     };
   }
 
   private namesOf(typeName: string): DotNetEntityNamesTemplateModel {
+    const names = entityTypeNames(typeName);
+
     return {
-      createCommand: `Create${typeName}Command`,
-      createCommandValidator: `Create${typeName}CommandValidator`,
-      createGateway: `ICreate${typeName}Gateway`,
+      createCommand: names.createCommand,
+      createCommandValidator: names.createCommandValidator,
+      createGateway: names.createGateway,
       createGatewayFake: `FakeCreate${typeName}Gateway`,
-      createUseCaseInterface: `ICreate${typeName}UseCase`,
-      createUseCase: `Create${typeName}UseCase`,
+      createUseCaseInterface: names.createUseCaseInterface,
+      createUseCase: names.createUseCase,
       createUseCaseTests: `Create${typeName}UseCaseTests`,
-      getByIdQuery: `Get${typeName}ByIdQuery`,
-      getByIdQueryValidator: `Get${typeName}ByIdQueryValidator`,
-      getByIdGateway: `IGet${typeName}ByIdGateway`,
+      getByIdQuery: names.getByIdQuery,
+      getByIdQueryValidator: names.getByIdQueryValidator,
+      getByIdGateway: names.getByIdGateway,
       getByIdGatewayFake: `FakeGet${typeName}ByIdGateway`,
-      getByIdUseCaseInterface: `IGet${typeName}ByIdUseCase`,
-      getByIdUseCase: `Get${typeName}ByIdUseCase`,
+      getByIdUseCaseInterface: names.getByIdUseCaseInterface,
+      getByIdUseCase: names.getByIdUseCase,
       getByIdUseCaseTests: `Get${typeName}ByIdUseCaseTests`,
+      persistenceEntity: names.persistenceEntity,
+      mapper: names.mapper,
+      repository: names.repository,
+      createProvider: names.createProvider,
+      getByIdProvider: names.getByIdProvider,
+      createProviderTests: `${names.createProvider}Tests`,
+      getByIdProviderTests: `${names.getByIdProvider}Tests`,
     };
   }
 
@@ -157,6 +177,8 @@ export class DotNetApplicationTransformer {
       inputType: `${baseType}?`,
       commandValue: this.valueOf("command", propertyName, required, valueType),
       sampleValue,
+      toEntityValue: `model.${propertyName}`,
+      toModelValue: `entity.${propertyName}`,
     };
   }
 
@@ -166,6 +188,7 @@ export class DotNetApplicationTransformer {
       type: resolved.baseType,
       inputType: `${resolved.baseType}?`,
       queryValue: this.valueOf("query", resolved.propertyName, true, resolved.valueType),
+      entityValue: `entity.${resolved.propertyName}`,
       sampleValue: resolved.sampleValue,
     };
   }

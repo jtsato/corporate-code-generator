@@ -35,11 +35,34 @@ describe("DotNetSolutionTransformer", () => {
     );
   });
 
+  it("lists the persistence projects next to the Core ones when infra-persistence is selected", () => {
+    expect(new DotNetSolutionTransformer().transform(["build", "core", "infra-persistence"])).toEqual({
+      folders: [
+        { name: "/src/", projects: [] },
+        {
+          name: "/src/main/",
+          projects: ["src/main/Core/Core.csproj", "src/main/Infra.Persistence/Infra.Persistence.csproj"],
+        },
+        {
+          name: "/src/test/",
+          projects: [
+            "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+            "src/test/UnitTest.Core/UnitTest.Core.csproj",
+          ],
+        },
+      ],
+    });
+  });
+
   it("declares that build owns no project and core owns Core and UnitTest.Core", () => {
     expect(PROJECTS_BY_MODULE.build).toEqual([]);
     expect(PROJECTS_BY_MODULE.core).toEqual([
       "src/main/Core/Core.csproj",
       "src/test/UnitTest.Core/UnitTest.Core.csproj",
+    ]);
+    expect(PROJECTS_BY_MODULE["infra-persistence"]).toEqual([
+      "src/main/Infra.Persistence/Infra.Persistence.csproj",
+      "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
     ]);
   });
 

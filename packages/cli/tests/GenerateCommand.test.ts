@@ -344,6 +344,15 @@ describe("GenerateCommand", () => {
       "src/test/UnitTest.Core/UnitTest.Core.csproj",
       "src/test/UnitTest.Core/Domains/Wallets/UseCases/CreateWalletUseCaseTests.cs",
       "src/test/UnitTest.Core/Domains/Wallets/UseCases/GetWalletByIdUseCaseTests.cs",
+      "src/main/Infra.Persistence/Infra.Persistence.csproj",
+      "src/main/Infra.Persistence/Domains/Wallets/Models/WalletEntity.cs",
+      "src/main/Infra.Persistence/Domains/Wallets/Mappers/WalletMapper.cs",
+      "src/main/Infra.Persistence/Domains/Wallets/Repositories/WalletRepository.cs",
+      "src/main/Infra.Persistence/Domains/Wallets/Providers/CreateWalletProvider.cs",
+      "src/main/Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProvider.cs",
+      "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+      "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/CreateWalletProviderTests.cs",
+      "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProviderTests.cs",
     ]);
   });
 

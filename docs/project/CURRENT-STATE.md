@@ -28,7 +28,7 @@ npm run build
 | `java-spring-clean` | `0.1.0` | Java | `25` | Spring Boot | `build`, `domain`, `application`, `bootstrap`, `api-rest` |
 | `java-spring-clean-multimodule` | `0.1.0` | Java | `25` | Spring Boot | `build`, `core`, `entrypoints-rest`, `infra-database`, `configuration` |
 | `nestjs-clean-architecture` | `0.1.0` | TypeScript | `5.9` | NestJS | `build`, `core`, `infra-persistence`, `web-api`, `bootstrap` |
-| `dotnet-clean-architecture` | `0.1.0` | C# | `14` | ASP.NET Core | `build`, `core` |
+| `dotnet-clean-architecture` | `0.1.0` | C# | `14` | ASP.NET Core | `build`, `core`, `infra-persistence` |
 
 Single-module dependencies:
 
@@ -48,7 +48,7 @@ NestJS dependencies:
 - `web-api` requires `core`.
 - `bootstrap` requires `core`, `infra-persistence`, and `web-api`.
 
-.NET modules `build` and `core` require nothing; a `core` selection alone produces no build file (no `global.json`, `nuget.config` or solution) and does not build.
+.NET `infra-persistence` requires `core`; modules `build` and `core` require nothing; a `core` selection alone produces no build file (no `global.json`, `nuget.config` or solution) and does not build.
 
 ### Dry-run counts
 
@@ -75,9 +75,11 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 25 CREATE |
+| `dotnet-clean-architecture` full profile | 34 CREATE |
 | `dotnet-clean-architecture --module build` | 6 CREATE |
 | `dotnet-clean-architecture --module core` | 19 CREATE |
+| `dotnet-clean-architecture --module infra-persistence` | 28 CREATE |
+| `dotnet-clean-architecture --module build --module infra-persistence` | 34 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -357,6 +359,19 @@ Measured on branch `feat/dotnet-8.2-core-use-cases` ([ADR-103](../adr/ADR-103-do
 - `npm run smoke:dotnet` (8 tests), `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core`, the CLI sources and `examples/` are unchanged.
 - CI dependency: the `.NET solution build smoke` step now restores `xunit.v3` from nuget.org, so the CI job depends on nuget.org reachability; with `CODEGEN_REQUIRE_DOTNET_SMOKE=true` an `NU1301` restore failure fails the job (an advisory `NU1901`-`NU1904` does as well).
 - `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET use-case layer; update, delete, paging, filter and sort are not generated.
+
+## Milestone 8.3 Validation
+
+Measured on branch `feat/dotnet-8.3-infra-persistence` ([ADR-104](../adr/ADR-104-dotnet-in-memory-infra-persistence.md)).
+
+- Dry-run, `examples/wallet-service/model.yaml`: full profile 34 CREATE; `--module build` 6; `--module core` 19; `--module infra-persistence` 28 (the 19 `core` files and 9 of its own: `Infra.Persistence.csproj`, 5 files under `Domains/Wallets`, `IntegrationTest.Infra.Persistence.csproj` and 2 test classes); `--module build --module infra-persistence` 34. The 34 golden files equal the CLI output byte for byte; 9 are new and 1 changed (`wallet-service.slnx`).
+- Coded errors: `DOTNET019` added, `DOTNET018` extended to the persistence entity record (`DOTNET001` to `DOTNET017` unchanged).
+- `npm test`: 92 Vitest files and 803 tests passing (baseline 90 and 780). `npm run test:coverage`: Statements 97.93%, Branches 91.9%, Functions 99.85%, Lines 98.56% (thresholds 97 / 90 / 99 / 98 unchanged).
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 98.44% (739 killed, 17 timed out, 12 survived, 0 without coverage; 768 mutants), exit 0 against the break threshold of 85. The 12 survivors are equivalent or unreachable-by-design mutants that predate this milestone: the tie-break and equality mutants of the ordinal comparator in `DotNetSolutionTransformer.ts` (5: `<` to `<=` and `>` to `>=` / `<=`, and the `> ? 1 : 0` conditions, whose equal-name case never occurs because project paths are deduplicated first), the `slice(0, -2)` to `slice(0, +2)` mutant (equivalent for the four-segment project paths every module declares) and the optional-chaining guard on the folder lookup in the same file (2, the folder always exists), the `other.typeName !== undefined` and `other.index !== index` guard conditions of the feature-collision check in `DotNetModelValidator.ts` (4, an entity compared with itself or with an invalid name cannot produce a feature-name match), and the `declaringRecords` early return for an undefined type name (1, its only caller already skips that case). An independent QA rerun scored 98.31% (737 killed, 18 timed out, 13 survived): the extra survivor is the equivalent `name !== undefined` guard of the generated-list parser in `ImplicitUsingTypeNames.ts`, an unchanged file, so the survivor count varies by one between runs. None is in code added by this milestone: `GeneratedTypeNames.ts`, `PersistenceMessageRules.ts`, the new producer and the transformer are at 100%.
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet`: 5 tests passed on SDK `10.0.115`. The selections were exactly `[build]`, `[build, core]` and `[build, core, infra-persistence]`; the wallet totals were 6 (with `core`) and 12 (with `infra-persistence`), 0 failed; the primitives model (three entities, every primitive type) ran 41 of 41 tests; no coded diagnostic other than `NU1900`; `SelfRegisteredExtensions` was the only generated type in the `UnitTest.Core` and `IntegrationTest.Infra.Persistence` root namespaces; the nullable probe failed with `CS8618`; the implicit-using and Xunit lists equalled the derived ones.
+- `npm run smoke:dotnet`: 10 tests passed (8 before). `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core`, `examples/` and the CI workflows are unchanged.
+- `audited-wallet-service` and `composite-unique-service` generate with exit 0 and no `unique`, `uniqueGroups` or `audited` artifact.
+- No DI registration is generated; a duplicate identifier surfaces as an `InvalidOperationException` until a later milestone maps it.
 
 ## Milestone 7.7 Validation
 
