@@ -261,9 +261,10 @@ Future schema work must validate incompatible combinations, such as a provider o
 | NestJS soft delete and restore | Planned/future | Current DELETE physically removes the in-memory record; tombstone and restore semantics are not generated. |
 | NestJS ORM/database persistence | Planned/future | The current persistence adapter is in memory. |
 | NestJS uniqueness | Supported in NestJS Golden Path | In-memory persistence rejects duplicate identifiers, `unique: true` values, and complete non-null `uniqueGroups` tuples with HTTP 409; update/PATCH ignores the current record. Soft-delete reuse is not implied because NestJS DELETE remains physical. |
+| .NET solution skeleton and Core records | Supported in .NET Golden Path (8.1) | The `dotnet-clean-architecture` profile generates `global.json`, `Directory.Build.props`, `Directory.Packages.props`, a solution file and `Core.csproj` with one framework-free `sealed record` per entity; model names that C# or `ImplicitUsings` cannot use are rejected with `DOTNET` codes. `unique`, `uniqueGroups` and `audited` are accepted and not yet rendered. |
 | Security | Planned/future | Requires explicit model/profile decisions. |
 | Deployment/IaC | Planned/future | Not implied by current Java Golden Path. |
-| Additional languages/stacks | NestJS supported; others planned/future | Additional Golden Paths must preserve technology-agnostic Core/model boundaries. |
+| Additional languages/stacks | NestJS supported; .NET skeleton only (8.1); others planned/future | Additional Golden Paths must preserve technology-agnostic Core/model boundaries. |
 
 ## Compatibility and non-regression rules
 

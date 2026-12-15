@@ -3,7 +3,8 @@
 ## Status
 
 Accepted — Milestones 8.0 through 8.5. Schedules Release 3, Phase 8 of the
-[Roadmap](../../ROADMAP.md).
+[Roadmap](../../ROADMAP.md). Milestone 8.1's layout, reserved-name and SDK-pin decisions are recorded in
+[ADR-102](ADR-102-dotnet-solution-skeleton.md).
 
 ## Context
 

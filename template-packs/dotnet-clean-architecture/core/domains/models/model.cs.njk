@@ -1,0 +1,8 @@
+namespace {{ namespace }};
+
+public sealed record {{ typeName }}
+{
+{%- for property in properties %}
+    {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
+{%- endfor %}
+}

@@ -1,0 +1,20 @@
+id: dotnet-clean-architecture
+version: 0.1.0
+
+technology:
+  language: csharp
+  languageVersion: "14"
+  framework: aspnetcore
+
+architecture:
+  style: clean-architecture
+
+templatePack:
+  id: dotnet-clean-architecture
+  version: 0.1.0
+
+modules:
+  - id: build
+    requires: []
+  - id: core
+    requires: []

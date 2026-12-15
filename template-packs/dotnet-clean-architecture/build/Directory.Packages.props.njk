@@ -1,0 +1,14 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+{%- for package in packageVersions %}
+    <PackageVersion Include="{{ package.id }}" Version="{{ package.version }}" />
+{%- endfor %}
+  </ItemGroup>
+
+</Project>

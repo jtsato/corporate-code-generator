@@ -92,6 +92,11 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Setup .NET SDK from the generated global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: tests/golden/dotnet-clean-architecture/build/global.json
+
       - name: Install dependencies
         run: npm ci
 
@@ -282,6 +287,14 @@ jobs:
         run: npm run smoke:generated-project-typeorm:nestjs
         env:
           CODEGEN_REQUIRE_NPM_SMOKE: 'true'
+
+      - name: Smoke .NET golden
+        run: npm run smoke:dotnet
+
+      - name: .NET solution build smoke
+        run: npm run smoke:build:dotnet
+        env:
+          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@7006c4492b2e0ee0f816d36501671557c97f5995 # v8.1.0

@@ -28,6 +28,7 @@ npm run build
 | `java-spring-clean` | `0.1.0` | Java | `25` | Spring Boot | `build`, `domain`, `application`, `bootstrap`, `api-rest` |
 | `java-spring-clean-multimodule` | `0.1.0` | Java | `25` | Spring Boot | `build`, `core`, `entrypoints-rest`, `infra-database`, `configuration` |
 | `nestjs-clean-architecture` | `0.1.0` | TypeScript | `5.9` | NestJS | `build`, `core`, `infra-persistence`, `web-api`, `bootstrap` |
+| `dotnet-clean-architecture` | `0.1.0` | C# | `14` | ASP.NET Core | `build`, `core` |
 
 Single-module dependencies:
 
@@ -46,6 +47,8 @@ NestJS dependencies:
 - `infra-persistence` requires `core`.
 - `web-api` requires `core`.
 - `bootstrap` requires `core`, `infra-persistence`, and `web-api`.
+
+.NET modules `build` and `core` require nothing; a `core` selection alone produces no build file and does not build.
 
 ### Dry-run counts
 
@@ -72,6 +75,9 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
+| `dotnet-clean-architecture` full profile | 7 CREATE |
+| `dotnet-clean-architecture --module build` | 5 CREATE |
+| `dotnet-clean-architecture --module core` | 2 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -123,7 +129,7 @@ Current documented NestJS REST surface, measured from the generated controllers 
 
 ### Scripts, tests, and smokes
 
-The root `package.json` declares 49 scripts:
+The root `package.json` declares 51 scripts:
 
 - `typecheck`;
 - `build`;
@@ -135,14 +141,14 @@ The root `package.json` declares 49 scripts:
 - `mutation` (Stryker with a break threshold of 85, see [Quality Gates](QUALITY-GATES.md#mutation-testing));
 - `bench` (informational benchmark: `validate`, `--help` and four `generate --dry-run` profiles);
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
-- 39 smoke scripts.
+- 41 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 307 templates in 3 packs, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 314 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
-- 39 `*.smoke.test.ts` files directly under `tests/smoke`, of which 30 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
-- 9 files under `tests/integration`: 4 flow tests and 5 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
+- 41 `*.smoke.test.ts` files directly under `tests/smoke`, of which 31 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
+- 10 files under `tests/integration`: 4 flow tests and 6 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
 - Core reads files only through the `FileSystemReader` port ([ADR-097](../adr/ADR-097-core-filesystem-port.md)): `packages/core/src` imports neither `node:fs` nor `node:url`, the lint gate has no deviation list, and `NodeFileSystemReader` lives in `packages/file-writer-node`. The model schema ships as `packages/core/src/schema/1.0/model.schema.json` and is emitted to `packages/core/dist/schema/1.0/`. Measured after ADR-097: 69 Vitest files and 417 tests passing; coverage Statements 94.62%, Branches 86.31%, Functions 96.61%, Lines 95.56%.
 - Start-up performance ([ADR-098](../adr/ADR-098-startup-performance.md)): the model schema validator is precompiled with Ajv standalone, the CLI loads `GenerateCommand`/`ValidateCommand` lazily, and pack templates are precompiled at build time. Median ms, `npm run bench -- --iterations 15`, before (after ADR-097) / after: validate 194.5 / 92.1, --help 160.8 / 41.1, java-spring-clean 207.9 / 151.0, java-spring-clean-multimodule 335.0 / 229.3, nestjs-clean-architecture 287.1 / 193.5, nestjs typeorm 286.0 / 196.8 (a `nestjs multimodule` case, 295.3 / 214.8, was also measured and has since been removed with ADR-099). Measured after ADR-098: 71 Vitest files and 436 tests passing; coverage Statements 94.49%, Branches 86.25%, Functions 96.64%, Lines 95.42%.
 - After removing the NestJS multi-module variant ([ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md)): `npm test` 75 Vitest files and 494 tests passing; `npm run test:coverage` Statements 97.71%, Branches 91.02%, Functions 99.82%, Lines 98.41%; precompiled templates 307 in 3 packs; `nestjs-clean-architecture` dry-run counts unchanged (127 full, 129 TypeORM, 130 audited, 132 TypeORM audited). These figures supersede the earlier test-file and test counts in the bullets that follow.
@@ -153,7 +159,7 @@ The repository contains:
 
 Measured/documented CI state:
 
-- `continuous-integration.yml` has two jobs. `validate` runs Node.js 22, Java 25, `npm ci`, lint, typecheck, build, coverage, single-module smoke, single-module Maven smoke, multi-module smoke families, Maven reactor smoke, the NestJS golden smoke, the in-memory and TypeORM NestJS generated-project smokes with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud scan. `generator-node-compatibility` runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, because `npm test` drives Maven through the rest-filter and querydsl-filter smokes when Maven is present. NestJS boundary, container, persistence and auditing smokes run inside `npm test`/coverage rather than as separate steps. Their first remote run, a manual dispatch on branch `chore/maintenance-sweep` on 2026-12-13 (run 49069563675), passed every step of both jobs, including Lint, the three NestJS generated-project smokes, every Maven smoke and the Node.js 24 job, except `SonarCloud Scan`, which failed authentication with HTTP 403. The `SONAR_TOKEN` secret needs renewing; the last green run on `main` dates from 2026-08-27.
+- `continuous-integration.yml` has two jobs. `validate` runs Node.js 22, Java 25, the .NET SDK installed by SHA-pinned `actions/setup-dotnet` (`v6.1.0`, `0f4a354dd5547a28c70b7853dbd95d5b67886e73`) from `tests/golden/dotnet-clean-architecture/build/global.json`, `npm ci`, lint, typecheck, build, coverage, single-module smoke, single-module Maven smoke, multi-module smoke families, Maven reactor smoke, the NestJS golden smoke, the in-memory and TypeORM NestJS generated-project smokes with `CODEGEN_REQUIRE_NPM_SMOKE=true`, the .NET golden smoke, the .NET solution build smoke with `CODEGEN_REQUIRE_DOTNET_SMOKE=true`, and SonarCloud scan. `generator-node-compatibility` runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, because `npm test` drives Maven through the rest-filter and querydsl-filter smokes when Maven is present. NestJS boundary, container, persistence and auditing smokes run inside `npm test`/coverage rather than as separate steps. Their first remote run, a manual dispatch on branch `chore/maintenance-sweep` on 2026-12-13 (run 49069563675), passed every step of both jobs, including Lint, the three NestJS generated-project smokes, every Maven smoke and the Node.js 24 job, except `SonarCloud Scan`, which failed authentication with HTTP 403. The `SONAR_TOKEN` secret needs renewing; the last green run on `main` dates from 2026-08-27.
 - `java-multimodule-maven-smoke.yml` runs the generated Java multi-module Maven smoke with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`.
 - `mutation-testing.yml` runs scheduled or manual mutation testing.
 - The generated Java CI (`.github/workflows/java-ci.yml`) uses Java 25,
@@ -322,6 +328,19 @@ Run context: main workspace, generated coverage threshold gate; date: 2026-08-10
 - `mvn -B clean verify` against a freshly generated wallet project reported "All coverage checks have been met." for all four modules with Reactor `BUILD SUCCESS`.
 - Negative test: raising the generated minimum to 0.95 and re-running `mvn -B verify` failed with `Rule violated for bundle wallet-service-core: lines covered ratio is 0.91, but expected minimum is 0.95`, confirming the rule is enforced and not merely declared.
 - No branch rule was set. `configuration` has 14 branches in total and all 8 misses are in `CorsProperties` (5/12) and the anonymous `WebMvcConfigurer` in `CorsWebConfiguration` (1/2), so any uniform branch minimum above 0.42 fails every generated project and any minimum at or below it is vacuous.
+
+## Milestone 8.1 Validation
+
+Measured on branch `feat/dotnet-8.1-skeleton` ([ADR-102](../adr/ADR-102-dotnet-solution-skeleton.md)).
+
+- Dry-run, `examples/wallet-service/model.yaml`: full profile 7 CREATE (`global.json`, `Directory.Build.props`, `Directory.Packages.props`, `wallet-service.slnx`, `.gitignore`, `src/main/Core/Core.csproj`, `src/main/Core/Domains/Wallets/Models/Wallet.cs`); `--module build` 5; `--module core` 2.
+- Pinned values (adapter constants in `packages/adapter-dotnet/src/platform/DotNetPlatform.ts`): SDK `10.0.115`, `rollForward` `latestPatch`, `allowPrerelease` `false`, target framework `net10.0`, `LangVersion` `14` (from the profile), no NuGet packages (empty Central Package Management catalog). The reserved implicit-using list (404 type names) is derived from `Microsoft.NETCore.App.Ref` 10.0.x by `scripts/dotnet/list-implicit-using-type-names.cs`. CI installs the SDK with `actions/setup-dotnet` `v6.1.0` (`0f4a354dd5547a28c70b7853dbd95d5b67886e73`) from the golden `global.json`.
+- Environment variable: `CODEGEN_REQUIRE_DOTNET_SMOKE=true` turns an absent or unsatisfiable SDK into a failure; unset, the build smoke skips with a warning (demonstrated with `dotnet` removed from `PATH`).
+- `npm test`: 84 Vitest files and 651 tests passing. `npm run test:coverage`: Statements 97.81%, Branches 91.5%, Functions 99.84%, Lines 98.5%.
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 98.16% (322 killed, 51 timed out, 6 survived, 1 without coverage), exit 0 against the break threshold of 85.
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet`: 3 tests passed; the smoke logged SDK `10.0.115`. `[build]` and `[build, core]` both built with exit 0 and no CS diagnostics; `dotnet sln list` equalled the generated projects; the nullable probe failed with `CS8618`; the derived implicit-using list equalled the adapter's.
+- `npm run smoke:dotnet` (8 tests), `smoke`, `smoke:java-multimodule`, `smoke:nestjs`, `smoke:boundaries:nestjs`, and, with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, `smoke:maven` and `smoke:maven:java-multimodule` passed. Java and NestJS packs, goldens, `packages/core` and `examples/` are unchanged.
+- `unique`, `uniqueGroups` and `audited` are accepted and not rendered by the .NET skeleton. The `setup-dotnet` roll-forward behaviour is documentation evidence until the first remote CI run.
 
 ## Milestone 7.7 Validation
 

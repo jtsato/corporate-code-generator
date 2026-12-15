@@ -35,6 +35,10 @@ import {
   NestJsCleanArchitectureInfraPersistenceArtifactProducer,
   NestJsCleanArchitectureWebApiArtifactProducer,
 } from "@corporate-code-generator/adapter-nestjs";
+import {
+  DotNetCleanArchitectureBuildArtifactProducer,
+  DotNetCleanArchitectureCoreArtifactProducer,
+} from "@corporate-code-generator/adapter-dotnet";
 import { NunjucksTemplateEngine } from "@corporate-code-generator/template-engine-nunjucks";
 import { NodeFileSystemReader, NodeFileWriter } from "@corporate-code-generator/file-writer-node";
 import { formatCliError } from "../CliErrorFormatter.js";
@@ -65,6 +69,10 @@ const PRODUCER_REGISTRY: Readonly<Record<string, Readonly<Record<string, Produce
     "infra-persistence": () => new NestJsCleanArchitectureInfraPersistenceArtifactProducer(),
     "web-api": () => new NestJsCleanArchitectureWebApiArtifactProducer(),
     "bootstrap": () => new NestJsCleanArchitectureBootstrapArtifactProducer(),
+  },
+  "dotnet-clean-architecture": {
+    "build": () => new DotNetCleanArchitectureBuildArtifactProducer(),
+    "core": () => new DotNetCleanArchitectureCoreArtifactProducer(),
   },
 };
 

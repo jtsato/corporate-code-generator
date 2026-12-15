@@ -1,0 +1,32 @@
+id: dotnet-clean-architecture
+version: 0.1.0
+
+templates:
+  - id: build-global-json
+    module: build
+    template: build/global.json.njk
+    output: global.json
+  - id: build-directory-build-props
+    module: build
+    template: build/Directory.Build.props.njk
+    output: Directory.Build.props
+  - id: build-directory-packages-props
+    module: build
+    template: build/Directory.Packages.props.njk
+    output: Directory.Packages.props
+  - id: build-solution
+    module: build
+    template: build/solution.slnx.njk
+    output: "{{ solutionName }}.slnx"
+  - id: build-gitignore
+    module: build
+    template: build/gitignore.njk
+    output: .gitignore
+  - id: core-project
+    module: core
+    template: core/Core.csproj.njk
+    output: src/main/Core/Core.csproj
+  - id: core-domain-model
+    module: core
+    template: core/domains/models/model.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Models/{{ typeName }}.cs

@@ -1,0 +1,219 @@
+import { execFile } from "node:child_process";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+
+const execFileAsync = promisify(execFile);
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
+const profileId = "dotnet-clean-architecture";
+const modelPath = "examples/wallet-service/model.yaml";
+
+/** Every module the profile declares, so a new module cannot silently skip this gate. */
+const MODULE_IDS = ["build", "core"] as const;
+
+const BUILD_PATHS = [
+  "global.json",
+  "Directory.Build.props",
+  "Directory.Packages.props",
+  "wallet-service.slnx",
+  ".gitignore",
+] as const;
+
+const CORE_PATHS = [
+  "src/main/Core/Core.csproj",
+  "src/main/Core/Domains/Wallets/Models/Wallet.cs",
+] as const;
+
+const GENERATED_PATHS = [...BUILD_PATHS, ...CORE_PATHS] as const;
+
+interface CommandResult { readonly code: number; readonly stdout: string; readonly stderr: string; }
+
+async function runCli(args: readonly string[]): Promise<CommandResult> {
+  try {
+    const result = await execFileAsync(process.execPath, [cliEntryPoint, ...args], { cwd: repoRoot });
+    return { code: 0, stdout: result.stdout, stderr: result.stderr };
+  } catch (error) {
+    const failure = error as { code?: number; stdout?: string; stderr?: string };
+    return { code: typeof failure.code === "number" ? failure.code : 1, stdout: failure.stdout ?? "", stderr: failure.stderr ?? "" };
+  }
+}
+
+// Generated dotfiles are stored without their leading dot, as in the other golden trees.
+function goldenPath(targetPath: string): string {
+  return targetPath === ".gitignore" ? "gitignore" : targetPath;
+}
+
+function goldenModule(targetPath: string): string {
+  return targetPath.startsWith("src/main/Core/") ? "core" : "build";
+}
+
+function plannedPaths(dryRunOutput: string): readonly string[] {
+  return [...dryRunOutput.matchAll(/^ {2}CREATE (.+)$/gm)].map((match) => match[1] as string);
+}
+
+async function listFiles(root: string): Promise<readonly string[]> {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1).replaceAll("\\", "/"))
+    .sort();
+}
+
+describe("dotnet clean architecture smoke test", () => {
+  it("validates, previews, and generates the .NET Golden Path", async () => {
+    await expect(access(cliEntryPoint)).resolves.toBeUndefined();
+
+    const dryRunRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-dry-"));
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-output-"));
+    try {
+      const common = ["generate", modelPath, "--profile", profileId];
+
+      const validation = await runCli(["validate", modelPath]);
+      expect(validation.code).toBe(0);
+
+      const dryRun = await runCli([...common, "--dry-run"]);
+      expect(dryRun.code, dryRun.stderr).toBe(0);
+      expect(dryRun.stdout).toContain(`CREATE: ${GENERATED_PATHS.length}`);
+      expect([...plannedPaths(dryRun.stdout)].sort()).toEqual([...GENERATED_PATHS].sort());
+      await expect(readdir(dryRunRoot)).resolves.toEqual([]);
+
+      const generation = await runCli([...common, "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+      expect(await listFiles(outputRoot)).toEqual([...GENERATED_PATHS].sort());
+
+      for (const targetPath of GENERATED_PATHS) {
+        const generated = await readFile(join(outputRoot, targetPath), "utf8");
+        const golden = await readFile(
+          join(repoRoot, "tests", "golden", profileId, goldenModule(targetPath), goldenPath(targetPath)),
+          "utf8",
+        );
+        expect(generated, targetPath).toBe(golden);
+      }
+    } finally {
+      await rm(dryRunRoot, { recursive: true, force: true });
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("selects the build module alone and leaves an empty solution", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-build-"));
+    try {
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "build", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+      expect(await listFiles(outputRoot)).toEqual([...BUILD_PATHS].sort());
+      await expect(readFile(join(outputRoot, "wallet-service.slnx"), "utf8")).resolves.toBe("<Solution>\n</Solution>\n");
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("selects the core module alone without any build file", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-core-"));
+    try {
+      const dryRun = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--dry-run"]);
+      expect(dryRun.code, dryRun.stderr).toBe(0);
+      expect(dryRun.stdout).toContain("CREATE: 2");
+
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+      expect(await listFiles(outputRoot)).toEqual([...CORE_PATHS].sort());
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("keeps the generated Core free of package, project and framework references", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-purity-"));
+    try {
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "core", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+
+      for (const targetPath of CORE_PATHS) {
+        const content = await readFile(join(outputRoot, targetPath), "utf8");
+        for (const forbidden of ["PackageReference", "ProjectReference", "FrameworkReference", "Microsoft.", "using "]) {
+          // The project's own Sdk attribute names Microsoft.NET.Sdk; only references are forbidden there.
+          const scanned = targetPath.endsWith(".csproj") ? content.replace('Sdk="Microsoft.NET.Sdk"', "") : content;
+          expect(scanned, `${targetPath} contains '${forbidden}'`).not.toContain(forbidden);
+        }
+      }
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("generates byte-identical output twice", async () => {
+    const first = await mkdtemp(join(tmpdir(), "ccg-dotnet-det1-"));
+    const second = await mkdtemp(join(tmpdir(), "ccg-dotnet-det2-"));
+    try {
+      for (const outputRoot of [first, second]) {
+        const generation = await runCli(["generate", modelPath, "--profile", profileId, "--output", outputRoot]);
+        expect(generation.code, generation.stderr).toBe(0);
+      }
+
+      const files = await listFiles(first);
+      expect(files).toEqual(await listFiles(second));
+      for (const file of files) {
+        expect(await readFile(join(first, file))).toEqual(await readFile(join(second, file)));
+      }
+    } finally {
+      await rm(first, { recursive: true, force: true });
+      await rm(second, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("generates every example model", async () => {
+    const examples = (await readdir(join(repoRoot, "examples"), { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `examples/${entry.name}/model.yaml`);
+    expect(examples.length).toBeGreaterThan(0);
+
+    for (const example of examples) {
+      const dryRun = await runCli(["generate", example, "--profile", profileId, "--dry-run"]);
+      expect(dryRun.code, `${example}: ${dryRun.stderr}`).toBe(0);
+    }
+  }, 120_000);
+
+  it("rejects a model without a namespace with DOTNET001 and writes nothing", async () => {
+    const workRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-invalid-"));
+    try {
+      const invalidModel = join(workRoot, "model.yaml");
+      await writeFile(invalidModel, [
+        'schemaVersion: "1.0"',
+        "application:",
+        "  name: no-namespace",
+        "entities:",
+        "  - name: Wallet",
+        "    attributes:",
+        "      - name: id",
+        "        type: uuid",
+        "        identifier: true",
+        "        required: true",
+        "",
+      ].join("\n"));
+      const outputRoot = join(workRoot, "out");
+      await mkdir(outputRoot);
+
+      const generation = await runCli(["generate", invalidModel, "--profile", profileId, "--output", outputRoot]);
+      expect(generation.code).toBe(1);
+      expect(generation.stderr).toContain("DOTNET001");
+      await expect(readdir(outputRoot)).resolves.toEqual([]);
+    } finally {
+      await rm(workRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("covers every module the profile declares", async () => {
+    const profile = await readFile(join(repoRoot, "profiles", profileId, "profile.yaml"), "utf8");
+    // Scoped to the `modules:` block rather than matched across the whole file.
+    const modulesBlock = /^modules:$([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(profile)?.[1] ?? "";
+    const declared = [...modulesBlock.matchAll(/^\s{2}-\sid:\s(\S+)$/gm)].map((match) => match[1]);
+
+    expect(declared.length).toBeGreaterThan(0);
+    expect(new Set(declared)).toEqual(new Set(MODULE_IDS));
+  });
+});
