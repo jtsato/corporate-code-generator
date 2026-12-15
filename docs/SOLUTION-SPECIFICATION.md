@@ -2342,6 +2342,8 @@ CLI
 
 ## Fase 3 — .NET Golden Path
 
+Nota: o esboço `company-dotnet-service` abaixo foi substituído pelo [ADR-101](adr/ADR-101-dotnet-as-third-golden-path.md), pelo [ADR-102](adr/ADR-102-dotnet-solution-skeleton.md) e pelo perfil `dotnet-clean-architecture`.
+
 Implementar:
 
 ```text

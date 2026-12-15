@@ -99,3 +99,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [099](ADR-099-remove-nestjs-multimodule-variant.md) | Remove the NestJS Multi-Module Variant | Accepted | Withdraws milestone 7.29 | 095 | Not recorded |
 | [100](ADR-100-lf-line-endings.md) | LF Line Endings on Every Platform | Accepted | Not recorded | Not recorded | Not recorded |
 | [101](ADR-101-dotnet-as-third-golden-path.md) | .NET as the Third Golden Path | Accepted — Milestones 8.0 through 8.5 | Milestones 8.0-8.5 | Not recorded | Not recorded |
+| [102](ADR-102-dotnet-solution-skeleton.md) | .NET Solution Skeleton: In-Project Layout, Reserved Names and SDK Pin | Accepted — Milestone 8.1 | Milestone 8.1 | Not recorded | Not recorded |

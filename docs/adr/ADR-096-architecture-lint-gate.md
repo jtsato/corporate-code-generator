@@ -30,7 +30,7 @@ The rule set, per package:
 | Package | Forbidden |
 | --- | --- |
 | `core` | Every `@corporate-code-generator/*` package; `nunjucks` and its subpaths; `fs`, `node:fs`, `fs/promises`, `node:fs/promises`, `fs-extra`, `graceful-fs`; `child_process`, `node:child_process`; CLI and framework packages and their subpaths (`@nestjs/*`, `commander`, `yargs`, `cac`, `clipanion`, `@oclif/core`, `typeorm`, `express`). |
-| `adapter-java`, `adapter-nestjs` | Every workspace package except `@corporate-code-generator/core`; `nunjucks` and its subpaths. |
+| `adapter-java`, `adapter-nestjs`, `adapter-dotnet` | Every workspace package except `@corporate-code-generator/core`; `nunjucks` and its subpaths. |
 | `template-engine-nunjucks`, `file-writer-node` | Every workspace package except `@corporate-code-generator/core`. |
 | all four rows above | Relative imports that reach into another package's `src` or `dist`, go through a `packages/` segment, or name a sibling package directory (`../adapter-java`, `../../core`, and so on). |
 

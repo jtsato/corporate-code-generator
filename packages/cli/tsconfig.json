@@ -20,6 +20,9 @@
       "path": "../adapter-nestjs"
     },
     {
+      "path": "../adapter-dotnet"
+    },
+    {
       "path": "../template-engine-nunjucks"
     },
     {

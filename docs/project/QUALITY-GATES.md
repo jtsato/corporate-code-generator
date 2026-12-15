@@ -10,7 +10,7 @@ This document centralizes validation commands and policies. It describes availab
 | Architecture lint | `npm run lint` | Enforce the package dependency direction ([ADR-096](../adr/ADR-096-architecture-lint-gate.md)). |
 | Build | `npm run build` | Compile all TypeScript project references, then precompile every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)); the `.njk` files stay the source of truth and an edited template is recompiled from source. |
 | Schema validator drift | `npm run generate:schema-validator && git diff --exit-code -- packages/core/src/schema` | Regenerate the standalone model schema validator; it must match the committed file. `ModelSchemaValidator.drift.test.ts` enforces the same in `npm test`. |
-| Default tests | `npm test` | Run the Vitest `unit` project. The 30 toolchain smokes (Maven, Docker, npm registry) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
+| Default tests | `npm test` | Run the Vitest `unit` project. The 31 toolchain smokes (Maven, Docker, npm registry, .NET SDK) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
 | Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 97, branches 90, functions 99, lines 98); raise them when coverage improves, never lower them to make a change pass. |
 | Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. Cases: `validate`, `--help` and four `generate --dry-run` profiles. |
 | Mutation testing | `npm run mutation` | Stryker over `packages/*/src`. Fails (non-zero exit) below the break threshold in `stryker.config.json` (`high` 95, `low` 90, `break` 85). Roughly 24 minutes, so it runs in the weekly `mutation-testing.yml` workflow, not in the per-push gates. See [Mutation testing](#mutation-testing). |
@@ -88,6 +88,16 @@ The generated Testcontainers verification additionally requires a reachable Dock
 ```bash
 CODEGEN_REQUIRE_DOCKER_SMOKE=true
 ```
+
+## .NET SDK policy
+
+The .NET build smoke requires a .NET 10 SDK that satisfies the `global.json` the generator emits (the pin is recorded in [Current State](CURRENT-STATE.md)). It asks the SDK what it would use in the generated output directory with `dotnet --version`, so the answer honours the generated pin, and the SDK version it resolved is logged on every run. By default the smoke skips, with a warning, when `dotnet` is not on `PATH` or when no installed SDK is in the pinned band. To require it and turn absence into a failure, set:
+
+```bash
+CODEGEN_REQUIRE_DOTNET_SMOKE=true
+```
+
+CI uses this environment variable for the .NET build smoke step and installs the SDK with `actions/setup-dotnet` from the golden `global.json` ([ADR-102](../adr/ADR-102-dotnet-solution-skeleton.md)). Any other failure of `dotnet --version` is reported as a broken toolchain, never as a skip. The child processes run with `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, `MSBUILDDISABLENODEREUSE=1` and `--disable-build-servers`, so no build node survives the run.
 
 ## npm registry policy
 
@@ -184,11 +194,22 @@ The auditing assertions were proven non-vacuous by deleting the single line in `
 
 Milestone 7.29 (the NestJS multi-module variant) was later removed ([ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md)); its gates and evidence were retired with it.
 
+## .NET Golden Path smokes
+
+```bash
+npm run smoke:dotnet
+npm run smoke:build:dotnet
+```
+
+`smoke:dotnet` requires no external toolchain and is included in the default `npm test` run. It validates the model, checks the dry-run listing, generates the profile through the built CLI and compares every file with `tests/golden/dotnet-clean-architecture/`, selects `build` and `core` alone, asserts that the generated Core has no `PackageReference`, `ProjectReference` or `FrameworkReference`, generates twice and compares the bytes, generates every `examples/*/model.yaml`, checks that a model without a namespace fails with `DOTNET001`, and asserts that its module list equals the one the profile declares.
+
+`smoke:build:dotnet` is a `toolchain` smoke. For every module selection that includes `build` (the build module alone, then `build` with each non-empty subset of the project-owning modules) it runs `dotnet build` on the generated solution and requires exit 0 and no `warning CS` or `error CS` line, requires `dotnet sln list` to equal the generated `*.csproj` files, and requires the Core assembly to exist. It also adds a class with a non-nullable `string` property that is never initialized and requires `error CS8618`, so the `nullable` warnings-as-errors setting is proven non-vacuous, and it re-runs `scripts/dotnet/list-implicit-using-type-names.cs` and requires the result to equal the adapter's reserved implicit-using list. It follows the [.NET SDK policy](#net-sdk-policy).
+
 ## CI workflows
 
 The repository currently contains three GitHub workflows:
 
-- `.github/workflows/continuous-integration.yml`: lint, typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smokes (in-memory and TypeORM) with `CODEGEN_REQUIRE_NPM_SMOKE=true`, and SonarCloud, on Node.js 22. A second job runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, since `npm test` drives Maven when it is installed.
+- `.github/workflows/continuous-integration.yml`: lint, typecheck, build, coverage, smoke families, Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, Maven reactor smoke, the NestJS golden smoke, the NestJS generated-project smokes (in-memory and TypeORM) with `CODEGEN_REQUIRE_NPM_SMOKE=true`, the .NET golden smoke and the .NET solution build smoke with `CODEGEN_REQUIRE_DOTNET_SMOKE=true` (the SDK is installed by `actions/setup-dotnet` from the golden `global.json`), and SonarCloud, on Node.js 22. A second job runs lint, typecheck, build and `npm test` on Node.js 24 with Java 25, since `npm test` drives Maven when it is installed.
 - `.github/workflows/java-multimodule-maven-smoke.yml`: focused generated Java multi-module Maven smoke with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`.
 - `.github/workflows/mutation-testing.yml`: scheduled and manual mutation testing.
 

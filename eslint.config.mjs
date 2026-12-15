@@ -30,7 +30,7 @@ const message = (what) => ({ message: what });
 // its source tree, its build output, or the `packages` directory itself.
 const relativeEscape = {
   regex:
-    "^(\\.\\./)+[^/]+/(src|dist)(/|$)|(^|/)packages/|(^|/)\\.\\./(core|adapter-java|adapter-nestjs|cli|template-engine-nunjucks|file-writer-node)(/|$)",
+    "^(\\.\\./)+[^/]+/(src|dist)(/|$)|(^|/)packages/|(^|/)\\.\\./(core|adapter-java|adapter-nestjs|adapter-dotnet|cli|template-engine-nunjucks|file-writer-node)(/|$)",
   message:
     "Relative imports must not escape the package; depend on the package name and declare it in package.json.",
 };
@@ -109,7 +109,7 @@ export default tseslint.config(
     rules: restrict({ paths: [...coreBase.paths, ...fsPaths], patterns: coreBase.patterns }),
   },
   {
-    files: ["packages/adapter-java/src/**/*.ts", "packages/adapter-nestjs/src/**/*.ts"],
+    files: ["packages/adapter-java/src/**/*.ts", "packages/adapter-nestjs/src/**/*.ts", "packages/adapter-dotnet/src/**/*.ts"],
     rules: adapterRules,
   },
   {

@@ -1,0 +1,291 @@
+import type { ApplicationModel, Entity } from "@corporate-code-generator/core";
+
+import {
+  isValidCSharpName,
+  toCSharpName,
+  toFeatureName,
+} from "../naming/CSharpNames.js";
+import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
+import { RECORD_MEMBER_NAMES, RESERVED_LAYOUT_SEGMENTS } from "../naming/ReservedNames.js";
+import {
+  DotNetModelValidationError,
+  type DotNetModelValidationIssue,
+} from "./DotNetModelValidationError.js";
+
+const APPLICATION_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+interface EntityNames {
+  readonly entity: Entity;
+  readonly index: number;
+  /** Absent when the entity name is not a valid C# type name. */
+  readonly typeName: string | undefined;
+}
+
+/**
+ * Rejects, with a coded error, every model the .NET Golden Path would turn into
+ * C# that does not compile or whose names would not resolve (ADR-102). Runs
+ * before any template renders, so a rejected model produces no file.
+ *
+ * Every issue is collected in model order and thrown once.
+ */
+export class DotNetModelValidator {
+  public validate(application: ApplicationModel): void {
+    const issues: DotNetModelValidationIssue[] = [];
+    const rootSegments = this.validateNamespace(application, issues);
+
+    this.validateApplicationName(application, issues);
+
+    const entities: readonly EntityNames[] = application.entities.map((entity, index) => ({
+      entity,
+      index,
+      typeName: isValidCSharpName(entity.name) ? toCSharpName(entity.name) : undefined,
+    }));
+
+    for (const names of entities) {
+      this.validateEntityName(names, entities, rootSegments, issues);
+      this.validateIdentifiers(names.entity, issues);
+      this.validateProperties(names, issues);
+    }
+
+    if (issues.length > 0) {
+      throw new DotNetModelValidationError(issues);
+    }
+  }
+
+  /** Returns the upper-cased root segments, or undefined when the root is absent or invalid. */
+  private validateNamespace(
+    application: ApplicationModel,
+    issues: DotNetModelValidationIssue[],
+  ): readonly string[] | undefined {
+    const path = "application.namespace";
+    const namespace = application.namespace;
+
+    if (namespace === undefined) {
+      issues.push({
+        code: "DOTNET001",
+        message:
+          "The .NET Golden Path requires 'application.namespace'; it is the root of every generated namespace, RootNamespace and AssemblyName.",
+        path,
+      });
+
+      return undefined;
+    }
+
+    const segments = namespace.split(".");
+    const invalid = segments.filter((segment) => !isValidCSharpName(segment));
+
+    for (const segment of invalid) {
+      issues.push({
+        code: "DOTNET002",
+        message:
+          `Namespace segment '${segment}' of '${namespace}' is not a valid C# identifier; a segment must start with an ASCII letter and contain only ASCII letters, digits and underscores.`,
+        path,
+      });
+    }
+
+    if (invalid.length > 0) return undefined;
+
+    const rootSegments = segments.map(toCSharpName);
+    const root = rootSegments.join(".");
+
+    for (const segment of rootSegments) {
+      const importedFrom = IMPLICIT_USING_TYPE_NAMES.get(segment);
+
+      if (importedFrom !== undefined) {
+        issues.push(this.implicitSegmentIssue(segment, importedFrom, `the root namespace '${root}'`, path));
+      }
+    }
+
+    return rootSegments;
+  }
+
+  private validateApplicationName(
+    application: ApplicationModel,
+    issues: DotNetModelValidationIssue[],
+  ): void {
+    const name = application.name;
+
+    if (!APPLICATION_NAME_PATTERN.test(name) || name.endsWith(".")) {
+      issues.push({
+        code: "DOTNET005",
+        message:
+          `Application name '${name}' cannot name the solution file; it must start with an ASCII letter or digit, contain only ASCII letters, digits, '.', '-' and '_', and not end with '.'.`,
+        path: "application.name",
+      });
+    }
+  }
+
+  private validateEntityName(
+    names: EntityNames,
+    all: readonly EntityNames[],
+    rootSegments: readonly string[] | undefined,
+    issues: DotNetModelValidationIssue[],
+  ): void {
+    const { entity, index, typeName } = names;
+    const path = `entities[${index}].name`;
+
+    if (typeName === undefined) {
+      issues.push({
+        code: "DOTNET006",
+        message:
+          `Entity name '${entity.name}' is not a valid C# type name; it must start with an ASCII letter and contain only ASCII letters, digits and underscores.`,
+        path,
+      });
+
+      return;
+    }
+
+    const collision = (segment: string, origin: string): DotNetModelValidationIssue => ({
+      code: "DOTNET003",
+      message:
+        `Entity '${entity.name}' has the C# type name '${typeName}', which is also the namespace segment '${segment}' of ${origin}; the type's simple name would resolve to the namespace.`,
+      path,
+    });
+
+    if (rootSegments?.includes(typeName) === true) {
+      issues.push(collision(typeName, `the root namespace '${rootSegments.join(".")}'`));
+    }
+
+    if (RESERVED_LAYOUT_SEGMENTS.includes(typeName)) {
+      issues.push(collision(typeName, "the generated project layout"));
+    }
+
+    for (const other of all) {
+      if (other.index !== index && other.typeName !== undefined && toFeatureName(other.typeName) === typeName) {
+        issues.push(collision(typeName, `entity '${other.entity.name}'`));
+      }
+    }
+
+    const featureName = toFeatureName(typeName);
+    const featureImportedFrom = IMPLICIT_USING_TYPE_NAMES.get(featureName);
+
+    if (featureImportedFrom !== undefined) {
+      issues.push(this.implicitSegmentIssue(featureName, featureImportedFrom, `entity '${entity.name}'`, path));
+    }
+
+    const importedFrom = IMPLICIT_USING_TYPE_NAMES.get(typeName);
+
+    if (importedFrom !== undefined) {
+      issues.push({
+        code: "DOTNET007",
+        message:
+          `Entity '${entity.name}' has the C# type name '${typeName}', which is also imported implicitly from '${importedFrom}' (ImplicitUsings); consuming code would find '${typeName}' ambiguous.`,
+        path,
+      });
+    }
+
+    const earlier = all.find(
+      (other) =>
+        other.index < index &&
+        other.typeName !== undefined &&
+        other.typeName.toLowerCase() === typeName.toLowerCase(),
+    );
+
+    if (earlier?.typeName !== undefined) {
+      issues.push({
+        code: "DOTNET008",
+        message:
+          `Entity '${entity.name}' has the C# type name '${typeName}', which differs only in letter case from '${earlier.typeName}' of entity '${earlier.entity.name}'; their files would collide on case-insensitive file systems.`,
+        path,
+      });
+    }
+  }
+
+  private implicitSegmentIssue(
+    segment: string,
+    importedFrom: string,
+    origin: string,
+    path: string,
+  ): DotNetModelValidationIssue {
+    return {
+      code: "DOTNET004",
+      message:
+        `Namespace segment '${segment}' of ${origin} is also the type '${importedFrom}.${segment}' imported implicitly; code inside that namespace could not refer to that type by its simple name.`,
+      path,
+    };
+  }
+
+  private validateIdentifiers(
+    entity: Entity,
+    issues: DotNetModelValidationIssue[],
+  ): void {
+    const identifiers = entity.attributes.filter((attribute) => attribute.identifier);
+    const path = `entities.${entity.name}.attributes`;
+
+    if (identifiers.length === 0) {
+      issues.push({
+        code: "DOTNET009",
+        message:
+          `Entity '${entity.name}' has no identifier attribute; the .NET Golden Path requires exactly one attribute with 'identifier: true'.`,
+        path,
+      });
+    }
+
+    if (identifiers.length > 1) {
+      const listed = identifiers.map((attribute) => attribute.name).join(", ");
+
+      issues.push({
+        code: "DOTNET010",
+        message:
+          `Entity '${entity.name}' has more than one identifier attribute (${listed}); the .NET Golden Path requires exactly one.`,
+        path,
+      });
+    }
+  }
+
+  private validateProperties(
+    names: EntityNames,
+    issues: DotNetModelValidationIssue[],
+  ): void {
+    const { entity, typeName } = names;
+    const seen = new Map<string, string>();
+
+    entity.attributes.forEach((attribute, index) => {
+      const path = `entities.${entity.name}.attributes[${index}].name`;
+
+      if (!isValidCSharpName(attribute.name)) {
+        issues.push({
+          code: "DOTNET011",
+          message:
+            `Attribute '${attribute.name}' of entity '${entity.name}' is not a valid C# property name; it must start with an ASCII letter and contain only ASCII letters, digits and underscores.`,
+          path,
+        });
+
+        return;
+      }
+
+      const property = toCSharpName(attribute.name);
+
+      if (property === typeName) {
+        issues.push({
+          code: "DOTNET012",
+          message:
+            `Attribute '${attribute.name}' of entity '${entity.name}' becomes property '${property}', which is the record's own type name; C# does not allow a member named like its enclosing type.`,
+          path,
+        });
+      }
+
+      if (RECORD_MEMBER_NAMES.includes(property)) {
+        issues.push({
+          code: "DOTNET013",
+          message:
+            `Attribute '${attribute.name}' of entity '${entity.name}' becomes property '${property}', which a C# record already declares or inherits.`,
+          path,
+        });
+      }
+
+      const first = seen.get(property);
+
+      if (first === undefined) {
+        seen.set(property, attribute.name);
+      } else {
+        issues.push({
+          code: "DOTNET014",
+          message:
+            `Attributes '${first}' and '${attribute.name}' of entity '${entity.name}' both become property '${property}'.`,
+          path,
+        });
+      }
+    });
+  }
+}

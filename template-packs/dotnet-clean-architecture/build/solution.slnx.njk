@@ -1,0 +1,13 @@
+<Solution>
+{%- for folder in folders %}
+{%- if folder.projects.length %}
+  <Folder Name="{{ folder.name }}">
+{%- for project in folder.projects %}
+    <Project Path="{{ project }}" />
+{%- endfor %}
+  </Folder>
+{%- else %}
+  <Folder Name="{{ folder.name }}" />
+{%- endif %}
+{%- endfor %}
+</Solution>

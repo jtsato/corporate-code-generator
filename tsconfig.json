@@ -36,6 +36,9 @@
       "path": "./packages/adapter-nestjs"
     },
     {
+      "path": "./packages/adapter-dotnet"
+    },
+    {
       "path": "./packages/template-engine-nunjucks"
     },
     {

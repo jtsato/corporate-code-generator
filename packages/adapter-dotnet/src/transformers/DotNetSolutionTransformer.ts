@@ -1,0 +1,58 @@
+import type {
+  DotNetSolutionFolderTemplateModel,
+  DotNetSolutionTemplateModel,
+} from "../model/DotNetTemplateModels.js";
+
+/**
+ * The solution lists exactly the projects of the selected modules, so a module
+ * the user did not select never appears in a solution that could not build it.
+ * `build` owns solution-level files only.
+ */
+const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
+  build: [],
+  core: ["src/main/Core/Core.csproj"],
+};
+
+function ordinal(left: string, right: string): number {
+  if (left < right) return -1;
+
+  return left > right ? 1 : 0;
+}
+
+export class DotNetSolutionTransformer {
+  public transform(moduleIds: readonly string[]): DotNetSolutionTemplateModel {
+    const projectsByFolder = new Map<string, Set<string>>();
+
+    for (const project of this.projectsOf(moduleIds)) {
+      const segments = project.split("/");
+      // A project file sits in its own directory; the solution folder is the one above.
+      const folderSegments = segments.slice(0, -2);
+
+      folderSegments.forEach((_, index) => {
+        const name = `/${folderSegments.slice(0, index + 1).join("/")}/`;
+
+        if (!projectsByFolder.has(name)) projectsByFolder.set(name, new Set());
+      });
+
+      projectsByFolder.get(`/${folderSegments.join("/")}/`)?.add(project);
+    }
+
+    const folders: DotNetSolutionFolderTemplateModel[] = [...projectsByFolder.entries()]
+      .map(([name, projects]) => ({ name, projects: [...projects].sort(ordinal) }))
+      .sort((left, right) => ordinal(left.name, right.name));
+
+    return { folders };
+  }
+
+  private projectsOf(moduleIds: readonly string[]): readonly string[] {
+    return moduleIds.flatMap((moduleId) => {
+      const projects = PROJECTS_BY_MODULE[moduleId];
+
+      if (projects === undefined) {
+        throw new Error(`Module '${moduleId}' has no solution projects declared by the .NET adapter.`);
+      }
+
+      return projects;
+    });
+  }
+}

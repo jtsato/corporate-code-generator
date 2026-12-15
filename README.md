@@ -23,6 +23,7 @@ AI can assist development of the generator, models, tests, templates, and docume
 - `java-spring-clean`: single-module Java/Spring Clean Architecture scaffold.
 - `java-spring-clean-multimodule`: multi-module Java/Spring Clean Architecture scaffold with build, core, REST entrypoint, database infrastructure, and configuration modules.
 - `nestjs-clean-architecture`: TypeScript/NestJS Clean Architecture scaffold with build, core, persistence infrastructure, web-api, and bootstrap modules.
+- `dotnet-clean-architecture`: C#/.NET Clean Architecture solution skeleton with build and core modules (solution, build files and one framework-free record per entity). It builds but is not a runnable application until milestone 8.5.
 
 For measured profile versions, module selections, artifact counts, implemented runtime capabilities, scripts, smoke files, and CI state, see [Current State](docs/project/CURRENT-STATE.md).
 
@@ -86,6 +87,7 @@ These gaps are tracked in the [Roadmap](ROADMAP.md); the reference architecture 
 - Node.js 22.13 or later (required by the ESLint 10 and Vitest 5 development toolchain).
 - npm.
 - Java and Maven only when running generated Java or Maven smoke validations.
+- A .NET 10 SDK in the band pinned by the generated `global.json` (see [Current State](docs/project/CURRENT-STATE.md)), only for the .NET build smoke.
 
 Install dependencies from the repository root:
 
