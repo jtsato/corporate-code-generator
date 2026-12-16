@@ -139,26 +139,26 @@ Current versions, artifact counts, measured dry-run results, script inventory, s
 
 ## Required multi-agent workflow
 
-For non-trivial development tasks, the primary coordinator must explicitly use these roles by name:
+For non-trivial development tasks, the primary coordinator uses these roles by name:
 
-- `tech_lead`: architecture, design, scope, and final technical judgment.
-- `developer_a`: implementation driver.
-- `developer_b` or repository-defined navigator/quality role when available: reasoning review, risks, regressions, and edge cases.
-- `qa_engineer` or repository-defined quality-assurance role when available: independent validation.
+- The primary coordinator: frames the task, approves the design, verifies the result independently, and owns the final technical judgment.
+- `developer_a`: designs and implements the approved task in one continuous context.
+- `tech_lead` (on demand): architecture review for tasks with a real architectural trade-off, or when the user asks.
+- `qa_engineer` or `quality_assurance` (on demand): independent review of the diff, goldens, and counts for high-risk tasks, or after a CI failure that points at the change.
 
 The required flow is:
 
-1. Analyze the task and repository.
-2. Produce a plan and objective acceptance criteria.
-3. Delegate implementation to `developer_a`.
-4. Delegate navigation/review to `developer_b` when configured for the active workflow.
+1. The coordinator analyzes the task and gives `developer_a` a short brief: goal, relevant documents and precedents, and hard constraints.
+2. `developer_a` probes the unknowns natively, writes a compact design with objective acceptance criteria and measured counts, and stops for approval.
+3. The coordinator reviews the design against the repository, corrects or approves it, and escalates genuine trade-offs to the user or to `tech_lead`.
+4. `developer_a` implements the approved design in the same context and runs every required quality gate once.
 5. Avoid simultaneous edits to the same file.
-6. Consolidate and review the complete diff.
-7. Delegate independent validation to `qa_engineer` or `quality_assurance`.
-8. Address rejected findings and rerun validation.
+6. The coordinator verifies independently without rerunning every gate: scope and protected files, template invariants, goldens regenerated from the CLI, dry-run counts, the test suite, and the documentation.
+7. When the task is high-risk, delegate independent review to `qa_engineer` or `quality_assurance`, address rejected findings, and rerun the affected validation.
+8. After integration, CI is the independent full validation; a CI failure is investigated and fixed forward.
 9. Present an evidence-based consolidated report.
 
-Project-local agent files, when configured, are under `.codex/agents/`. Custom agents must not spawn or delegate to other agents.
+Project-local agent files, when configured, are under `.codex/agents/` and `.claude/agents/`. Custom agents must not spawn or delegate to other agents.
 
 ## AI policy
 
