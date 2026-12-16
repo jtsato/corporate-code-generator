@@ -34,6 +34,17 @@ export {
   requiredMessageKey,
 } from "./rules/CoreMessageRules.js";
 
+export {
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+  catalogOf,
+  commonMessages,
+  notFoundText,
+  requiredText,
+} from "./rules/LocalizationRules.js";
+
+export type { LocalizationEntity, LocalizedMessage, SupportedLocale } from "./rules/LocalizationRules.js";
+
 export { REGISTRATION_METHOD } from "./rules/RegistrationRules.js";
 
 export {
@@ -47,6 +58,7 @@ export { alreadyExistsMessage } from "./rules/PersistenceMessageRules.js";
 
 export {
   INTERNAL_SERVER_ERROR_MESSAGE,
+  INTERNAL_SERVER_ERROR_MESSAGE_KEY,
   INVALID_VALUE_DEFAULT_MESSAGE,
   INVALID_VALUE_MESSAGE_KEY,
   UNHANDLED_EXCEPTION_LOG_MESSAGE,
@@ -106,7 +118,12 @@ export type {
   DotNetEntityWebTemplateModel,
   DotNetIdentifierParserTemplateModel,
   DotNetIdentifierTemplateModel,
+  DotNetEntityLocalizedTemplateModel,
   DotNetInitializerTemplateModel,
+  DotNetLocaleCatalogTemplateModel,
+  DotNetLocaleTemplateModel,
+  DotNetLocalizationTemplateModel,
+  DotNetLocalizedEntryTemplateModel,
   DotNetMalformedIdentifierTestTemplateModel,
   DotNetMissingValueTestTemplateModel,
   DotNetPropertyTemplateModel,

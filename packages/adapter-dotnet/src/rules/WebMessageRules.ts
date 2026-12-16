@@ -9,6 +9,9 @@ export const INVALID_VALUE_MESSAGE_KEY = "common.error.invalid-value";
 /** Reported for a field whose value is of the wrong type or format, and for a malformed identifier. */
 export const INVALID_VALUE_DEFAULT_MESSAGE = "Invalid value.";
 
+/** The key of the 500 response's message, so that the response can be localized like any other. */
+export const INTERNAL_SERVER_ERROR_MESSAGE_KEY = "common.error.internal-server-error";
+
 /** The message of the 500 response; the exception that caused it is only logged. */
 export const INTERNAL_SERVER_ERROR_MESSAGE = "Internal server error.";
 

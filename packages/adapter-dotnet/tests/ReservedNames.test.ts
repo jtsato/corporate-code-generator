@@ -13,8 +13,8 @@ import { WEB_API_TYPE_NAMES } from "../src/naming/WebApiTypeNames.js";
 
 describe("ReservedNames", () => {
   it("lists the namespace segments the generated layout owns", () => {
-    expect(RESERVED_LAYOUT_SEGMENTS).toHaveLength(20);
-    expect(RESERVED_LAYOUT_SEGMENTS).toEqual(expect.arrayContaining(["Core", "Commons", "Commands", "UseCases", "UnitTest"]));
+    expect(RESERVED_LAYOUT_SEGMENTS).toHaveLength(21);
+    expect(RESERVED_LAYOUT_SEGMENTS).toEqual(expect.arrayContaining(["Core", "Commons", "Commands", "UseCases", "UnitTest", "Localization"]));
   });
 
   it("lists the members every record declares or inherits", () => {
@@ -42,6 +42,8 @@ describe("ReservedNames", () => {
       ["FilterValueKind", "EntryPoint.WebApi.Commons.Presenters"],
       ["FilterFieldDefinition", "EntryPoint.WebApi.Commons.Presenters"],
       ["FilterParser", "EntryPoint.WebApi.Commons.Presenters"],
+      ["LocaleNegotiation", "EntryPoint.WebApi.Commons.Localization"],
+      ["MessageCatalog", "EntryPoint.WebApi.Commons.Localization"],
       ["WebApiTestHost", "IntegrationTest.EntryPoint.WebApi.Commons"],
       ["SelfRegisteredExtensions", "UnitTest.Core"],
     ]);
@@ -57,6 +59,8 @@ describe("ReservedNames", () => {
       "FilterFieldDefinition",
       "FilterValueKind",
       "FilterParser",
+      "LocaleNegotiation",
+      "MessageCatalog",
       "InMemoryFilter",
       "Slot",
     ];

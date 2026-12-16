@@ -179,6 +179,19 @@ export interface DotNetEntityWebTemplateModel {
   readonly invalidValueMessage: string;
   /** The message every validation failure carries, which the response repeats. */
   readonly invalidRequestMessage: string;
+  /** What the same failures say in the non-default locale the generated tests exercise (ADR-109). */
+  readonly localized: DotNetEntityLocalizedTemplateModel;
+}
+
+export interface DotNetEntityLocalizedTemplateModel {
+  /** The locale tag the texts below are in. */
+  readonly tag: string;
+  readonly invalidRequestMessage: string;
+  readonly notFoundMessage: string;
+  /** C# string literals, comma-separated, each `<field>|<message>`: what a request with no values is rejected with. */
+  readonly missingFields: string;
+  /** The text of the size-above-the-maximum violation. */
+  readonly pageSizeTooLargeMessage: string;
 }
 
 /** A key and its default text; never a value from a request. */
@@ -355,10 +368,45 @@ export interface DotNetWebApiNamespacesTemplateModel {
   readonly testPresenters: string;
   /** Namespace of the shared Core filter types. */
   readonly coreFilters: string;
+  /** Namespace of the locale negotiation and the message catalog. */
+  readonly localization: string;
+  readonly testLocalization: string;
+}
+
+export interface DotNetLocaleTemplateModel {
+  /** The locale tag, as `Content-Language` carries it. */
+  readonly tag: string;
+  /** The primary subtag a requested tag is collapsed to. */
+  readonly language: string;
+}
+
+export interface DotNetLocalizedEntryTemplateModel {
+  readonly key: string;
+  readonly text: string;
+}
+
+export interface DotNetLocaleCatalogTemplateModel {
+  readonly tag: string;
+  readonly entries: readonly DotNetLocalizedEntryTemplateModel[];
+}
+
+export interface DotNetLocalizationTemplateModel {
+  readonly defaultLocale: string;
+  readonly locales: readonly DotNetLocaleTemplateModel[];
+  readonly catalogs: readonly DotNetLocaleCatalogTemplateModel[];
+  /** The locale the generated tests request besides the default one. */
+  readonly testLocale: string;
+  /** A catalog key every locale has, and the text it has in the test locale. */
+  readonly sampleKey: string;
+  readonly sampleText: string;
+  /** What the 500 response says in the test locale. */
+  readonly testInternalServerErrorMessage: string;
 }
 
 export interface DotNetWebApiTemplateModel {
   readonly namespaces: DotNetWebApiNamespacesTemplateModel;
+  readonly localization: DotNetLocalizationTemplateModel;
+  readonly internalServerErrorMessageKey: string;
   readonly invalidValueMessageKey: string;
   readonly invalidValueMessage: string;
   readonly internalServerErrorMessage: string;

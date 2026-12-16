@@ -54,8 +54,8 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 18, infra-persistence 22, web-api 25 and Bootstrap 4 tests. */
-const WALLET_TEST_COUNT = 69;
+/** The whole wallet profile: Core 18, infra-persistence 22, web-api 54 and Bootstrap 4 tests. */
+const WALLET_TEST_COUNT = 98;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -115,10 +115,13 @@ async function prepare(root: string): Promise<boolean> {
   return true;
 }
 
-async function postWallet(running: GeneratedServer, body: string): Promise<Response> {
+async function postWallet(running: GeneratedServer, body: string, acceptLanguage?: string): Promise<Response> {
   return await fetch(`${running.baseUrl}/wallets`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(acceptLanguage === undefined ? {} : { "accept-language": acceptLanguage }),
+    },
     body,
   });
 }
@@ -345,6 +348,90 @@ describe(".NET generated project smoke test", () => {
         fields: [{ name, message }],
       });
       expect(text, query).not.toContain(echo);
+    }
+  }, 30_000);
+
+  it("answers in Brazilian Portuguese, with the language header, to a client that asks for it", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const portuguese = { "accept-language": "pt-BR" };
+
+    const empty = await postWallet(running, "{}", "pt-BR");
+    expect(empty.status, running.output()).toBe(400);
+    expect(empty.headers.get("content-language")).toBe("pt-BR");
+    expect((await empty.json()) as ErrorBody).toEqual({
+      code: 400,
+      message: "Requisição inválida.",
+      fields: [
+        { name: "id", message: "Identificador é obrigatório." },
+        { name: "balance", message: "O campo Balance é obrigatório." },
+      ],
+    });
+
+    const missing = await fetch(`${running.baseUrl}/wallets/${randomUUID()}`, { headers: portuguese });
+    expect(missing.status, running.output()).toBe(404);
+    expect(missing.headers.get("content-language")).toBe("pt-BR");
+    expect(await missing.json()).toEqual({ code: 404, message: "Recurso Wallet não encontrado.", fields: [] });
+
+    const rejectedRoute = await fetch(`${running.baseUrl}/wallets/not-a-uuid`, { headers: portuguese });
+    expect(rejectedRoute.status, running.output()).toBe(400);
+    expect(((await rejectedRoute.json()) as ErrorBody).fields).toEqual([{ name: "id", message: "Valor inválido." }]);
+
+    for (const [query, name, message] of [
+      ["page=-1", "page", "O índice da página deve ser maior ou igual a zero."],
+      ["size=0", "size", "O tamanho da página deve ser maior que zero."],
+      ["size=101", "size", "O tamanho da página deve ser menor ou igual a 100."],
+      ["filter=rejected-value", "filter[0]", "O formato do filtro é inválido."],
+    ] as const) {
+      const response = await fetch(`${running.baseUrl}/wallets?${query}`, { headers: portuguese });
+      expect(response.status, `${query}\n${running.output()}`).toBe(400);
+      expect(response.headers.get("content-language"), query).toBe("pt-BR");
+      expect((await response.json()) as ErrorBody, query).toEqual({
+        code: 400,
+        message: "Requisição inválida.",
+        fields: [{ name, message }],
+      });
+    }
+  }, 30_000);
+
+  it("picks the supported language by quality, answers an internal error in it and collapses a regional tag", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+
+    const weighted = await fetch(`${running.baseUrl}/wallets/${randomUUID()}`, { headers: { "accept-language": "de;q=1.0, pt;q=0.1" } });
+    expect(weighted.status, running.output()).toBe(404);
+    expect(weighted.headers.get("content-language")).toBe("pt-BR");
+    expect(await weighted.json()).toEqual({ code: 404, message: "Recurso Wallet não encontrado.", fields: [] });
+
+    const regional = await fetch(`${running.baseUrl}/wallets/${randomUUID()}`, { headers: { "accept-language": "pt-PT" } });
+    expect(regional.headers.get("content-language")).toBe("pt-BR");
+    await regional.text();
+
+    const body = JSON.stringify({ id: randomUUID(), balance: 11 });
+    const first = await postWallet(running, body);
+    expect(first.status, running.output()).toBe(201);
+    await first.text();
+
+    const duplicate = await postWallet(running, body, "pt");
+    expect(duplicate.status, running.output()).toBe(500);
+    expect(duplicate.headers.get("content-language")).toBe("pt-BR");
+    expect(await duplicate.json()).toEqual({ code: 500, message: "Erro interno do servidor.", fields: [] });
+  }, 30_000);
+
+  it("falls back to English for an unsupported, malformed or absent language and never echoes the tag", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+
+    for (const acceptLanguage of ["fr-FR", "xx-SECRET", "pt;q=high", "pt;q=0", "*", undefined]) {
+      const response = await fetch(`${running.baseUrl}/wallets/${randomUUID()}`, {
+        headers: acceptLanguage === undefined ? {} : { "accept-language": acceptLanguage },
+      });
+      const text = await response.text();
+      expect(response.status, `${String(acceptLanguage)}\n${running.output()}`).toBe(404);
+      expect(response.headers.get("content-language"), String(acceptLanguage)).toBe("en");
+      expect(JSON.parse(text), String(acceptLanguage)).toEqual({ code: 404, message: "Wallet was not found.", fields: [] });
+      expect(text).not.toContain("SECRET");
+      expect(response.headers.get("vary")).toBeNull();
     }
   }, 30_000);
 

@@ -242,6 +242,14 @@ templates:
     module: web-api
     template: web-api/commons/presenters/filter-parser.cs.njk
     output: src/main/EntryPoint.WebApi/Commons/Presenters/FilterParser.cs
+  - id: web-api-locale-negotiation
+    module: web-api
+    template: web-api/commons/localization/locale-negotiation.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Localization/LocaleNegotiation.cs
+  - id: web-api-message-catalog
+    module: web-api
+    template: web-api/commons/localization/message-catalog.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Localization/MessageCatalog.cs
   - id: web-api-create-request
     module: web-api
     template: web-api/domains/models/create-request.cs.njk
@@ -282,6 +290,14 @@ templates:
     module: web-api
     template: web-api/test/commons/presenters/date-time-offset-json-converter-tests.cs.njk
     output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverterTests.cs
+  - id: web-api-locale-negotiation-test
+    module: web-api
+    template: web-api/test/commons/localization/locale-negotiation-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/Localization/LocaleNegotiationTests.cs
+  - id: web-api-message-catalog-test
+    module: web-api
+    template: web-api/test/commons/localization/message-catalog-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/Localization/MessageCatalogTests.cs
   - id: web-api-create-endpoint-test
     module: web-api
     template: web-api/test/domains/entrypoints/create-endpoint-tests.cs.njk

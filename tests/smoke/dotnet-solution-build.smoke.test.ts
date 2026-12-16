@@ -85,22 +85,29 @@ const BOOTSTRAP_SHARED_TESTS = 1;
 /** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1) and the page after creating one (1). */
 const BOOTSTRAP_TESTS_PER_ENTITY = 3;
 
-/** The shared web API tests: the exception handler (1), the date time offset converter (3) and the health endpoints (2). */
-const WEB_API_SHARED_TESTS = 6;
+/**
+ * The shared web API tests: the exception handler (4: the 500 without details and
+ * three localized ones), the date time offset converter (3), the health endpoints
+ * (2), the locale negotiation (18: 17 header rows and the hostile headers) and
+ * the message catalog (5).
+ */
+const WEB_API_SHARED_TESTS = 4 + 3 + 2 + 18 + 5;
 
 /**
  * Per entity, the web API tests: create (4: created with its location, missing
- * values, a value of the wrong type, malformed JSON), get-by-id (2: found, not
- * found), plus one for a malformed identifier when the identifier is not a string,
- * and get-page (9 fixed: the envelope, the defaults, the page and size, repeated
+ * values, a value of the wrong type, malformed JSON), plus one for the missing
+ * values in the localized texts, get-by-id (2: found, not found), plus one for the
+ * localized not-found text and one for a malformed identifier when the identifier
+ * is not a string, and get-page (9 fixed: the envelope, the defaults, the page and size, repeated
  * and `in` filters, an invalid page, a size above the maximum, a malformed filter,
  * an unsupported field, a disallowed operator; one equality filter per attribute;
- * and one wrong-type value when the identifier is not a string).
+ * one wrong-type value when the identifier is not a string; and one for a size
+ * above the maximum in the localized texts).
  */
 function webApiTestsPerEntity(identifierType: string, attributeCount: number): number {
   const nonString = identifierType === "string" ? 0 : 1;
 
-  return 4 + 2 + nonString + 9 + attributeCount + nonString;
+  return 4 + 1 + 2 + 1 + nonString + 9 + attributeCount + nonString + 1;
 }
 
 /** The tests of one module for the wallet example, which has one entity with a uuid identifier. */
@@ -459,7 +466,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(180);
+    expect(PRIMITIVES_TEST_COUNT).toBe(215);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

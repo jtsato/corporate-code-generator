@@ -132,6 +132,26 @@ public sealed class GetWalletPageEndpointTests
     }
 
     [Fact]
+    public async Task RejectsASizeAboveTheMaximumInTheRequestedLocale()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
+
+        using var response = await host.Client.GetAsync($"/wallets?size={PageRequest.MaxSize + 1}", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("pt-BR", Assert.Single(response.Content.Headers.ContentLanguage));
+        using var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Requisição inválida.", body.RootElement.GetProperty("message").GetString());
+        var field = Assert.Single(body.RootElement.GetProperty("fields").EnumerateArray());
+        Assert.Equal("size", field.GetProperty("name").GetString());
+        Assert.Equal("O tamanho da página deve ser menor ou igual a 100.", field.GetProperty("message").GetString());
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
     public async Task RejectsAMalformedFilterWithoutEchoingIt()
     {
         var gateway = new FakeWalletGateway();

@@ -43,6 +43,21 @@ public sealed class GetWalletByIdEndpointTests
     }
 
     [Fact]
+    public async Task ReturnsNotFoundInTheRequestedLocale()
+    {
+        await using var host = await StartAsync(new FakeWalletGateway());
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
+
+        using var response = await host.Client.GetAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+
+        Assert.Equal(404, (int)response.StatusCode);
+        Assert.Equal("pt-BR", Assert.Single(response.Content.Headers.ContentLanguage));
+        using var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Recurso Wallet não encontrado.", body.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task RejectsAMalformedIdentifierWithoutEchoingIt()
     {
         await using var host = await StartAsync(new FakeWalletGateway());
