@@ -1,0 +1,10 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+
+namespace {{ namespaces.gateways }};
+
+public interface {{ names.getPageGateway }}
+{
+    Task<PageResult<{{ typeName }}>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken);
+}

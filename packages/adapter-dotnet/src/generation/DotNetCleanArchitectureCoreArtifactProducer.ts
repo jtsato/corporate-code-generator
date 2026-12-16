@@ -12,6 +12,21 @@ import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationT
 /** Where UnitTest.Core finds Core, relative to its own project file. */
 const CORE_PROJECT_REFERENCE = "../../main/Core/Core.csproj";
 
+/** The shared Core files of the paging and filter contracts, in producer order. */
+const SHARED_CORE_TEMPLATE_IDS: readonly string[] = [
+  "core-page-request",
+  "core-page-result",
+  "core-filter-operator",
+  "core-filter-condition",
+  "core-filter-expression",
+];
+
+/** The shared UnitTest.Core files, in producer order. */
+const SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
+  "core-page-request-test",
+  "core-page-result-test",
+];
+
 /** The Core files of one entity, in producer order: template id and generated class name. */
 const ENTITY_CORE_FILES: readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[] = [
   ["core-domain-model", (entity) => entity.typeName],
@@ -25,12 +40,18 @@ const ENTITY_CORE_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-create-use-case", (entity) => entity.names.createUseCase],
   ["core-get-by-id-use-case-interface", (entity) => entity.names.getByIdUseCaseInterface],
   ["core-get-by-id-use-case", (entity) => entity.names.getByIdUseCase],
+  ["core-get-page-query", (entity) => entity.names.getPageQuery],
+  ["core-get-page-query-validator", (entity) => entity.names.getPageQueryValidator],
+  ["core-get-page-gateway", (entity) => entity.names.getPageGateway],
+  ["core-get-page-use-case-interface", (entity) => entity.names.getPageUseCaseInterface],
+  ["core-get-page-use-case", (entity) => entity.names.getPageUseCase],
 ];
 
 /** The UnitTest.Core files of one entity, in producer order. */
 const ENTITY_TEST_FILES: readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[] = [
   ["core-create-use-case-test", (entity) => entity.names.createUseCaseTests],
   ["core-get-by-id-use-case-test", (entity) => entity.names.getByIdUseCaseTests],
+  ["core-get-page-use-case-test", (entity) => entity.names.getPageUseCaseTests],
 ];
 
 export class DotNetCleanArchitectureCoreArtifactProducer
@@ -54,6 +75,8 @@ export class DotNetCleanArchitectureCoreArtifactProducer
       validationMessageKey: VALIDATION_MESSAGE_KEY,
       validationDefaultMessage: VALIDATION_DEFAULT_MESSAGE,
     };
+    const sharedInvocations = (templateIds: readonly string[]): readonly TemplateInvocation[] =>
+      templateIds.map((templateId) => ({ templateId, model: application.core, outputVariables: {} }));
     const entityInvocations = (
       files: typeof ENTITY_CORE_FILES,
     ): readonly TemplateInvocation[] =>
@@ -74,6 +97,7 @@ export class DotNetCleanArchitectureCoreArtifactProducer
       { templateId: "core-field-violation", model: commonsModel, outputVariables: {} },
       { templateId: "core-validation-exception", model: commonsModel, outputVariables: {} },
       { templateId: "core-not-found-exception", model: commonsModel, outputVariables: {} },
+      ...sharedInvocations(SHARED_CORE_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_CORE_FILES),
       {
         templateId: "core-unit-test-project",
@@ -85,6 +109,7 @@ export class DotNetCleanArchitectureCoreArtifactProducer
         },
         outputVariables: {},
       },
+      ...sharedInvocations(SHARED_TEST_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_TEST_FILES),
     ];
   }

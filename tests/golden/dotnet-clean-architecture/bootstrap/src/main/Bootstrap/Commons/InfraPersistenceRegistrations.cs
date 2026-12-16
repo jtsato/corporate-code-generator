@@ -13,6 +13,7 @@ public static class InfraPersistenceRegistrations
         services.AddSingleton<WalletRepository>();
         services.AddSingleton<ICreateWalletGateway, CreateWalletProvider>();
         services.AddSingleton<IGetWalletByIdGateway, GetWalletByIdProvider>();
+        services.AddSingleton<IGetWalletPageGateway, GetWalletPageProvider>();
 
         return services;
     }

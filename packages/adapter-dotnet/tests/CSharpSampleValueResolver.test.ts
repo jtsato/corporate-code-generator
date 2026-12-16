@@ -18,6 +18,27 @@ describe("CSharpSampleValueResolver", () => {
     expect(new CSharpSampleValueResolver().resolve(type)).toBe(expected);
   });
 
+  it.each<[PrimitiveType, string]>([
+    ["string", "\"sample-2\""],
+    ["boolean", "false"],
+    ["int32", "2"],
+    ["int64", "2L"],
+    ["decimal", "2.5m"],
+    ["uuid", "new Guid(\"00000000-0000-4000-8000-000000000002\")"],
+    ["date", "new DateOnly(2025, 1, 2)"],
+    ["datetime", "new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero)"],
+  ])("gives %s the second fixed literal %s", (type, expected) => {
+    expect(new CSharpSampleValueResolver().resolveSecond(type)).toBe(expected);
+  });
+
+  it("gives every primitive type a second literal that differs from the first", () => {
+    const resolver = new CSharpSampleValueResolver();
+
+    for (const type of primitiveTypes) {
+      expect(resolver.resolveSecond(type), type).not.toBe(resolver.resolve(type));
+    }
+  });
+
   it("covers every primitive type the model schema accepts", () => {
     const resolver = new CSharpSampleValueResolver();
 

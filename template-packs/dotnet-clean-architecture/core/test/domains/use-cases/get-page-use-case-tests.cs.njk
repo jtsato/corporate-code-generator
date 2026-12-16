@@ -1,0 +1,134 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.getPageUseCaseTests }}
+{
+    [Fact]
+    public async Task ReturnsThePageTheGatewayProducedForTheRequestedPageAndFilter()
+    {
+        var entity = new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        var expected = new PageResult<{{ typeName }}>([entity], 2, 5, 11);
+        var gateway = new {{ names.getPageGatewayFake }}(expected);
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var filter = new FilterExpression([new FilterCondition("{{ page.sample.field }}", FilterOperator.Equal, [{{ page.sample.value }}])]);
+        var query = new {{ names.getPageQuery }} { Page = 2, Size = 5, Filter = filter };
+
+        var result = await useCase.ExecuteAsync(query, cancellationToken);
+
+        Assert.Same(expected, result);
+        Assert.Equal([new PageRequest(2, 5)], gateway.ReceivedPages);
+        Assert.Same(filter, Assert.Single(gateway.ReceivedFilters));
+        Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
+    }
+
+    [Fact]
+    public async Task AppliesTheDefaultPageAndSizeAndAnEmptyFilter()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+
+        await useCase.ExecuteAsync(new {{ names.getPageQuery }}(), TestContext.Current.CancellationToken);
+
+        Assert.Equal([new PageRequest(PageRequest.DefaultPage, PageRequest.DefaultSize)], gateway.ReceivedPages);
+        Assert.Same(FilterExpression.Empty, Assert.Single(gateway.ReceivedFilters));
+    }
+
+    [Fact]
+    public async Task RejectsAnInvalidPageAndSizeWithoutCallingTheGateway()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var query = new {{ names.getPageQuery }} { Page = -1, Size = PageRequest.MaxSize + 1 };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(query, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal([
+            new FieldViolation("{{ page.paging.pageInvalid.field }}", "{{ page.paging.pageInvalid.key }}", "{{ page.paging.pageInvalid.message }}"),
+            new FieldViolation("{{ page.paging.sizeTooLarge.field }}", "{{ page.paging.sizeTooLarge.key }}", "{{ page.paging.sizeTooLarge.message }}"),
+        ], exception.Violations);
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task RejectsAFilterOnAFieldTheEntityDoesNotHaveByItsPosition()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var filter = new FilterExpression([
+            new FilterCondition("{{ page.sample.field }}", FilterOperator.IsNotNull, []),
+            new FilterCondition("rejected-field", FilterOperator.IsNull, []),
+        ]);
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(new {{ names.getPageQuery }} { Filter = filter }, TestContext.Current.CancellationToken));
+
+        Assert.Equal([new FieldViolation("filter[1]", "{{ page.unsupportedFilterField.key }}", "{{ page.unsupportedFilterField.message }}")], exception.Violations);
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task ReportsPagingAndFilterViolationsTogether()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var filter = new FilterExpression([new FilterCondition("rejected-field", FilterOperator.IsNull, [])]);
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(new {{ names.getPageQuery }} { Size = 0, Filter = filter }, TestContext.Current.CancellationToken));
+
+        Assert.Equal([
+            new FieldViolation("{{ page.paging.sizeInvalid.field }}", "{{ page.paging.sizeInvalid.key }}", "{{ page.paging.sizeInvalid.message }}"),
+            new FieldViolation("filter[0]", "{{ page.unsupportedFilterField.key }}", "{{ page.unsupportedFilterField.message }}"),
+        ], exception.Violations);
+    }
+
+    [Fact]
+    public async Task RejectsANullQuery()
+    {
+        var useCase = new {{ names.getPageUseCase }}(new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0)));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            () => useCase.ExecuteAsync(null!, TestContext.Current.CancellationToken));
+    }
+
+    private sealed class {{ names.getPageGatewayFake }} : {{ names.getPageGateway }}
+    {
+        private readonly PageResult<{{ typeName }}> result;
+
+        public {{ names.getPageGatewayFake }}(PageResult<{{ typeName }}> result)
+        {
+            this.result = result;
+        }
+
+        public List<PageRequest> ReceivedPages { get; } = [];
+
+        public List<FilterExpression> ReceivedFilters { get; } = [];
+
+        public CancellationToken ReceivedCancellationToken { get; private set; }
+
+        public Task<PageResult<{{ typeName }}>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+        {
+            ReceivedPages.Add(page);
+            ReceivedFilters.Add(filter);
+            ReceivedCancellationToken = cancellationToken;
+
+            return Task.FromResult(result);
+        }
+    }
+}

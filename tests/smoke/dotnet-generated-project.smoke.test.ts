@@ -54,12 +54,18 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 6, infra-persistence 6, web-api 11 and Bootstrap 3 tests. */
-const WALLET_TEST_COUNT = 26;
+/** The whole wallet profile: Core 18, infra-persistence 22, web-api 23 and Bootstrap 4 tests. */
+const WALLET_TEST_COUNT = 67;
+
+/** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
+const FIRST_BALANCE = 7001.25;
+const SECOND_BALANCE = 7002.5;
+const PAIR_FILTER = "filter=balance:in:7001.25,7002.5";
 
 let projectRoot: string | undefined;
 let server: GeneratedServer | undefined;
 let skipReason: string | undefined;
+let pair: Promise<readonly [string, string]> | undefined;
 
 function outputOf(result: DotNetResult): string {
   return `${result.stdout}\n${result.stderr}`;
@@ -115,6 +121,49 @@ async function postWallet(running: GeneratedServer, body: string): Promise<Respo
     headers: { "content-type": "application/json" },
     body,
   });
+}
+
+/**
+ * Creates, once, the two wallets the page tests read, first then second. The server is
+ * shared and in memory, so the tests find them by balance and not by position, and any of
+ * them can run first.
+ */
+function createPair(running: GeneratedServer): Promise<readonly [string, string]> {
+  pair ??= (async () => {
+    const first = randomUUID();
+    const second = randomUUID();
+
+    for (const [id, balance] of [[first, FIRST_BALANCE], [second, SECOND_BALANCE]] as const) {
+      const created = await postWallet(running, JSON.stringify({ id, balance }));
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+
+    return [first, second] as const;
+  })();
+
+  return pair;
+}
+
+interface PageBody {
+  readonly items: readonly { readonly id: string; readonly balance: number }[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
+async function getPage(running: GeneratedServer, query: string): Promise<{ readonly status: number; readonly text: string }> {
+  const response = await fetch(`${running.baseUrl}/wallets?${query}`);
+
+  return { status: response.status, text: await response.text() };
+}
+
+async function pageOf(running: GeneratedServer, query: string): Promise<PageBody> {
+  const { status, text } = await getPage(running, query);
+  expect(status, `${query}\n${running.output()}`).toBe(200);
+
+  return JSON.parse(text) as PageBody;
 }
 
 interface ErrorBody {
@@ -238,6 +287,67 @@ describe(".NET generated project smoke test", () => {
     await expect(duplicate.json()).resolves.toEqual({ code: 500, message: "Internal server error.", fields: [] });
   }, 30_000);
 
+  it("pages the wallets in creation order inside the documented envelope", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const [first, second] = await createPair(running);
+    const firstItem = { id: first, balance: FIRST_BALANCE };
+    const secondItem = { id: second, balance: SECOND_BALANCE };
+
+    const all = await getPage(running, PAIR_FILTER);
+    expect(all.status, running.output()).toBe(200);
+    const body = JSON.parse(all.text) as PageBody;
+    expect(Object.keys(body)).toEqual(["items", "page", "size", "totalItems", "totalPages"]);
+    expect(body).toEqual({ items: [firstItem, secondItem], page: 0, size: 20, totalItems: 2, totalPages: 1 });
+    expect((await getPage(running, PAIR_FILTER)).text).toBe(all.text);
+
+    expect(await pageOf(running, `${PAIR_FILTER}&page=0&size=1`)).toEqual({ items: [firstItem], page: 0, size: 1, totalItems: 2, totalPages: 2 });
+    expect(await pageOf(running, `${PAIR_FILTER}&page=1&size=1`)).toEqual({ items: [secondItem], page: 1, size: 1, totalItems: 2, totalPages: 2 });
+    expect(await pageOf(running, `${PAIR_FILTER}&page=2&size=1`)).toEqual({ items: [], page: 2, size: 1, totalItems: 2, totalPages: 2 });
+  }, 30_000);
+
+  it("filters the wallets by identifier, balance range, membership, presence and inequality", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const [first, second] = await createPair(running);
+    const idsOf = async (query: string): Promise<readonly string[]> =>
+      (await pageOf(running, query)).items.map((item) => item.id);
+
+    expect(await idsOf(`filter=id:eq:${first}`)).toEqual([first]);
+    expect(await idsOf(`filter=balance:gte:${FIRST_BALANCE}&filter=balance:lt:${SECOND_BALANCE}`)).toEqual([first]);
+    expect(await idsOf(`filter=balance:eq:7001.250`)).toEqual([first]);
+    expect(await idsOf(PAIR_FILTER)).toEqual([first, second]);
+    expect(await idsOf(`${PAIR_FILTER}&filter=id:ne:${first}`)).toEqual([second]);
+    expect(await pageOf(running, "filter=balance:isnull")).toEqual({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 });
+  }, 30_000);
+
+  it("rejects an invalid page, size or filter with the field it concerns and never echoes the value", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const unlisted = randomUUID();
+    const cases: readonly (readonly [string, string, string, string])[] = [
+      ["page=-1", "page", "Page index must be greater than or equal to zero.", "-1"],
+      ["page=abc", "page", "Invalid value.", "abc"],
+      ["size=0", "size", "Page size must be greater than zero.", "=0"],
+      ["size=101", "size", "Page size must be less than or equal to 100.", "101"],
+      ["filter=rejected-value", "filter[0]", "Filter format is invalid.", "rejected-value"],
+      ["filter=nope:eq:1", "filter[0]", "Unsupported filter field.", "nope"],
+      [`filter=id:gt:${unlisted}`, "filter[0]", "Filter operator is not allowed for this field.", unlisted],
+      ["filter=balance:gt:rejected-value", "filter[0]", "Filter value is invalid.", "rejected-value"],
+    ];
+
+    for (const [query, name, message, echo] of cases) {
+      const { status, text } = await getPage(running, query);
+      expect(status, `${query}\n${running.output()}`).toBe(400);
+      expect(JSON.parse(text) as ErrorBody, query).toEqual({
+        code: 400,
+        message: "Invalid request.",
+        fields: [{ name, message }],
+      });
+      expect(text, query).not.toContain(echo);
+    }
+  }, 30_000);
+
   it("serves the OpenAPI document of every generated operation", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }
     const running = server as GeneratedServer;
@@ -246,12 +356,22 @@ describe(".NET generated project smoke test", () => {
     expect(response.status, running.output()).toBe(200);
     const document = (await response.json()) as {
       readonly openapi: string;
-      readonly paths: Record<string, Record<string, { readonly operationId: string }>>;
+      readonly paths: Record<string, Record<string, {
+        readonly operationId: string;
+        readonly parameters?: readonly { readonly name: string; readonly in: string; readonly schema: unknown }[];
+      }>>;
     };
 
     expect(document.openapi).toBe("3.1.1");
     expect(Object.keys(document.paths).sort()).toEqual(["/wallets", "/wallets/{id}"]);
     expect(document.paths["/wallets"]?.["post"]?.operationId).toBe("CreateWallet");
     expect(document.paths["/wallets/{id}"]?.["get"]?.operationId).toBe("GetWalletById");
+    expect(document.paths["/wallets"]?.["get"]?.operationId).toBe("GetWalletPage");
+    // page and size are bound as text and parsed by hand (ADR-107), so the document says string.
+    expect(document.paths["/wallets"]?.["get"]?.parameters).toEqual([
+      { name: "page", in: "query", schema: { type: "string" } },
+      { name: "size", in: "query", schema: { type: "string" } },
+      { name: "filter", in: "query", schema: { type: "array", items: { type: "string" } } },
+    ]);
   }, 30_000);
 });

@@ -5,25 +5,32 @@ import { entityTypeNames, generatedTypeNames } from "../src/naming/GeneratedType
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
 
 describe("GeneratedTypeNames", () => {
-  it("names the nineteen types of an entity, with the namespace that declares each", () => {
+  it("names the twenty-six types of an entity, with the namespace that declares each", () => {
     expect(generatedTypeNames("Wallet")).toEqual([
       { name: "CreateWalletCommand", location: "Core.Domains.Wallets.Commands" },
       { name: "CreateWalletCommandValidator", location: "Core.Domains.Wallets.Commands" },
       { name: "GetWalletByIdQuery", location: "Core.Domains.Wallets.Queries" },
       { name: "GetWalletByIdQueryValidator", location: "Core.Domains.Wallets.Queries" },
+      { name: "GetWalletPageQuery", location: "Core.Domains.Wallets.Queries" },
+      { name: "GetWalletPageQueryValidator", location: "Core.Domains.Wallets.Queries" },
       { name: "ICreateWalletGateway", location: "Core.Domains.Wallets.Gateways" },
       { name: "IGetWalletByIdGateway", location: "Core.Domains.Wallets.Gateways" },
+      { name: "IGetWalletPageGateway", location: "Core.Domains.Wallets.Gateways" },
       { name: "ICreateWalletUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "CreateWalletUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "IGetWalletByIdUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "GetWalletByIdUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "IGetWalletPageUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "GetWalletPageUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "WalletEntity", location: "Infra.Persistence.Domains.Wallets.Models" },
       { name: "WalletMapper", location: "Infra.Persistence.Domains.Wallets.Mappers" },
       { name: "WalletRepository", location: "Infra.Persistence.Domains.Wallets.Repositories" },
       { name: "CreateWalletProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
       { name: "GetWalletByIdProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
+      { name: "GetWalletPageProvider", location: "Infra.Persistence.Domains.Wallets.Providers" },
       { name: "CreateWalletRequest", location: "EntryPoint.WebApi.Domains.Wallets.Models" },
       { name: "WalletResponse", location: "EntryPoint.WebApi.Domains.Wallets.Models" },
+      { name: "WalletPageResponse", location: "EntryPoint.WebApi.Domains.Wallets.Models" },
       { name: "WalletPresenter", location: "EntryPoint.WebApi.Domains.Wallets.Presenters" },
       { name: "WalletEndpoints", location: "EntryPoint.WebApi.Domains.Wallets.EntryPoints" },
     ]);

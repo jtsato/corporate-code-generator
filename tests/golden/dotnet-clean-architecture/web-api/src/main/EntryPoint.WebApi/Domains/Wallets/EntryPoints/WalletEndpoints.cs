@@ -21,6 +21,10 @@ public static class WalletEndpoints
             .WithName("CreateWallet")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest);
 
+        group.MapGet(string.Empty, GetPageAsync)
+            .WithName("GetWalletPage")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest);
+
         group.MapGet("/{id}", GetByIdAsync)
             .WithName("GetWalletById")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
@@ -47,5 +51,17 @@ public static class WalletEndpoints
         var model = await useCase.ExecuteAsync(WalletPresenter.ToQuery(id), cancellationToken);
 
         return TypedResults.Ok(WalletPresenter.ToResponse(model));
+    }
+
+    private static async Task<Ok<WalletPageResponse>> GetPageAsync(
+        string? page,
+        string? size,
+        string[]? filter,
+        IGetWalletPageUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync(WalletPresenter.ToPageQuery(page, size, filter), cancellationToken);
+
+        return TypedResults.Ok(WalletPresenter.ToPageResponse(result));
     }
 }

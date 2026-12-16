@@ -1,0 +1,8 @@
+namespace {{ namespaces.presenters }};
+
+internal enum FilterValueKind
+{
+{%- for kind in filterParser.valueKinds %}
+    {{ kind }},
+{%- endfor %}
+}

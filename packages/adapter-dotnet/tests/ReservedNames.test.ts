@@ -7,6 +7,8 @@ import {
   RESERVED_LAYOUT_SEGMENTS,
   WEB_API_REFERENCED_FRAMEWORK_TYPES,
 } from "../src/naming/ReservedNames.js";
+import { IMPLICIT_USING_TYPE_NAMES } from "../src/naming/ImplicitUsingTypeNames.js";
+import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
 import { WEB_API_TYPE_NAMES } from "../src/naming/WebApiTypeNames.js";
 
 describe("ReservedNames", () => {
@@ -26,14 +28,44 @@ describe("ReservedNames", () => {
       ["FieldViolation", "Core.Commons.Exceptions"],
       ["NotFoundException", "Core.Commons.Exceptions"],
       ["ValidationException", "Core.Commons.Exceptions"],
+      ["PageRequest", "Core.Commons.Paging"],
+      ["PageResult", "Core.Commons.Paging"],
+      ["FilterOperator", "Core.Commons.Filters"],
+      ["FilterCondition", "Core.Commons.Filters"],
+      ["FilterExpression", "Core.Commons.Filters"],
+      ["InMemoryFilter", "Infra.Persistence.Commons.Filters"],
       ["ResponseStatus", "EntryPoint.WebApi.Commons.Models"],
       ["ResponseStatusField", "EntryPoint.WebApi.Commons.Models"],
       ["WebApiExceptionHandler", "EntryPoint.WebApi.Commons.Exceptions"],
       ["InvariantText", "EntryPoint.WebApi.Commons.Presenters"],
       ["DateTimeOffsetJsonConverter", "EntryPoint.WebApi.Commons.Presenters"],
+      ["FilterValueKind", "EntryPoint.WebApi.Commons.Presenters"],
+      ["FilterFieldDefinition", "EntryPoint.WebApi.Commons.Presenters"],
+      ["FilterParser", "EntryPoint.WebApi.Commons.Presenters"],
       ["WebApiTestHost", "IntegrationTest.EntryPoint.WebApi.Commons"],
       ["SelfRegisteredExtensions", "UnitTest.Core"],
     ]);
+  });
+
+  it("declares no shared generated name that the implicit usings, the test framework or the web API packages already declare", () => {
+    const shared = [
+      "PageRequest",
+      "PageResult",
+      "FilterExpression",
+      "FilterCondition",
+      "FilterOperator",
+      "FilterFieldDefinition",
+      "FilterValueKind",
+      "FilterParser",
+      "InMemoryFilter",
+      "Slot",
+    ];
+
+    for (const name of shared) {
+      expect(IMPLICIT_USING_TYPE_NAMES.has(name), name).toBe(false);
+      expect(TEST_FRAMEWORK_TYPE_NAMES.has(name), name).toBe(false);
+      expect(WEB_API_TYPE_NAMES.has(name), name).toBe(false);
+    }
   });
 
   it("lists the 29 framework types the web API code refers to, each with the namespace WebApiTypeNames derives", () => {

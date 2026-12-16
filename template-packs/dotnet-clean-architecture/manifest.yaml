@@ -46,6 +46,26 @@ templates:
     module: core
     template: core/commons/exceptions/NotFoundException.cs.njk
     output: src/main/Core/Commons/Exceptions/NotFoundException.cs
+  - id: core-page-request
+    module: core
+    template: core/commons/paging/page-request.cs.njk
+    output: src/main/Core/Commons/Paging/PageRequest.cs
+  - id: core-page-result
+    module: core
+    template: core/commons/paging/page-result.cs.njk
+    output: src/main/Core/Commons/Paging/PageResult.cs
+  - id: core-filter-operator
+    module: core
+    template: core/commons/filters/filter-operator.cs.njk
+    output: src/main/Core/Commons/Filters/FilterOperator.cs
+  - id: core-filter-condition
+    module: core
+    template: core/commons/filters/filter-condition.cs.njk
+    output: src/main/Core/Commons/Filters/FilterCondition.cs
+  - id: core-filter-expression
+    module: core
+    template: core/commons/filters/filter-expression.cs.njk
+    output: src/main/Core/Commons/Filters/FilterExpression.cs
   - id: core-domain-model
     module: core
     template: core/domains/models/model.cs.njk
@@ -90,10 +110,38 @@ templates:
     module: core
     template: core/domains/use-cases/get-by-id-use-case.cs.njk
     output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-query
+    module: core
+    template: core/domains/queries/get-page-query.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-page-query-validator
+    module: core
+    template: core/domains/queries/get-page-query-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-page-gateway
+    module: core
+    template: core/domains/gateways/get-page-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-get-page-use-case-interface
+    module: core
+    template: core/domains/use-cases/get-page-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-use-case
+    module: core
+    template: core/domains/use-cases/get-page-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: core-unit-test-project
     module: core
     template: core/test/UnitTest.Core.csproj.njk
     output: src/test/UnitTest.Core/UnitTest.Core.csproj
+  - id: core-page-request-test
+    module: core
+    template: core/test/commons/paging/page-request-tests.cs.njk
+    output: src/test/UnitTest.Core/Commons/Paging/PageRequestTests.cs
+  - id: core-page-result-test
+    module: core
+    template: core/test/commons/paging/page-result-tests.cs.njk
+    output: src/test/UnitTest.Core/Commons/Paging/PageResultTests.cs
   - id: core-create-use-case-test
     module: core
     template: core/test/domains/use-cases/create-use-case-tests.cs.njk
@@ -102,10 +150,18 @@ templates:
     module: core
     template: core/test/domains/use-cases/get-by-id-use-case-tests.cs.njk
     output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-use-case-test
+    module: core
+    template: core/test/domains/use-cases/get-page-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: infra-persistence-project
     module: infra-persistence
     template: infra-persistence/Infra.Persistence.csproj.njk
     output: src/main/Infra.Persistence/Infra.Persistence.csproj
+  - id: infra-persistence-in-memory-filter
+    module: infra-persistence
+    template: infra-persistence/commons/filters/in-memory-filter.cs.njk
+    output: src/main/Infra.Persistence/Commons/Filters/InMemoryFilter.cs
   - id: infra-persistence-entity
     module: infra-persistence
     template: infra-persistence/domains/models/entity.cs.njk
@@ -126,10 +182,18 @@ templates:
     module: infra-persistence
     template: infra-persistence/domains/providers/get-by-id-provider.cs.njk
     output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-page-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/get-page-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: infra-persistence-integration-test-project
     module: infra-persistence
     template: infra-persistence/test/IntegrationTest.Infra.Persistence.csproj.njk
     output: src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj
+  - id: infra-persistence-in-memory-filter-test
+    module: infra-persistence
+    template: infra-persistence/test/commons/filters/in-memory-filter-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/Filters/InMemoryFilterTests.cs
   - id: infra-persistence-create-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/create-provider-tests.cs.njk
@@ -137,6 +201,10 @@ templates:
   - id: infra-persistence-get-by-id-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/get-by-id-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-page-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/get-page-provider-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: web-api-project
     module: web-api
@@ -162,6 +230,18 @@ templates:
     module: web-api
     template: web-api/commons/presenters/date-time-offset-json-converter.cs.njk
     output: src/main/EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverter.cs
+  - id: web-api-filter-value-kind
+    module: web-api
+    template: web-api/commons/presenters/filter-value-kind.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/FilterValueKind.cs
+  - id: web-api-filter-field-definition
+    module: web-api
+    template: web-api/commons/presenters/filter-field-definition.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/FilterFieldDefinition.cs
+  - id: web-api-filter-parser
+    module: web-api
+    template: web-api/commons/presenters/filter-parser.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/FilterParser.cs
   - id: web-api-create-request
     module: web-api
     template: web-api/domains/models/create-request.cs.njk
@@ -169,6 +249,10 @@ templates:
   - id: web-api-response
     module: web-api
     template: web-api/domains/models/response.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-page-response
+    module: web-api
+    template: web-api/domains/models/page-response.cs.njk
     output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
   - id: web-api-presenter
     module: web-api
@@ -201,6 +285,10 @@ templates:
   - id: web-api-get-by-id-endpoint-test
     module: web-api
     template: web-api/test/domains/entrypoints/get-by-id-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-get-page-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/get-page-endpoint-tests.cs.njk
     output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
   - id: web-api-registrations
     module: web-api

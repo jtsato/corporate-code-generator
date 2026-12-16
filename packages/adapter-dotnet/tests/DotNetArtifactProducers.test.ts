@@ -136,10 +136,16 @@ describe("dotnet clean architecture artifact producers", () => {
         ["core-create-use-case", `Create${typeName}UseCase`],
         ["core-get-by-id-use-case-interface", `IGet${typeName}ByIdUseCase`],
         ["core-get-by-id-use-case", `Get${typeName}ByIdUseCase`],
+        ["core-get-page-query", `Get${typeName}PageQuery`],
+        ["core-get-page-query-validator", `Get${typeName}PageQueryValidator`],
+        ["core-get-page-gateway", `IGet${typeName}PageGateway`],
+        ["core-get-page-use-case-interface", `IGet${typeName}PageUseCase`],
+        ["core-get-page-use-case", `Get${typeName}PageUseCase`],
       ];
       const testFiles: [string, string][] = [
         ["core-create-use-case-test", `Create${typeName}UseCaseTests`],
         ["core-get-by-id-use-case-test", `Get${typeName}ByIdUseCaseTests`],
+        ["core-get-page-use-case-test", `Get${typeName}PageUseCaseTests`],
       ];
 
       return (testsOnly ? testFiles : entityFiles).map(([id, className]) => [id, { featureName, className }]);
@@ -151,13 +157,20 @@ describe("dotnet clean architecture artifact producers", () => {
       ["core-field-violation", {}],
       ["core-validation-exception", {}],
       ["core-not-found-exception", {}],
+      ["core-page-request", {}],
+      ["core-page-result", {}],
+      ["core-filter-operator", {}],
+      ["core-filter-condition", {}],
+      ["core-filter-expression", {}],
       ...perEntity("Wallets", "Wallet"),
       ...perEntity("Accounts", "Account"),
       ["core-unit-test-project", {}],
+      ["core-page-request-test", {}],
+      ["core-page-result-test", {}],
       ...perEntity("Wallets", "Wallet", true),
       ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations).toHaveLength(5 + 22 + 1 + 4);
+    expect(invocations).toHaveLength(5 + 5 + 32 + 1 + 2 + 6);
   });
 
   it("gives the Core templates their namespaces, names and values", () => {
@@ -186,6 +199,58 @@ describe("dotnet clean architecture artifact producers", () => {
       namespaces: { useCases: "Io.Github.Jtsato.Walletservice.Core.Domains.Accounts.UseCases" },
       names: { createUseCase: "CreateAccountUseCase" },
     });
+    const sharedCore = {
+      namespaces: {
+        exceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        paging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+        filters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
+      },
+      paging: {
+        defaultPage: 0,
+        defaultSize: 20,
+        maxSize: 100,
+        pageInvalid: { field: "page", key: "common.paging.page.invalid", message: "Page index must be greater than or equal to zero." },
+        sizeInvalid: { field: "size", key: "common.paging.size.invalid", message: "Page size must be greater than zero." },
+        sizeTooLarge: { field: "size", key: "common.paging.size.too-large", message: "Page size must be less than or equal to 100." },
+      },
+      filterOperators: [
+        "Equal",
+        "NotEqual",
+        "GreaterThan",
+        "GreaterThanOrEqual",
+        "LessThan",
+        "LessThanOrEqual",
+        "Contains",
+        "StartsWith",
+        "EndsWith",
+        "In",
+        "IsNull",
+        "IsNotNull",
+      ],
+    };
+
+    for (const templateId of [
+      "core-page-request",
+      "core-page-result",
+      "core-filter-operator",
+      "core-filter-condition",
+      "core-filter-expression",
+      "core-page-request-test",
+      "core-page-result-test",
+    ]) {
+      expect(model(templateId), templateId).toEqual(sharedCore);
+    }
+
+    expect(model("core-get-page-use-case", 1)).toMatchObject({
+      typeName: "Account",
+      namespaces: {
+        commonsPaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+        commonsFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+      },
+      names: { getPageUseCase: "GetAccountPageUseCase", getPageQueryValidator: "GetAccountPageQueryValidator" },
+      page: { filterFieldNamesLiteral: "\"id\"" },
+    });
     expect(model("core-unit-test-project")).toEqual({
       rootNamespace: "Io.Github.Jtsato.Walletservice.UnitTest.Core",
       assemblyName: "Io.Github.Jtsato.Walletservice.UnitTest.Core",
@@ -202,21 +267,25 @@ describe("dotnet clean architecture artifact producers", () => {
       ["infra-persistence-repository", { featureName, className: `${typeName}Repository` }],
       ["infra-persistence-create-provider", { featureName, className: `Create${typeName}Provider` }],
       ["infra-persistence-get-by-id-provider", { featureName, className: `Get${typeName}ByIdProvider` }],
+      ["infra-persistence-get-page-provider", { featureName, className: `Get${typeName}PageProvider` }],
     ];
     const testFiles = (featureName: string, typeName: string): [string, object][] => [
       ["infra-persistence-create-provider-test", { featureName, className: `Create${typeName}ProviderTests` }],
       ["infra-persistence-get-by-id-provider-test", { featureName, className: `Get${typeName}ByIdProviderTests` }],
+      ["infra-persistence-get-page-provider-test", { featureName, className: `Get${typeName}PageProviderTests` }],
     ];
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
       ["infra-persistence-project", {}],
+      ["infra-persistence-in-memory-filter", {}],
       ...infraFiles("Wallets", "Wallet"),
       ...infraFiles("Accounts", "Account"),
       ["infra-persistence-integration-test-project", {}],
+      ["infra-persistence-in-memory-filter-test", {}],
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 10 + 1 + 4);
+    expect(invocations).toHaveLength(1 + 1 + 12 + 1 + 1 + 6);
   });
 
   it("gives the persistence templates their projects, namespaces, names and values", () => {
@@ -234,6 +303,21 @@ describe("dotnet clean architecture artifact producers", () => {
       assemblyName: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence",
       packageReferences: ["xunit.v3"],
       projectReferences: ["../../main/Infra.Persistence/Infra.Persistence.csproj"],
+    });
+    const sharedInfra = {
+      namespaces: {
+        coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        filters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
+        testFilters: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Filters",
+      },
+    };
+
+    expect(model("infra-persistence-in-memory-filter")).toEqual(sharedInfra);
+    expect(model("infra-persistence-in-memory-filter-test")).toEqual(sharedInfra);
+    expect(model("infra-persistence-get-page-provider", 1)).toMatchObject({
+      typeName: "Account",
+      names: { getPageProvider: "GetAccountPageProvider", getPageGateway: "IGetAccountPageGateway" },
+      namespaces: { persistenceCommonsFilters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters" },
     });
     expect(model("infra-persistence-repository", 1)).toMatchObject({
       typeName: "Account",
@@ -276,10 +360,12 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-response", { featureName, className: `${typeName}Response` }],
       ["web-api-presenter", { featureName, className: `${typeName}Presenter` }],
       ["web-api-endpoints", { featureName, className: `${typeName}Endpoints` }],
+      ["web-api-page-response", { featureName, className: `${typeName}PageResponse` }],
     ];
     const testFiles = (featureName: string, typeName: string): [string, object][] => [
       ["web-api-create-endpoint-test", { featureName, className: `Create${typeName}EndpointTests` }],
       ["web-api-get-by-id-endpoint-test", { featureName, className: `Get${typeName}ByIdEndpointTests` }],
+      ["web-api-get-page-endpoint-test", { featureName, className: `Get${typeName}PageEndpointTests` }],
     ];
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
@@ -290,6 +376,9 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-invariant-text", {}],
       ["web-api-date-time-offset-json-converter", {}],
       ["web-api-registrations", {}],
+      ["web-api-filter-value-kind", {}],
+      ["web-api-filter-field-definition", {}],
+      ["web-api-filter-parser", {}],
       ...webApiFiles("Wallets", "Wallet"),
       ...webApiFiles("Accounts", "Account"),
       ["web-api-integration-test-project", {}],
@@ -299,7 +388,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 6 + 8 + 1 + 3 + 4);
+    expect(invocations).toHaveLength(1 + 6 + 3 + 10 + 1 + 3 + 6);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {
@@ -330,6 +419,7 @@ describe("dotnet clean architecture artifact producers", () => {
         testCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
+        coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
       },
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
@@ -345,6 +435,9 @@ describe("dotnet clean architecture artifact producers", () => {
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints", "MapAccountEndpoints"],
+      filterParser: expect.objectContaining({
+        valueKinds: ["String", "Boolean", "Int32", "Int64", "Decimal", "Uuid", "Date", "DateTime"],
+      }),
     };
 
     for (const templateId of [
@@ -354,6 +447,9 @@ describe("dotnet clean architecture artifact producers", () => {
       "web-api-exception-handler",
       "web-api-invariant-text",
       "web-api-date-time-offset-json-converter",
+      "web-api-filter-value-kind",
+      "web-api-filter-field-definition",
+      "web-api-filter-parser",
       "web-api-test-host",
       "web-api-exception-handler-test",
       "web-api-date-time-offset-json-converter-test",
@@ -361,6 +457,21 @@ describe("dotnet clean architecture artifact producers", () => {
       expect(model(templateId), templateId).toEqual(shared);
     }
 
+    const parser = (model("web-api-filter-parser") as { filterParser: { aliases: unknown[]; messages: unknown } }).filterParser;
+    expect(parser.aliases).toHaveLength(12);
+    expect(parser.messages).toMatchObject({
+      formatInvalid: { key: "common.rest.filter.format.invalid", message: "Filter format is invalid." },
+      valueInvalid: { key: "common.rest.filter.value.invalid", message: "Filter value is invalid." },
+    });
+    expect(model("web-api-page-response", 1)).toMatchObject({
+      typeName: "Account",
+      names: { pageResponse: "AccountPageResponse", response: "AccountResponse" },
+      namespaces: { webApiModels: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Accounts.Models" },
+    });
+    expect(model("web-api-get-page-endpoint-test", 0)).toMatchObject({
+      names: { getPageEndpointTests: "GetWalletPageEndpointTests" },
+      web: { getPageOperationName: "GetWalletPage", samplePageBody: expect.stringContaining("\"items\":[") },
+    });
     expect(model("web-api-endpoints", 1)).toMatchObject({
       typeName: "Account",
       names: { endpoints: "AccountEndpoints", createRequest: "CreateAccountRequest" },

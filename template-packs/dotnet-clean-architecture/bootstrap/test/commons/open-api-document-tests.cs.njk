@@ -21,6 +21,7 @@ public sealed class OpenApiDocumentTests
 {%- for entity in entities %}
         Assert.Equal("{{ entity.createOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.getByIdOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.getPageOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("get").GetProperty("operationId").GetString());
 {%- endfor %}
     }
 }

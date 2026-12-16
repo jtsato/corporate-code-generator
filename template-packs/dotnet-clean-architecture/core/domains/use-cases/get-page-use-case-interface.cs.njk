@@ -1,0 +1,10 @@
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public interface {{ names.getPageUseCaseInterface }}
+{
+    Task<PageResult<{{ typeName }}>> ExecuteAsync({{ names.getPageQuery }} query, CancellationToken cancellationToken);
+}

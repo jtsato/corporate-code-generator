@@ -59,35 +59,55 @@ const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-u
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
 
-/** The wallet example: Create (1 + required-or-identifier: id, balance) and GetById (3). */
-const WALLET_CORE_TEST_COUNT = 6;
+/** The shared Core tests: PageRequest (3) and PageResult (3). */
+const CORE_SHARED_TESTS = 6;
 
-/** Per entity, the integration tests of infra-persistence: Create (3: stores, rejects a duplicate, stores nothing when canceled) and GetById (3). */
-const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6;
+/** Per entity, the get-page use case tests of Core (6): the page and filter passed on, the defaults, an invalid page and size, an unsupported field, both together, a null query. */
+const CORE_PAGE_TESTS_PER_ENTITY = 6;
+
+/** The wallet example: Create (1 + required-or-identifier: id, balance), GetById (3) and the shared and per-entity paging tests. */
+const WALLET_CORE_TEST_COUNT = 6 + CORE_SHARED_TESTS + CORE_PAGE_TESTS_PER_ENTITY;
+
+/** The shared infra-persistence tests: the in-memory filter (9). */
+const INFRA_PERSISTENCE_SHARED_TESTS = 9;
+
+/**
+ * Per entity, the integration tests of infra-persistence: Create (3: stores,
+ * rejects a duplicate, stores nothing when canceled), GetById (3) and GetPage (7:
+ * insertion order, slicing, past the end, filtering before slicing, AND, an unknown
+ * field, cancellation).
+ */
+const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6 + 7;
 
 /** The shared Bootstrap tests: the OpenAPI document (1). */
 const BOOTSTRAP_SHARED_TESTS = 1;
 
-/** Per entity, the Bootstrap tests: the singleton registrations (1) and the create-then-read round trip (1). */
-const BOOTSTRAP_TESTS_PER_ENTITY = 2;
+/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1) and the page after creating one (1). */
+const BOOTSTRAP_TESTS_PER_ENTITY = 3;
 
 /** The shared web API tests: the exception handler (1) and the date time offset converter (3). */
 const WEB_API_SHARED_TESTS = 4;
 
 /**
  * Per entity, the web API tests: create (4: created with its location, missing
- * values, a value of the wrong type, malformed JSON) and get-by-id (2: found, not
- * found), plus one for a malformed identifier when the identifier is not a string.
+ * values, a value of the wrong type, malformed JSON), get-by-id (2: found, not
+ * found), plus one for a malformed identifier when the identifier is not a string,
+ * and get-page (9 fixed: the envelope, the defaults, the page and size, repeated
+ * and `in` filters, an invalid page, a size above the maximum, a malformed filter,
+ * an unsupported field, a disallowed operator; one equality filter per attribute;
+ * and one wrong-type value when the identifier is not a string).
  */
-function webApiTestsPerEntity(identifierType: string): number {
-  return 4 + 2 + (identifierType === "string" ? 0 : 1);
+function webApiTestsPerEntity(identifierType: string, attributeCount: number): number {
+  const nonString = identifierType === "string" ? 0 : 1;
+
+  return 4 + 2 + nonString + 9 + attributeCount + nonString;
 }
 
 /** The tests of one module for the wallet example, which has one entity with a uuid identifier. */
 const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
   core: WALLET_CORE_TEST_COUNT,
-  "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
-  "web-api": WEB_API_SHARED_TESTS + webApiTestsPerEntity("uuid"),
+  "infra-persistence": INFRA_PERSISTENCE_SHARED_TESTS + INFRA_PERSISTENCE_TESTS_PER_ENTITY,
+  "web-api": WEB_API_SHARED_TESTS + webApiTestsPerEntity("uuid", 2),
   bootstrap: BOOTSTRAP_SHARED_TESTS + BOOTSTRAP_TESTS_PER_ENTITY,
 };
 
@@ -142,10 +162,14 @@ const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
     1 +
     attributes.filter(([, , kind]) => kind !== "optional").length +
     3 +
+    CORE_PAGE_TESTS_PER_ENTITY +
     INFRA_PERSISTENCE_TESTS_PER_ENTITY +
-    webApiTestsPerEntity((attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string) +
+    webApiTestsPerEntity(
+      (attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string,
+      attributes.length,
+    ) +
     BOOTSTRAP_TESTS_PER_ENTITY,
-  WEB_API_SHARED_TESTS + BOOTSTRAP_SHARED_TESTS,
+  CORE_SHARED_TESTS + INFRA_PERSISTENCE_SHARED_TESTS + WEB_API_SHARED_TESTS + BOOTSTRAP_SHARED_TESTS,
 );
 
 /**
@@ -435,7 +459,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(72);
+    expect(PRIMITIVES_TEST_COUNT).toBe(178);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

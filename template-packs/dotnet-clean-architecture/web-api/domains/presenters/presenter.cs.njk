@@ -1,4 +1,6 @@
 using {{ namespaces.commons }};
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
 using {{ namespaces.commands }};
 using {{ namespaces.models }};
 using {{ namespaces.queries }};
@@ -9,6 +11,13 @@ namespace {{ namespaces.webApiPresenters }};
 
 internal static class {{ names.presenter }}
 {
+    private static readonly IReadOnlyList<FilterFieldDefinition> FilterFields =
+    [
+{%- for filterField in page.filterFields %}
+        new("{{ filterField.name }}", FilterValueKind.{{ filterField.kind }}, [{{ filterField.operators }}]),
+{%- endfor %}
+    ];
+
     public static {{ names.createCommand }} ToCommand({{ names.createRequest }} request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -35,6 +44,26 @@ internal static class {{ names.presenter }}
         };
     }
 
+    public static {{ names.getPageQuery }} ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter)
+    {
+        var violations = new List<FieldViolation>();
+        var pageNumber = ParseNumber(page, "{{ page.paging.pageInvalid.field }}", violations);
+        var pageSize = ParseNumber(size, "{{ page.paging.sizeInvalid.field }}", violations);
+        var expression = FilterParser.Parse(filter, FilterFields, violations);
+
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+
+        return new {{ names.getPageQuery }}
+        {
+            Page = pageNumber,
+            Size = pageSize,
+            Filter = expression,
+        };
+    }
+
     public static {{ names.response }} ToResponse({{ typeName }} model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -47,10 +76,41 @@ internal static class {{ names.presenter }}
         };
     }
 
+    public static {{ names.pageResponse }} ToPageResponse(PageResult<{{ typeName }}> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new {{ names.pageResponse }}
+        {
+            Items = [.. result.Items.Select(ToResponse)],
+            Page = result.Page,
+            Size = result.Size,
+            TotalItems = result.TotalItems,
+            TotalPages = result.TotalPages,
+        };
+    }
+
     public static string ToLocation({{ typeName }} model)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         return "{{ web.route }}/" + {{ web.locationValue }};
+    }
+
+    private static int? ParseNumber(string? text, string field, List<FieldViolation> violations)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (!InvariantText.TryParse(text, out int value))
+        {
+            violations.Add(new FieldViolation(field, "{{ web.invalidValueMessageKey }}", "{{ web.invalidValueMessage }}"));
+
+            return null;
+        }
+
+        return value;
     }
 }

@@ -3,12 +3,18 @@ import type { ApplicationModel, Attribute, Entity } from "@corporate-code-genera
 import type {
   DotNetApplicationTemplateModel,
   DotNetBootstrapTemplateModel,
+  DotNetCoreTemplateModel,
   DotNetEntityNamesTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
   DotNetEntityWebTemplateModel,
+  DotNetFieldMessageTemplateModel,
+  DotNetFilterMessagesTemplateModel,
   DotNetIdentifierTemplateModel,
+  DotNetInfraPersistenceTemplateModel,
   DotNetInitializerTemplateModel,
+  DotNetPageTemplateModel,
+  DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetViolationTemplateModel,
   DotNetWebApiTemplateModel,
@@ -22,6 +28,7 @@ import {
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
+  getPageEndpointName,
   mapEndpointsMethodName,
 } from "../naming/RestNames.js";
 import { orderUsings } from "../naming/Usings.js";
@@ -35,7 +42,37 @@ import {
   requiredDefaultMessage,
   requiredMessageKey,
 } from "../rules/CoreMessageRules.js";
-import { alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
+import {
+  CORE_FILTER_FIELD_UNSUPPORTED_DEFAULT_MESSAGE,
+  CORE_FILTER_FIELD_UNSUPPORTED_MESSAGE_KEY,
+  FILTER_FIELD_UNSUPPORTED,
+  FILTER_FORMAT_INVALID,
+  FILTER_OPERATOR_ALIASES,
+  FILTER_OPERATOR_NOT_ALLOWED,
+  FILTER_OPERATOR_UNSUPPORTED,
+  FILTER_OPERATORS,
+  FILTER_VALUE_INVALID,
+  FILTER_VALUE_KINDS,
+  FILTER_VALUE_NOT_ALLOWED,
+  FILTER_VALUE_REQUIRED,
+  allowedOperators,
+  disallowedOperatorAlias,
+  filterValueKind,
+} from "../rules/FilterRules.js";
+import {
+  DEFAULT_PAGE,
+  DEFAULT_SIZE,
+  MAX_SIZE,
+  PAGE_FIELD,
+  PAGE_INVALID_DEFAULT_MESSAGE,
+  PAGE_INVALID_MESSAGE_KEY,
+  SIZE_FIELD,
+  SIZE_INVALID_DEFAULT_MESSAGE,
+  SIZE_INVALID_MESSAGE_KEY,
+  SIZE_TOO_LARGE_DEFAULT_MESSAGE,
+  SIZE_TOO_LARGE_MESSAGE_KEY,
+} from "../rules/PagingRules.js";
+import { UNKNOWN_FILTER_FIELD_MESSAGE, alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
 import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
   INTERNAL_SERVER_ERROR_MESSAGE,
@@ -59,6 +96,12 @@ interface ResolvedAttribute {
   readonly sampleValue: string;
   /** The sample's text in a JSON body. */
   readonly jsonValue: string;
+  /** The second sample's C# literal. */
+  readonly secondSampleValue: string;
+  /** The sample's text in a path or a query. */
+  readonly routeText: string;
+  /** The second sample's text in a path or a query. */
+  readonly secondRouteText: string;
 }
 
 export class DotNetApplicationTransformer {
@@ -91,9 +134,63 @@ export class DotNetApplicationTransformer {
       webApiIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi`,
       bootstrapRootNamespace: `${rootNamespace}.Bootstrap`,
       bootstrapIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Bootstrap`,
+      core: this.coreOf(rootNamespace),
+      infraPersistence: this.infraPersistenceOf(rootNamespace),
       webApi: this.webApiOf(rootNamespace, entities),
       bootstrap: this.bootstrapOf(rootNamespace, entities),
       entities,
+    };
+  }
+
+  private coreOf(rootNamespace: string): DotNetCoreTemplateModel {
+    return {
+      namespaces: {
+        exceptions: `${rootNamespace}.Core.Commons.Exceptions`,
+        paging: `${rootNamespace}.Core.Commons.Paging`,
+        filters: `${rootNamespace}.Core.Commons.Filters`,
+        unitTestPaging: `${rootNamespace}.UnitTest.Core.Commons.Paging`,
+      },
+      paging: this.pagingOf(),
+      filterOperators: FILTER_OPERATORS,
+    };
+  }
+
+  private infraPersistenceOf(rootNamespace: string): DotNetInfraPersistenceTemplateModel {
+    return {
+      namespaces: {
+        coreFilters: `${rootNamespace}.Core.Commons.Filters`,
+        filters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
+        testFilters: `${rootNamespace}.IntegrationTest.Infra.Persistence.Commons.Filters`,
+      },
+    };
+  }
+
+  private pagingOf(): DotNetPagingTemplateModel {
+    const field = (name: string, key: string, message: string): DotNetFieldMessageTemplateModel => ({
+      field: name,
+      key,
+      message,
+    });
+
+    return {
+      defaultPage: DEFAULT_PAGE,
+      defaultSize: DEFAULT_SIZE,
+      maxSize: MAX_SIZE,
+      pageInvalid: field(PAGE_FIELD, PAGE_INVALID_MESSAGE_KEY, PAGE_INVALID_DEFAULT_MESSAGE),
+      sizeInvalid: field(SIZE_FIELD, SIZE_INVALID_MESSAGE_KEY, SIZE_INVALID_DEFAULT_MESSAGE),
+      sizeTooLarge: field(SIZE_FIELD, SIZE_TOO_LARGE_MESSAGE_KEY, SIZE_TOO_LARGE_DEFAULT_MESSAGE),
+    };
+  }
+
+  private filterMessagesOf(): DotNetFilterMessagesTemplateModel {
+    return {
+      formatInvalid: FILTER_FORMAT_INVALID,
+      fieldUnsupported: FILTER_FIELD_UNSUPPORTED,
+      operatorUnsupported: FILTER_OPERATOR_UNSUPPORTED,
+      operatorNotAllowed: FILTER_OPERATOR_NOT_ALLOWED,
+      valueRequired: FILTER_VALUE_REQUIRED,
+      valueNotAllowed: FILTER_VALUE_NOT_ALLOWED,
+      valueInvalid: FILTER_VALUE_INVALID,
     };
   }
 
@@ -139,21 +236,26 @@ export class DotNetApplicationTransformer {
       coreRegistrations: entities.flatMap(({ names }) => [
         registration(names.createUseCaseInterface, names.createUseCase),
         registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
+        registration(names.getPageUseCaseInterface, names.getPageUseCase),
       ]),
       infraPersistenceRegistrations: entities.flatMap(({ names }) => [
         registration(names.repository),
         registration(names.createGateway, names.createProvider),
         registration(names.getByIdGateway, names.getByIdProvider),
+        registration(names.getPageGateway, names.getPageProvider),
       ]),
       entities: entities.map((entity) => ({
         typeName: entity.typeName,
         singletonTestName: `RegistersThe${entity.typeName}ServicesAsSingletons`,
         roundTripTestName: `Creates${entity.typeName}ThenReadsItBack`,
+        pageTestName: `Pages${entity.typeName}sAfterCreatingOne`,
         singletonAssertions: [
           { service: entity.names.createUseCaseInterface, implementation: entity.names.createUseCase },
           { service: entity.names.getByIdUseCaseInterface, implementation: entity.names.getByIdUseCase },
           { service: entity.names.createGateway, implementation: entity.names.createProvider },
           { service: entity.names.getByIdGateway, implementation: entity.names.getByIdProvider },
+          { service: entity.names.getPageUseCaseInterface, implementation: entity.names.getPageUseCase },
+          { service: entity.names.getPageGateway, implementation: entity.names.getPageProvider },
           { service: entity.names.repository, implementation: entity.names.repository },
         ],
         route: entity.web.route,
@@ -161,6 +263,8 @@ export class DotNetApplicationTransformer {
         sampleBody: entity.web.sampleBody,
         createOperationName: entity.web.createOperationName,
         getByIdOperationName: entity.web.getByIdOperationName,
+        getPageOperationName: entity.web.getPageOperationName,
+        samplePageBody: entity.web.samplePageBody,
       })),
       openApiDocumentPath: OPEN_API_DOCUMENT_PATH,
       openApiPathsLiteral: entities
@@ -187,6 +291,7 @@ export class DotNetApplicationTransformer {
         testCommons: test,
         testExceptions: `${test}.Exceptions`,
         testPresenters: `${test}.Presenters`,
+        coreFilters: `${rootNamespace}.Core.Commons.Filters`,
       },
       invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
@@ -201,6 +306,11 @@ export class DotNetApplicationTransformer {
         "Microsoft.Extensions.DependencyInjection",
       ]),
       endpointMapMethods: entities.map((entity) => entity.web.mapMethodName),
+      filterParser: {
+        aliases: FILTER_OPERATOR_ALIASES,
+        valueKinds: FILTER_VALUE_KINDS,
+        messages: this.filterMessagesOf(),
+      },
     };
   }
 
@@ -244,6 +354,7 @@ export class DotNetApplicationTransformer {
         defaultMessage: notFoundDefaultMessage(typeName),
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
+      page: this.pageOf(attributes, identifier),
       web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations),
     };
   }
@@ -260,12 +371,14 @@ export class DotNetApplicationTransformer {
     const body = (valueOf: (resolved: ResolvedAttribute) => string): string =>
       `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
     const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
+    const sampleBody = body((resolved) => resolved.jsonValue);
 
     return {
       route,
       tag: endpointTag(typeName),
       createOperationName: createEndpointName(typeName),
       getByIdOperationName: getByIdEndpointName(typeName),
+      getPageOperationName: getPageEndpointName(typeName),
       mapMethodName: mapEndpointsMethodName(typeName),
       requestUsings: attributes.some((resolved) => resolved.attribute.type === "datetime")
         ? [namespaces.webApiCommonsPresenters]
@@ -275,7 +388,8 @@ export class DotNetApplicationTransformer {
       locationValue: `InvariantText.Format(model.${identifier.propertyName})`,
       identifierJsonName: identifier.attribute.name,
       sampleRouteValue: this.jsonResolver.resolveRoute(identifier.attribute.type),
-      sampleBody: body((resolved) => resolved.jsonValue),
+      sampleBody,
+      samplePageBody: `{"items":[${sampleBody}],"page":${DEFAULT_PAGE},"size":${DEFAULT_SIZE},"totalItems":1,"totalPages":1}`,
       mistypedBody: body((resolved) =>
         resolved === identifier
           ? this.jsonResolver.resolveMistyped(resolved.attribute.type)
@@ -287,6 +401,55 @@ export class DotNetApplicationTransformer {
       invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
       invalidRequestMessage: VALIDATION_DEFAULT_MESSAGE,
+    };
+  }
+
+  private pageOf(
+    attributes: readonly ResolvedAttribute[],
+    identifier: ResolvedAttribute,
+  ): DotNetPageTemplateModel {
+    const field = identifier.attribute.name;
+
+    return {
+      paging: this.pagingOf(),
+      filterMessages: this.filterMessagesOf(),
+      unsupportedFilterField: {
+        key: CORE_FILTER_FIELD_UNSUPPORTED_MESSAGE_KEY,
+        message: CORE_FILTER_FIELD_UNSUPPORTED_DEFAULT_MESSAGE,
+      },
+      unknownFilterFieldMessage: UNKNOWN_FILTER_FIELD_MESSAGE,
+      filterFields: attributes.map((resolved) => ({
+        name: resolved.attribute.name,
+        property: resolved.propertyName,
+        kind: filterValueKind(resolved.attribute.type),
+        operators: allowedOperators(resolved.attribute.type)
+          .map((operator) => `FilterOperator.${operator}`)
+          .join(", "),
+      })),
+      filterFieldNamesLiteral: attributes.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
+      sample: {
+        field,
+        value: identifier.sampleValue,
+        text: identifier.routeText,
+        secondValue: identifier.secondSampleValue,
+        secondText: identifier.secondRouteText,
+      },
+      secondSampleInitializers: attributes.map((resolved) => ({
+        name: resolved.propertyName,
+        value: resolved.secondSampleValue,
+      })),
+      attributeFilterTests: attributes.map((resolved) => ({
+        methodName: `FiltersBy${resolved.propertyName}`,
+        field: resolved.attribute.name,
+        text: resolved.routeText,
+        value: resolved.sampleValue,
+      })),
+      disallowedOperator: {
+        field,
+        alias: disallowedOperatorAlias(identifier.attribute.type),
+        text: identifier.routeText,
+      },
+      wrongTypeFilterTests: identifier.attribute.type === "string" ? [] : [{ field }],
     };
   }
 
@@ -315,6 +478,9 @@ export class DotNetApplicationTransformer {
       webApiEntryPoints: `${webApi}.EntryPoints`,
       webApiTestCommons: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`,
       webApiTests: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Domains.${featureName}.EntryPoints`,
+      commonsPaging: `${rootNamespace}.Core.Commons.Paging`,
+      commonsFilters: `${rootNamespace}.Core.Commons.Filters`,
+      persistenceCommonsFilters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
     };
   }
 
@@ -331,11 +497,18 @@ export class DotNetApplicationTransformer {
       createUseCaseTests: `Create${typeName}UseCaseTests`,
       getByIdQuery: names.getByIdQuery,
       getByIdQueryValidator: names.getByIdQueryValidator,
+      getPageQuery: names.getPageQuery,
+      getPageQueryValidator: names.getPageQueryValidator,
       getByIdGateway: names.getByIdGateway,
       getByIdGatewayFake: `FakeGet${typeName}ByIdGateway`,
       getByIdUseCaseInterface: names.getByIdUseCaseInterface,
       getByIdUseCase: names.getByIdUseCase,
       getByIdUseCaseTests: `Get${typeName}ByIdUseCaseTests`,
+      getPageGateway: names.getPageGateway,
+      getPageGatewayFake: `FakeGet${typeName}PageGateway`,
+      getPageUseCaseInterface: names.getPageUseCaseInterface,
+      getPageUseCase: names.getPageUseCase,
+      getPageUseCaseTests: `Get${typeName}PageUseCaseTests`,
       persistenceEntity: names.persistenceEntity,
       mapper: names.mapper,
       repository: names.repository,
@@ -343,13 +516,17 @@ export class DotNetApplicationTransformer {
       getByIdProvider: names.getByIdProvider,
       createProviderTests: `${names.createProvider}Tests`,
       getByIdProviderTests: `${names.getByIdProvider}Tests`,
+      getPageProvider: names.getPageProvider,
+      getPageProviderTests: `${names.getPageProvider}Tests`,
       createRequest: names.createRequest,
       response: names.response,
+      pageResponse: names.pageResponse,
       presenter: names.presenter,
       endpoints: names.endpoints,
       endpointGatewayFake: `Fake${typeName}Gateway`,
       createEndpointTests: `Create${typeName}EndpointTests`,
       getByIdEndpointTests: `Get${typeName}ByIdEndpointTests`,
+      getPageEndpointTests: `Get${typeName}PageEndpointTests`,
     };
   }
 
@@ -362,6 +539,9 @@ export class DotNetApplicationTransformer {
       valueType: this.typeResolver.isValueType(attribute.type),
       sampleValue: this.sampleResolver.resolve(attribute.type),
       jsonValue: this.jsonResolver.resolve(attribute.type),
+      secondSampleValue: this.sampleResolver.resolveSecond(attribute.type),
+      routeText: this.jsonResolver.resolveRoute(attribute.type),
+      secondRouteText: this.jsonResolver.resolveSecondRoute(attribute.type),
     };
   }
 

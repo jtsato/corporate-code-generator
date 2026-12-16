@@ -7,6 +7,7 @@ import {
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
+  getPageEndpointName,
   mapEndpointsMethodName,
   OPEN_API_DOCUMENT_PATH,
   toKebabCase,
@@ -39,6 +40,7 @@ describe("RestNames", () => {
   it("names the operations and the mapping method after the type name", () => {
     expect(createEndpointName("Wallet")).toBe("CreateWallet");
     expect(getByIdEndpointName("Wallet")).toBe("GetWalletById");
+    expect(getPageEndpointName("Wallet")).toBe("GetWalletPage");
     expect(mapEndpointsMethodName("Wallet")).toBe("MapWalletEndpoints");
   });
 });

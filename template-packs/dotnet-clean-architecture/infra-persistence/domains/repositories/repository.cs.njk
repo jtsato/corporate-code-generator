@@ -1,11 +1,16 @@
 using System.Collections.Concurrent;
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.persistenceCommonsFilters }};
 using {{ namespaces.persistenceModels }};
 
 namespace {{ namespaces.persistenceRepositories }};
 
 public sealed class {{ names.repository }}
 {
-    private readonly ConcurrentDictionary<{{ identifier.type }}, {{ names.persistenceEntity }}> entities = new();
+    private readonly ConcurrentDictionary<{{ identifier.type }}, Slot> slots = new();
+
+    private long sequence;
 
     public Task<{{ names.persistenceEntity }}> AddAsync({{ names.persistenceEntity }} entity, CancellationToken cancellationToken)
     {
@@ -14,7 +19,7 @@ public sealed class {{ names.repository }}
             return Task.FromCanceled<{{ names.persistenceEntity }}>(cancellationToken);
         }
 
-        if (!entities.TryAdd({{ identifier.entityValue }}, entity))
+        if (!slots.TryAdd({{ identifier.entityValue }}, new Slot(Interlocked.Increment(ref sequence), entity)))
         {
             return Task.FromException<{{ names.persistenceEntity }}>(new InvalidOperationException("{{ alreadyExistsMessage }}"));
         }
@@ -29,6 +34,41 @@ public sealed class {{ names.repository }}
             return Task.FromCanceled<{{ names.persistenceEntity }}?>(cancellationToken);
         }
 
-        return Task.FromResult(entities.TryGetValue(id, out var entity) ? entity : null);
+        return Task.FromResult(slots.TryGetValue(id, out var slot) ? slot.Entity : null);
     }
+
+    public Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<PageResult<{{ names.persistenceEntity }}>>(cancellationToken);
+        }
+
+        var matches = slots.Values
+            .OrderBy(slot => slot.Sequence)
+            .Select(slot => slot.Entity)
+            .Where(entity => filter.Conditions.All(condition => InMemoryFilter.Matches(condition, ValueOf(entity, condition.Field))))
+            .ToList();
+        IReadOnlyList<{{ names.persistenceEntity }}> items = page.Offset >= matches.Count
+            ? []
+            : [.. matches.Skip((int)page.Offset).Take(page.Size)];
+
+        return Task.FromResult(new PageResult<{{ names.persistenceEntity }}>(items, page.Page, page.Size, matches.Count));
+    }
+
+    private static object? ValueOf({{ names.persistenceEntity }} entity, string field)
+    {
+        return field switch
+        {
+{%- for filterField in page.filterFields %}
+            "{{ filterField.name }}" => entity.{{ filterField.property }},
+{%- endfor %}
+            _ => throw new InvalidOperationException("{{ page.unknownFilterFieldMessage }}"),
+        };
+    }
+
+    private sealed record Slot(long Sequence, {{ names.persistenceEntity }} Entity);
 }
