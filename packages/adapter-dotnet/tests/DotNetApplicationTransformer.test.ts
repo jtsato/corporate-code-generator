@@ -355,7 +355,11 @@ describe("DotNetApplicationTransformer", () => {
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        localization: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Localization",
+        testLocalization: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Localization",
       },
+      localization: expect.objectContaining({ defaultLocale: "en", testLocale: "pt-BR" }),
+      internalServerErrorMessageKey: "common.error.internal-server-error",
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
@@ -571,6 +575,14 @@ describe("DotNetApplicationTransformer", () => {
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
       invalidRequestMessage: "Invalid request.",
+      localized: {
+        tag: "pt-BR",
+        invalidRequestMessage: "Requisição inválida.",
+        notFoundMessage: "Recurso LedgerEntry não encontrado.",
+        missingFields:
+          '"id|Identificador é obrigatório.", "amount|O campo Amount é obrigatório.", "postedAt|O campo PostedAt é obrigatório."',
+        pageSizeTooLargeMessage: "O tamanho da página deve ser menor ou igual a 100.",
+      },
     });
     expect(entry?.properties[3]?.requestConverterAttributes).toEqual([
       "[JsonConverter(typeof(DateTimeOffsetJsonConverter))]",
@@ -723,5 +735,60 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
     });
     expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
     expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/{id}", "/accounts", "/accounts/{id}"');
+  });
+
+  it("derives the localization of the web API: the locales, one catalog per locale and the texts the generated tests expect", () => {
+    const { webApi } = new DotNetApplicationTransformer().transform({
+      schemaVersion: "1.0",
+      name: "wallet-service",
+      namespace: "io.github.jtsato.walletservice",
+      entities: [
+        {
+          name: "Wallet",
+          attributes: [
+            identifier,
+            { name: "balance", type: "decimal", required: true, identifier: false },
+            { name: "note", type: "string", required: false, identifier: false },
+          ],
+        },
+        { name: "Marker", attributes: [{ name: "id", type: "uuid", required: false, identifier: true }] },
+      ],
+    });
+    const keysOf = (tag: string): readonly string[] =>
+      (webApi.localization.catalogs.find((catalog) => catalog.tag === tag)?.entries ?? []).map(({ key }) => key);
+
+    expect(webApi.localization).toMatchObject({
+      defaultLocale: "en",
+      locales: [
+        { tag: "en", language: "en" },
+        { tag: "pt-BR", language: "pt" },
+      ],
+      testLocale: "pt-BR",
+      sampleKey: "common.identifier.required",
+      sampleText: "Identificador é obrigatório.",
+      testInternalServerErrorMessage: "Erro interno do servidor.",
+    });
+    expect(webApi.localization.catalogs.map((catalog) => catalog.tag)).toEqual(["en", "pt-BR"]);
+    expect(keysOf("en")).toEqual(keysOf("pt-BR"));
+    expect(webApi.localization.catalogs[1]?.entries.slice(-3)).toEqual([
+      { key: "wallet.balance.required", text: "O campo Balance é obrigatório." },
+      { key: "wallet.not-found", text: "Recurso Wallet não encontrado." },
+      { key: "marker.not-found", text: "Recurso Marker não encontrado." },
+    ]);
+    expect(webApi.localization.catalogs[0]?.entries.slice(-3)).toEqual([
+      { key: "wallet.balance.required", text: "Balance is required." },
+      { key: "wallet.not-found", text: "Wallet was not found." },
+      { key: "marker.not-found", text: "Marker was not found." },
+    ]);
+  });
+
+  it("leaves a not required attribute and the identifier out of the entity-specific keys", () => {
+    const { webApi } = new DotNetApplicationTransformer().transform(
+      applicationWith({ name: "note", type: "string", required: false, identifier: false }),
+    );
+
+    expect(webApi.localization.catalogs[0]?.entries.map(({ key }) => key).filter((key) => key.startsWith("wallet."))).toEqual([
+      "wallet.not-found",
+    ]);
   });
 });

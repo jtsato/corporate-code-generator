@@ -106,3 +106,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) | .NET Bootstrap Wiring and Generated-Project Gate | Accepted — Milestone 8.5 | Milestone 8.5 | Not recorded | Not recorded |
 | [107](ADR-107-dotnet-pagination-and-filtering.md) | .NET Pagination and Filtering | Accepted — Milestone 8.7 | Milestone 8.7 | Not recorded | Not recorded |
 | [108](ADR-108-dotnet-health-checks.md) | .NET Health Checks | Accepted — Milestone 8.8 | Milestone 8.8 | Not recorded | Not recorded |
+| [109](ADR-109-dotnet-localization.md) | .NET Localization | Accepted — Milestone 8.9 | Milestone 8.9 | Not recorded | Not recorded |

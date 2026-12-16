@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
+using Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Localization;
 using Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
@@ -23,13 +24,14 @@ public sealed class WebApiExceptionHandler : IExceptionHandler
         ArgumentNullException.ThrowIfNull(httpContext);
         ArgumentNullException.ThrowIfNull(exception);
 
+        var locale = LocaleNegotiation.Negotiate(httpContext.Request.Headers.AcceptLanguage.ToString());
         var status = exception switch
         {
-            ValidationException validation => ToStatus(StatusCodes.Status400BadRequest, validation),
-            NotFoundException notFound => ToStatus(StatusCodes.Status404NotFound, notFound),
+            ValidationException validation => ToStatus(StatusCodes.Status400BadRequest, validation, locale),
+            NotFoundException notFound => ToStatus(StatusCodes.Status404NotFound, notFound, locale),
             BadHttpRequestException { InnerException: JsonException json } =>
-                ToStatus(StatusCodes.Status400BadRequest, new ValidationException(ViolationsAt(json.Path))),
-            BadHttpRequestException badRequest => ToStatus(badRequest.StatusCode, new ValidationException([])),
+                ToStatus(StatusCodes.Status400BadRequest, new ValidationException(ViolationsAt(json.Path)), locale),
+            BadHttpRequestException badRequest => ToStatus(badRequest.StatusCode, new ValidationException([]), locale),
             _ => null,
         };
 
@@ -39,26 +41,27 @@ public sealed class WebApiExceptionHandler : IExceptionHandler
             status = new ResponseStatus
             {
                 Code = StatusCodes.Status500InternalServerError,
-                Message = "Internal server error.",
+                Message = MessageCatalog.Translate(locale, "common.error.internal-server-error", "Internal server error."),
                 Fields = [],
             };
         }
 
         httpContext.Response.StatusCode = status.Code;
+        httpContext.Response.Headers.ContentLanguage = locale;
         await httpContext.Response.WriteAsJsonAsync(status, cancellationToken);
 
         return true;
     }
 
-    private static ResponseStatus ToStatus(int code, CoreException exception)
+    private static ResponseStatus ToStatus(int code, CoreException exception, string locale)
     {
         var violations = exception is ValidationException validation ? validation.Violations : [];
 
         return new ResponseStatus
         {
             Code = code,
-            Message = exception.Message,
-            Fields = [.. violations.Select(violation => new ResponseStatusField { Name = violation.Field, Message = violation.DefaultMessage })],
+            Message = MessageCatalog.Translate(locale, exception.MessageKey, exception.Message),
+            Fields = [.. violations.Select(violation => new ResponseStatusField { Name = violation.Field, Message = MessageCatalog.Translate(locale, violation.MessageKey, violation.DefaultMessage) })],
         };
     }
 

@@ -49,6 +49,27 @@ public sealed class CreateWalletEndpointTests
     }
 
     [Fact]
+    public async Task RejectsMissingValuesInTheRequestedLocale()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
+        using var content = new StringContent("{}", null, "application/json");
+
+        using var response = await host.Client.PostAsync("/wallets", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("pt-BR", Assert.Single(response.Content.Headers.ContentLanguage));
+        using var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Requisição inválida.", body.RootElement.GetProperty("message").GetString());
+        Assert.Equal(
+            ["id|Identificador é obrigatório.", "balance|O campo Balance é obrigatório."],
+            body.RootElement.GetProperty("fields").EnumerateArray().Select(field => $"{field.GetProperty("name").GetString()}|{field.GetProperty("message").GetString()}").ToArray());
+        Assert.Empty(gateway.Stored);
+    }
+
+    [Fact]
     public async Task RejectsAValueOfTheWrongTypeWithoutEchoingIt()
     {
         var gateway = new FakeWalletGateway();

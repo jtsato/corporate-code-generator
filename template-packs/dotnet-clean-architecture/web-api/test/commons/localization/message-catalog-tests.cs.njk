@@ -1,0 +1,42 @@
+using {{ namespaces.localization }};
+using Xunit;
+
+namespace {{ namespaces.testLocalization }};
+
+public sealed class MessageCatalogTests
+{
+    [Fact]
+    public void GivesEveryLocaleTheSameKeys()
+    {
+        var expected = MessageCatalog.Keys(LocaleNegotiation.DefaultLocale).Order(StringComparer.Ordinal).ToArray();
+
+        Assert.NotEmpty(expected);
+        Assert.All(MessageCatalog.Locales, locale => Assert.Equal(expected, MessageCatalog.Keys(locale).Order(StringComparer.Ordinal).ToArray()));
+    }
+
+    [Fact]
+    public void GivesEveryKeyANonBlankText()
+    {
+        Assert.All(
+            MessageCatalog.Locales,
+            locale => Assert.All(MessageCatalog.Keys(locale), key => Assert.False(string.IsNullOrWhiteSpace(MessageCatalog.Translate(locale, key, "")))));
+    }
+
+    [Fact]
+    public void TranslatesAKnownKey()
+    {
+        Assert.Equal("{{ localization.sampleText }}", MessageCatalog.Translate("{{ localization.testLocale }}", "{{ localization.sampleKey }}", "default text"));
+    }
+
+    [Fact]
+    public void FallsBackToTheDefaultTextForAnUnknownKey()
+    {
+        Assert.Equal("default text", MessageCatalog.Translate("{{ localization.testLocale }}", "unknown.key", "default text"));
+    }
+
+    [Fact]
+    public void FallsBackToTheDefaultTextForAnUnknownLocale()
+    {
+        Assert.Equal("default text", MessageCatalog.Translate("unknown-locale", "{{ localization.sampleKey }}", "default text"));
+    }
+}

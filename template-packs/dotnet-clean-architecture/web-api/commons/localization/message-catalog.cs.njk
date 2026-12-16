@@ -1,0 +1,24 @@
+namespace {{ namespaces.localization }};
+
+public static class MessageCatalog
+{
+    private static readonly Dictionary<string, Dictionary<string, string>> Catalogs = new(StringComparer.Ordinal)
+    {
+{%- for catalog in localization.catalogs %}
+        ["{{ catalog.tag }}"] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+{%- for entry in catalog.entries %}
+            ["{{ entry.key }}"] = "{{ entry.text }}",
+{%- endfor %}
+        },
+{%- endfor %}
+    };
+
+    public static IReadOnlyCollection<string> Locales => Catalogs.Keys;
+
+    public static IReadOnlyCollection<string> Keys(string locale) =>
+        Catalogs.TryGetValue(locale, out var catalog) ? catalog.Keys : [];
+
+    public static string Translate(string locale, string key, string defaultMessage) =>
+        Catalogs.TryGetValue(locale, out var catalog) && catalog.TryGetValue(key, out var text) ? text : defaultMessage;
+}

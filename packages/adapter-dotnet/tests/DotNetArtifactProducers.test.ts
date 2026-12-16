@@ -379,6 +379,8 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-filter-value-kind", {}],
       ["web-api-filter-field-definition", {}],
       ["web-api-filter-parser", {}],
+      ["web-api-locale-negotiation", {}],
+      ["web-api-message-catalog", {}],
       ...webApiFiles("Wallets", "Wallet"),
       ...webApiFiles("Accounts", "Account"),
       ["web-api-integration-test-project", {}],
@@ -386,10 +388,12 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-health-endpoint-test", {}],
       ["web-api-exception-handler-test", {}],
       ["web-api-date-time-offset-json-converter-test", {}],
+      ["web-api-locale-negotiation-test", {}],
+      ["web-api-message-catalog-test", {}],
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 6 + 3 + 10 + 1 + 4 + 6);
+    expect(invocations).toHaveLength(1 + 8 + 3 + 10 + 1 + 6 + 6);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {
@@ -421,7 +425,11 @@ describe("dotnet clean architecture artifact producers", () => {
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        localization: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Localization",
+        testLocalization: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Localization",
       },
+      localization: expect.objectContaining({ defaultLocale: "en", testLocale: "pt-BR" }),
+      internalServerErrorMessageKey: "common.error.internal-server-error",
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
@@ -459,6 +467,10 @@ describe("dotnet clean architecture artifact producers", () => {
       "web-api-health-endpoint-test",
       "web-api-exception-handler-test",
       "web-api-date-time-offset-json-converter-test",
+      "web-api-locale-negotiation",
+      "web-api-message-catalog",
+      "web-api-locale-negotiation-test",
+      "web-api-message-catalog-test",
     ]) {
       expect(model(templateId), templateId).toEqual(shared);
     }

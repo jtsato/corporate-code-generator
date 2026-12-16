@@ -116,6 +116,26 @@ public sealed class {{ names.getPageEndpointTests }}
     }
 
     [Fact]
+    public async Task RejectsASizeAboveTheMaximumInTheRequestedLocale()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await StartAsync(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "{{ web.localized.tag }}");
+
+        using var response = await host.Client.GetAsync($"{{ web.route }}?size={PageRequest.MaxSize + 1}", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("{{ web.localized.tag }}", Assert.Single(response.Content.Headers.ContentLanguage));
+        using var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("{{ web.localized.invalidRequestMessage }}", body.RootElement.GetProperty("message").GetString());
+        var field = Assert.Single(body.RootElement.GetProperty("fields").EnumerateArray());
+        Assert.Equal("{{ page.paging.sizeTooLarge.field }}", field.GetProperty("name").GetString());
+        Assert.Equal("{{ web.localized.pageSizeTooLargeMessage }}", field.GetProperty("message").GetString());
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
     public async Task RejectsAMalformedFilterWithoutEchoingIt()
     {
         var gateway = new {{ names.endpointGatewayFake }}();

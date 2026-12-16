@@ -5,6 +5,7 @@ import type {
   DotNetBootstrapTemplateModel,
   DotNetCoreTemplateModel,
   DotNetEntityNamesTemplateModel,
+  DotNetEntityLocalizedTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
   DotNetEntityWebTemplateModel,
@@ -13,6 +14,7 @@ import type {
   DotNetIdentifierTemplateModel,
   DotNetInfraPersistenceTemplateModel,
   DotNetInitializerTemplateModel,
+  DotNetLocalizationTemplateModel,
   DotNetPageTemplateModel,
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
@@ -62,6 +64,15 @@ import {
   filterValueKind,
 } from "../rules/FilterRules.js";
 import {
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+  catalogOf,
+  commonMessages,
+  notFoundText,
+  requiredText,
+} from "../rules/LocalizationRules.js";
+import type { LocalizationEntity } from "../rules/LocalizationRules.js";
+import {
   DEFAULT_PAGE,
   DEFAULT_SIZE,
   MAX_SIZE,
@@ -78,6 +89,7 @@ import { UNKNOWN_FILTER_FIELD_MESSAGE, alreadyExistsMessage } from "../rules/Per
 import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
   INTERNAL_SERVER_ERROR_MESSAGE,
+  INTERNAL_SERVER_ERROR_MESSAGE_KEY,
   INVALID_VALUE_DEFAULT_MESSAGE,
   INVALID_VALUE_MESSAGE_KEY,
   UNHANDLED_EXCEPTION_LOG_MESSAGE,
@@ -138,7 +150,11 @@ export class DotNetApplicationTransformer {
       bootstrapIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Bootstrap`,
       core: this.coreOf(rootNamespace),
       infraPersistence: this.infraPersistenceOf(rootNamespace),
-      webApi: this.webApiOf(rootNamespace, entities),
+      webApi: this.webApiOf(
+        rootNamespace,
+        entities,
+        application.entities.map((entity) => this.localizationEntityOf(entity)),
+      ),
       bootstrap: this.bootstrapOf(rootNamespace, entities),
       entities,
     };
@@ -279,6 +295,7 @@ export class DotNetApplicationTransformer {
   private webApiOf(
     rootNamespace: string,
     entities: readonly DotNetEntityTemplateModel[],
+    localizationEntities: readonly LocalizationEntity[],
   ): DotNetWebApiTemplateModel {
     const webApi = `${rootNamespace}.EntryPoint.WebApi.Commons`;
     const test = `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`;
@@ -294,7 +311,11 @@ export class DotNetApplicationTransformer {
         testExceptions: `${test}.Exceptions`,
         testPresenters: `${test}.Presenters`,
         coreFilters: `${rootNamespace}.Core.Commons.Filters`,
+        localization: `${webApi}.Localization`,
+        testLocalization: `${test}.Localization`,
       },
+      localization: this.localizationOf(localizationEntities),
+      internalServerErrorMessageKey: INTERNAL_SERVER_ERROR_MESSAGE_KEY,
       invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
       internalServerErrorMessage: INTERNAL_SERVER_ERROR_MESSAGE,
@@ -317,6 +338,63 @@ export class DotNetApplicationTransformer {
         valueKinds: FILTER_VALUE_KINDS,
         messages: this.filterMessagesOf(),
       },
+    };
+  }
+
+  private localizationOf(entities: readonly LocalizationEntity[]): DotNetLocalizationTemplateModel {
+    // The generated tests exercise the first locale that is not the default one.
+    const testLocale = (SUPPORTED_LOCALES.find(({ tag }) => tag !== DEFAULT_LOCALE) as { readonly tag: string }).tag;
+    const sample = commonMessages(testLocale).find(({ key }) => key === IDENTIFIER_REQUIRED_MESSAGE_KEY) as {
+      readonly key: string;
+      readonly text: string;
+    };
+
+    return {
+      defaultLocale: DEFAULT_LOCALE,
+      locales: SUPPORTED_LOCALES,
+      catalogs: SUPPORTED_LOCALES.map(({ tag }) => ({ tag, entries: catalogOf(tag, entities) })),
+      testLocale,
+      sampleKey: sample.key,
+      sampleText: sample.text,
+      testInternalServerErrorMessage: (commonMessages(testLocale).find(
+        ({ key }) => key === INTERNAL_SERVER_ERROR_MESSAGE_KEY,
+      ) as { readonly text: string }).text,
+    };
+  }
+
+  /** What the catalog needs of an entity: the required attributes that contribute their own key, in model order. */
+  private localizationEntityOf(entity: Entity): LocalizationEntity {
+    return {
+      typeName: toCSharpName(entity.name),
+      requiredAttributes: entity.attributes
+        .map((attribute) => this.resolveAttribute(attribute))
+        .filter((resolved) => resolved.required && !resolved.attribute.identifier)
+        .map((resolved) => ({ attribute: resolved.attribute.name, property: resolved.propertyName })),
+    };
+  }
+
+  private localizedOf(
+    typeName: string,
+    createViolations: readonly { readonly resolved: ResolvedAttribute }[],
+  ): DotNetEntityLocalizedTemplateModel {
+    const tag = (SUPPORTED_LOCALES.find((locale) => locale.tag !== DEFAULT_LOCALE) as { readonly tag: string }).tag;
+    const common = new Map(commonMessages(tag).map(({ key, text }) => [key, text]));
+    const commonText = (key: string): string => common.get(key) as string;
+
+    return {
+      tag,
+      invalidRequestMessage: commonText(VALIDATION_MESSAGE_KEY),
+      notFoundMessage: notFoundText(tag, typeName),
+      missingFields: createViolations
+        .map(({ resolved }) => {
+          const text = resolved.attribute.identifier
+            ? commonText(IDENTIFIER_REQUIRED_MESSAGE_KEY)
+            : requiredText(tag, resolved.propertyName);
+
+          return `"${resolved.attribute.name}|${text}"`;
+        })
+        .join(", "),
+      pageSizeTooLargeMessage: commonText(SIZE_TOO_LARGE_MESSAGE_KEY),
     };
   }
 
@@ -371,7 +449,7 @@ export class DotNetApplicationTransformer {
     namespaces: DotNetEntityNamespacesTemplateModel,
     attributes: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
-    createViolations: readonly { readonly violation: DotNetViolationTemplateModel }[],
+    createViolations: readonly { readonly resolved: ResolvedAttribute; readonly violation: DotNetViolationTemplateModel }[],
   ): DotNetEntityWebTemplateModel {
     const route = collectionPath(typeName);
     const body = (valueOf: (resolved: ResolvedAttribute) => string): string =>
@@ -407,6 +485,7 @@ export class DotNetApplicationTransformer {
       invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
       invalidRequestMessage: VALIDATION_DEFAULT_MESSAGE,
+      localized: this.localizedOf(typeName, createViolations),
     };
   }
 

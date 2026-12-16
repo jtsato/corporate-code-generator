@@ -23,6 +23,7 @@ export const RESERVED_LAYOUT_SEGMENTS: readonly string[] = [
   "WebApi",
   "EntryPoints",
   "Presenters",
+  "Localization",
   "Bootstrap",
   "UnitTest",
   "IntegrationTest",
@@ -69,6 +70,8 @@ export const GENERATED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
   ["FilterValueKind", "EntryPoint.WebApi.Commons.Presenters"],
   ["FilterFieldDefinition", "EntryPoint.WebApi.Commons.Presenters"],
   ["FilterParser", "EntryPoint.WebApi.Commons.Presenters"],
+  ["LocaleNegotiation", "EntryPoint.WebApi.Commons.Localization"],
+  ["MessageCatalog", "EntryPoint.WebApi.Commons.Localization"],
   ["WebApiTestHost", "IntegrationTest.EntryPoint.WebApi.Commons"],
   // Generated into the UnitTest.Core assembly by the Microsoft Testing Platform build targets.
   ["SelfRegisteredExtensions", "UnitTest.Core"],

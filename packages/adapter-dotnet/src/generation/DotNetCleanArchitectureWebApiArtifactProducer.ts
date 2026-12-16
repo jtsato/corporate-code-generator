@@ -28,6 +28,8 @@ const SHARED_WEB_API_TEMPLATE_IDS: readonly string[] = [
   "web-api-filter-value-kind",
   "web-api-filter-field-definition",
   "web-api-filter-parser",
+  "web-api-locale-negotiation",
+  "web-api-message-catalog",
 ];
 
 /** The shared IntegrationTest.EntryPoint.WebApi files, in producer order. */
@@ -36,6 +38,8 @@ const SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
   "web-api-health-endpoint-test",
   "web-api-exception-handler-test",
   "web-api-date-time-offset-json-converter-test",
+  "web-api-locale-negotiation-test",
+  "web-api-message-catalog-test",
 ];
 
 type EntityFiles = readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[];

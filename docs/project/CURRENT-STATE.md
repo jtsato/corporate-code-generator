@@ -75,15 +75,15 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 82 CREATE |
+| `dotnet-clean-architecture` full profile | 86 CREATE |
 | `dotnet-clean-architecture --module build` | 6 CREATE |
 | `dotnet-clean-architecture --module core` | 32 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 45 CREATE |
-| `dotnet-clean-architecture --module web-api` | 55 CREATE |
-| `dotnet-clean-architecture --module bootstrap` | 76 CREATE |
+| `dotnet-clean-architecture --module web-api` | 59 CREATE |
+| `dotnet-clean-architecture --module bootstrap` | 80 CREATE |
 | `dotnet-clean-architecture --module build --module infra-persistence` | 51 CREATE |
-| `dotnet-clean-architecture --module build --module web-api` | 61 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 82 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 65 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 86 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -149,12 +149,12 @@ The root `package.json` declares 52 scripts:
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
 - 42 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 389 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 393 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
 - 42 `*.smoke.test.ts` files directly under `tests/smoke`, of which 32 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
-- 10 files under `tests/integration`: 4 flow tests and 6 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
+- 11 files under `tests/integration`: 5 flow tests and 6 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
 - Core reads files only through the `FileSystemReader` port ([ADR-097](../adr/ADR-097-core-filesystem-port.md)): `packages/core/src` imports neither `node:fs` nor `node:url`, the lint gate has no deviation list, and `NodeFileSystemReader` lives in `packages/file-writer-node`. The model schema ships as `packages/core/src/schema/1.0/model.schema.json` and is emitted to `packages/core/dist/schema/1.0/`. Measured after ADR-097: 69 Vitest files and 417 tests passing; coverage Statements 94.62%, Branches 86.31%, Functions 96.61%, Lines 95.56%.
 - Start-up performance ([ADR-098](../adr/ADR-098-startup-performance.md)): the model schema validator is precompiled with Ajv standalone, the CLI loads `GenerateCommand`/`ValidateCommand` lazily, and pack templates are precompiled at build time. Median ms, `npm run bench -- --iterations 15`, before (after ADR-097) / after: validate 194.5 / 92.1, --help 160.8 / 41.1, java-spring-clean 207.9 / 151.0, java-spring-clean-multimodule 335.0 / 229.3, nestjs-clean-architecture 287.1 / 193.5, nestjs typeorm 286.0 / 196.8 (a `nestjs multimodule` case, 295.3 / 214.8, was also measured and has since been removed with ADR-099). Measured after ADR-098: 71 Vitest files and 436 tests passing; coverage Statements 94.49%, Branches 86.25%, Functions 96.64%, Lines 95.42%.
 - After removing the NestJS multi-module variant ([ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md)): `npm test` 75 Vitest files and 494 tests passing; `npm run test:coverage` Statements 97.71%, Branches 91.02%, Functions 99.82%, Lines 98.41%; precompiled templates 307 in 3 packs; `nestjs-clean-architecture` dry-run counts unchanged (127 full, 129 TypeORM, 130 audited, 132 TypeORM audited). These figures supersede the earlier test-file and test counts in the bullets that follow.
@@ -442,6 +442,21 @@ Measured on branch `feat/dotnet-8.8-health-checks` ([ADR-108](../adr/ADR-108-dot
 - Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 99.37% (1495 killed, 75 timed out, 10 survived, 0 without coverage; 1580 mutants), exit 0 against the break threshold of 85. The survivors are in `WebApiTypeNames.ts` (1), `FilterRules.ts` (1), `DotNetSolutionTransformer.ts` (5) and `DotNetModelValidator.ts` (3), none in code this milestone touched. An independent QA rerun scored 99.68%, so the score stays above 99% while the survivor count varies between runs.
 - `CODEGEN_REQUIRE_DOTNET_SMOKE=true`: `smoke:dotnet` 14 passed; `smoke:build:dotnet` 5 passed (wallet totals 0, 18, 40, 43, 65 and 69; primitives 180 of 180; framework-list staleness checks passed); `smoke:generated-project:dotnet` 10 passed (1 new: the probes). `smoke` (1) and `smoke:nestjs` (3) passed. `packages/core`, `GenerateCommand.ts`, `profile.yaml` and the workflows are unchanged. Maven was not run (no Java artifact changed).
 - Known limits: both probes are process-level and always `200`; the `503` path is neither generated nor tested until a check exists (8.17); the body is plain text, not `{"status":"UP"}`; the probes are served in every environment (8.14).
+
+## Milestone 8.9 Validation
+
+Measured on branch `feat/dotnet-8.9-localization` ([ADR-109](../adr/ADR-109-dotnet-localization.md)). Closes parity gap X3 and decision XD4; Release 3 is not complete (milestones 8.10 to 8.20 are Planned).
+
+- Native probe on the generated wallet (SDK 10.0.400), before the tests and goldens were written: `dotnet build -warnaserror` 0 warnings, 0 errors with the raw UTF-8 catalog (no BOM, LF) and the header properties `Request.Headers.AcceptLanguage` and `Response.Headers.ContentLanguage` compiling with the handler's existing usings; no package or project file change. Over HTTP against the started host: `Accept-Language: pt-BR` on `POST /wallets` with `{}` answers `400`, `Content-Language: pt-BR` and `Requisição inválida.` with the two field messages in Portuguese; `de;q=1.0, pt;q=0.1` and `pt-PT` answer `pt-BR`; `fr-FR`, `xx-SECRET`, `pt;q=high` and no header answer `en`; an unknown id answers `404`, `Recurso Wallet não encontrado.`; `size=101` answers `400` with `O tamanho da página deve ser menor ou igual a 100.`. The body carries the accented letters as raw UTF-8 (`ã` is bytes `303 243`), not `\u`-escaped; no `Vary` header is written.
+- Dry-run, `examples/wallet-service/model.yaml`: full profile 86 CREATE (82 before); `--module build` 6; `--module core` 32; `--module infra-persistence` 45; `--module web-api` 59; `--module bootstrap` 80; `--module build --module infra-persistence` 51; `--module build --module web-api` 65; `--module build --module bootstrap` 86. `audited-wallet-service`, `composite-unique-service` and `nestjs-identifier-only` also plan 86.
+- Templates: 4 added (86 in the `dotnet-clean-architecture` pack); `npm run build` precompiles 393 templates in 4 packs (389 before). Goldens: 4 added (`LocaleNegotiation.cs`, `MessageCatalog.cs`, `LocaleNegotiationTests.cs`, `MessageCatalogTests.cs`) and 5 changed (`WebApiExceptionHandler.cs`, `WebApiExceptionHandlerTests.cs` and the three wallet endpoint test files), 77 unchanged; regenerated from the built CLI; two generations are byte-identical. Core, Infra.Persistence and Bootstrap goldens, the `.csproj` files, `Program.cs`, `GenerateCommand.ts` and `profile.yaml` are unchanged.
+- Contract: English default and `pt-BR`; the wallet catalog holds 17 keys per locale. Negotiation is a pure function of `Accept-Language`; `Content-Language` is `en` or `pt-BR` on every handled response (`400`, `404`, `500`); the `500` message gained the key `common.error.internal-server-error`.
+- Generated tests: wallet 98 (69 before: Core 18, Infra.Persistence 22, WebApi 54, Bootstrap 4); primitives model 215 (180 before). Native totals per module selection and the primitives total are asserted exactly by `smoke:build:dotnet`.
+- Coded errors: none new. No new framework namespace is used, so the three framework type-name lists are not regenerated and their staleness checks passed unmodified.
+- `npm run lint`, `npm run typecheck` and `npm run build` exit 0. `npm test`: 102 Vitest files and 1037 tests passing (new: `LocalizationRules.test.ts`, the catalog-completeness integration test, and added assertions in the transformer, producer, reserved-name and message-rule tests). `npm run test:coverage`: Statements 98.11%, Branches 92.44%, Functions 99.87%, Lines 98.68% (thresholds 97 / 90 / 99 / 98 unchanged).
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 99.53% (1617 killed, 85 timed out, 8 survived, 0 without coverage; 1710 mutants), exit 0 against the break threshold of 85. Three survivors are in the new `LocalizationRules.ts`: the equal-keys branch of the ordinal comparator, an equivalent mutant because catalog keys are unique (the same pattern as `DotNetSolutionTransformer.ts`, four survivors, and `DotNetModelValidator.ts`, two, both pre-existing code this milestone did not touch). An independent QA rerun scored 99.65% (6 survived, the same three equivalent `LocalizationRules.ts` comparator mutants among them), so the survivor count varies between runs.
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true`: `smoke:dotnet` 14 passed; `smoke:build:dotnet` 5 passed (wallet totals 0, 18, 40, 72, 94 and 98; primitives 215 of 215; framework-list staleness checks passed); `smoke:generated-project:dotnet` 13 passed (3 new: Portuguese, quality and regional negotiation with a localized `500`, and the English fallback). `smoke` (1) and `smoke:nestjs` (3) passed. `packages/core`, `GenerateCommand.ts`, `profile.yaml` and the workflows are unchanged. Maven was not run (no Java artifact changed).
+- Known limits: log messages, persistence failure texts, success payloads and OpenAPI text stay English; only `en` and `pt-BR` exist and `pt-PT` collapses to `pt-BR`; entity-specific Portuguese texts are neutral (`O campo Balance é obrigatório.`); a new locale needs a rule entry, a regenerated catalog and new test expectations.
 
 ## Milestone 7.7 Validation
 
