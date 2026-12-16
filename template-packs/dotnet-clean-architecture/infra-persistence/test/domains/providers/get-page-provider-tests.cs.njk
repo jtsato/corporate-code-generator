@@ -1,0 +1,138 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.getPageProviderTests }}
+{
+    [Fact]
+    public async Task ReturnsThePageInInsertionOrder()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+
+        var result = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal([Second(), First()], result.Items);
+        Assert.Equal(0, result.Page);
+        Assert.Equal(20, result.Size);
+        Assert.Equal(2L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task SlicesThePageByItsIndexAndSize()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+
+        var result = await provider.ExecuteAsync(new PageRequest(1, 1), FilterExpression.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal([First()], result.Items);
+        Assert.Equal(2L, result.TotalItems);
+        Assert.Equal(2L, result.TotalPages);
+    }
+
+    [Fact]
+    public async Task ReturnsAnEmptyPageWithTheTotalsPastTheEnd()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+
+        var result = await provider.ExecuteAsync(new PageRequest(5, 1), FilterExpression.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(2L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task FiltersBeforeSlicing()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var filter = new FilterExpression([new FilterCondition("{{ page.sample.field }}", FilterOperator.Equal, [{{ page.sample.value }}])]);
+
+        var result = await provider.ExecuteAsync(new PageRequest(0, 1), filter, TestContext.Current.CancellationToken);
+
+        Assert.Equal([First()], result.Items);
+        Assert.Equal(1L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task CombinesTheConditionsWithAnd()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var filter = new FilterExpression([
+            new FilterCondition("{{ page.sample.field }}", FilterOperator.In, [{{ page.sample.value }}, {{ page.sample.secondValue }}]),
+            new FilterCondition("{{ page.sample.field }}", FilterOperator.NotEqual, [{{ page.sample.value }}]),
+        ]);
+
+        var result = await provider.ExecuteAsync(new PageRequest(0, 20), filter, TestContext.Current.CancellationToken);
+
+        Assert.Equal([Second()], result.Items);
+        Assert.Equal(1L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task RejectsAFilterOnAFieldTheEntityDoesNotHave()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var filter = new FilterExpression([new FilterCondition("rejected-field", FilterOperator.IsNull, [])]);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => provider.ExecuteAsync(new PageRequest(0, 20), filter, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ page.unknownFilterFieldMessage }}", exception.Message);
+    }
+
+    [Fact]
+    public async Task ThrowsWhenCanceled()
+    {
+        var provider = new {{ names.getPageProvider }}(new {{ names.repository }}());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, new CancellationToken(canceled: true)));
+    }
+
+    private static async Task<{{ names.getPageProvider }}> ProviderWithBothSamplesAsync()
+    {
+        var repository = new {{ names.repository }}();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The second sample goes in first: the page follows insertion order, not the order of the identifiers.
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+
+        return new {{ names.getPageProvider }}(repository);
+    }
+
+    private static {{ typeName }} First()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} Second()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+}

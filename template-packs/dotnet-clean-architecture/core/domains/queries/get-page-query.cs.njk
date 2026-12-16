@@ -1,0 +1,12 @@
+using {{ namespaces.commonsFilters }};
+
+namespace {{ namespaces.queries }};
+
+public sealed record {{ names.getPageQuery }}
+{
+    public int? Page { get; init; }
+
+    public int? Size { get; init; }
+
+    public FilterExpression? Filter { get; init; }
+}

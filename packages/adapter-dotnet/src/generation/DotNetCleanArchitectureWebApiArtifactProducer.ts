@@ -25,6 +25,9 @@ const SHARED_WEB_API_TEMPLATE_IDS: readonly string[] = [
   "web-api-invariant-text",
   "web-api-date-time-offset-json-converter",
   "web-api-registrations",
+  "web-api-filter-value-kind",
+  "web-api-filter-field-definition",
+  "web-api-filter-parser",
 ];
 
 /** The shared IntegrationTest.EntryPoint.WebApi files, in producer order. */
@@ -42,12 +45,14 @@ const ENTITY_WEB_API_FILES: EntityFiles = [
   ["web-api-response", (entity) => entity.names.response],
   ["web-api-presenter", (entity) => entity.names.presenter],
   ["web-api-endpoints", (entity) => entity.names.endpoints],
+  ["web-api-page-response", (entity) => entity.names.pageResponse],
 ];
 
 /** The IntegrationTest.EntryPoint.WebApi files of one entity, in producer order. */
 const ENTITY_TEST_FILES: EntityFiles = [
   ["web-api-create-endpoint-test", (entity) => entity.names.createEndpointTests],
   ["web-api-get-by-id-endpoint-test", (entity) => entity.names.getByIdEndpointTests],
+  ["web-api-get-page-endpoint-test", (entity) => entity.names.getPageEndpointTests],
 ];
 
 export class DotNetCleanArchitectureWebApiArtifactProducer

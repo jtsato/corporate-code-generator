@@ -28,6 +28,11 @@ export function getByIdEndpointName(typeName: string): string {
   return `Get${typeName}ById`;
 }
 
+/** `GetWalletPage`: the operation name of the get-page endpoint. */
+export function getPageEndpointName(typeName: string): string {
+  return `Get${typeName}Page`;
+}
+
 /** `MapWalletEndpoints`: the extension method that maps both endpoints. */
 export function mapEndpointsMethodName(typeName: string): string {
   return `Map${typeName}Endpoints`;

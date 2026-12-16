@@ -18,7 +18,7 @@ milestone carries its own ADR.
 
 The baseline is the `dotnet-clean-architecture` profile as it stands after milestone 8.5. It
 generates a framework-free Core with typed commands and queries, an in-memory persistence adapter,
-minimal-API create and get-by-id endpoints with a shared `ResponseStatus` error contract, and a
+minimal-API create, get-by-id and paged, filtered collection endpoints (8.7) with a shared `ResponseStatus` error contract, and a
 `Bootstrap` web host that serves an OpenAPI document. A generated-project gate restores, builds,
 tests and boots the generated service and calls it over HTTP. Current measurements are in
 [Current State](CURRENT-STATE.md#milestone-85-validation).
@@ -109,7 +109,7 @@ reference services do, and the milestone that closes it. Milestone numbers refer
 
 | # | Gap | .NET today | Java precedent | NestJS precedent | .NET references | Maps to |
 | --- | --- | --- | --- | --- | --- | --- |
-| X1 | Paging and filtering | Single-entity create and get-by-id only; no collection read | 6.7 to 6.18 / [ADR-029](../adr/ADR-029-core-paging-common-model.md), [ADR-033](../adr/ADR-033-core-filter-common.md), [ADR-040](../adr/ADR-040-rest-filtered-paging-runtime-integration.md) | 7.12 / [ADR-077](../adr/ADR-077-nestjs-pagination-and-filter-foundation.md) | Present: `Core/Commons/Paging` in all four; search in `properties-api-netcore` | 8.7 |
+| X1 | Paging and filtering | Closed by milestone 8.7 ([ADR-107](../adr/ADR-107-dotnet-pagination-and-filtering.md)): `GET /<entities>` with `page`, `size` and `filter`, paging and filter types in Core | 6.7 to 6.18 / [ADR-029](../adr/ADR-029-core-paging-common-model.md), [ADR-033](../adr/ADR-033-core-filter-common.md), [ADR-040](../adr/ADR-040-rest-filtered-paging-runtime-integration.md) | 7.12 / [ADR-077](../adr/ADR-077-nestjs-pagination-and-filter-foundation.md) | Present: `Core/Commons/Paging` in all four; search in `properties-api-netcore` | 8.7 |
 | X2 | Health checks | None; `Bootstrap` maps only the OpenAPI document | Actuator dependency (`tests/golden/java-spring-clean-multimodule/build/configuration/pom.xml`) | 7.13 / [ADR-078](../adr/ADR-078-nestjs-health-checks.md); `web-api/src/web-api/health/health.controller.ts` serves `/health-check/live` and `/health-check/ready` | Present: both paths mapped in `properties-api-netcore` `Program.cs` | 8.8 |
 | X3 | Localization | `FieldViolation` carries a message key and a default message, which is the seam; no catalog, no negotiation | 6.3 / [ADR-025](../adr/ADR-025-standard-rest-error-contract-and-i18n-foundation.md), 6.46 / [ADR-067](../adr/ADR-067-generated-i18n-policy-completion.md) | 7.14 / [ADR-079](../adr/ADR-079-nestjs-basic-i18n-error-messages.md), 7.19 / [ADR-084](../adr/ADR-084-nestjs-package-i18n-and-in-memory-uniqueness.md), 7.23 / [ADR-088](../adr/ADR-088-nestjs-locale-negotiation-policy.md) | Present: `Resources/Messages.resx` and an `Accept-Language` filter in all four, with a process-wide culture defect rejected by ADR-101 D7 | 8.9 |
 | X4 | Update and delete CRUD | Create and get-by-id only | 6.26 to 6.31 / [ADR-047](../adr/ADR-047-update-runtime-integration.md), [ADR-049](../adr/ADR-049-delete-runtime-integration.md), [ADR-051](../adr/ADR-051-rest-patch-integration.md) | 7.17 / [ADR-082](../adr/ADR-082-nestjs-crud-integration.md) | Absent in the implemented domains of `fms-transaction-api-netcore` and `properties-api-netcore`; `querystring-composer-api-netcore` has only an add-item update | 8.10 |
@@ -183,7 +183,7 @@ gate that matches the capability.
 
 | ID | Title | Scope | Depends on |
 | --- | --- | --- | --- |
-| 8.7 | Pagination and Filtering | Paging and filter types in Core, a collection read use case and endpoint, and an in-memory implementation behind the existing gateway ports (X1) | 8.6 |
+| 8.7 | Pagination and Filtering (Done, [ADR-107](../adr/ADR-107-dotnet-pagination-and-filtering.md)) | Paging and filter types in Core, a collection read use case and endpoint, and an in-memory implementation behind the existing gateway ports (X1) | 8.6 |
 | 8.8 | Health Checks | ASP.NET Core HealthChecks at `/health-check/live` and `/health-check/ready` in the host, per XD5 (X2) | 8.6 |
 | 8.9 | Localization | Localized validation and error messages from a catalog, plus the negotiation policy, with the resource format decided by its ADR (XD4, X3) | 8.6 |
 | 8.10 | CRUD | Update and delete use cases and endpoints, and a partial-update decision against the Java PATCH contract (X4) | 8.7 |

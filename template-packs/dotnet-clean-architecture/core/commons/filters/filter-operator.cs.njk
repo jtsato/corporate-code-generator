@@ -1,0 +1,8 @@
+namespace {{ namespaces.filters }};
+
+public enum FilterOperator
+{
+{%- for operator in filterOperators %}
+    {{ operator }},
+{%- endfor %}
+}

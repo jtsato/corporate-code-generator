@@ -1,3 +1,5 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Gateways;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.UseCases;
@@ -82,10 +84,11 @@ public sealed class CreateWalletEndpointTests
             {
                 services.AddSingleton<ICreateWalletUseCase>(new CreateWalletUseCase(gateway));
                 services.AddSingleton<IGetWalletByIdUseCase>(new GetWalletByIdUseCase(gateway));
+                services.AddSingleton<IGetWalletPageUseCase>(new GetWalletPageUseCase(gateway));
             },
             endpoints => endpoints.MapWalletEndpoints());
 
-    private sealed class FakeWalletGateway : ICreateWalletGateway, IGetWalletByIdGateway
+    private sealed class FakeWalletGateway : ICreateWalletGateway, IGetWalletByIdGateway, IGetWalletPageGateway
     {
         public List<Wallet> Stored { get; } = [];
 
@@ -99,6 +102,11 @@ public sealed class CreateWalletEndpointTests
         public Task<Wallet?> ExecuteAsync(Guid id, CancellationToken cancellationToken)
         {
             return Task.FromResult(Stored.Find(entity => entity.Id == id));
+        }
+
+        public Task<PageResult<Wallet>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new PageResult<Wallet>([.. Stored], page.Page, page.Size, Stored.Count));
         }
     }
 }

@@ -1,4 +1,6 @@
 using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Commands;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Queries;
@@ -9,6 +11,12 @@ namespace Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.Prese
 
 internal static class WalletPresenter
 {
+    private static readonly IReadOnlyList<FilterFieldDefinition> FilterFields =
+    [
+        new("id", FilterValueKind.Uuid, [FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull]),
+        new("balance", FilterValueKind.Decimal, [FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.GreaterThan, FilterOperator.GreaterThanOrEqual, FilterOperator.LessThan, FilterOperator.LessThanOrEqual, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull]),
+    ];
+
     public static CreateWalletCommand ToCommand(CreateWalletRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -33,6 +41,26 @@ internal static class WalletPresenter
         };
     }
 
+    public static GetWalletPageQuery ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter)
+    {
+        var violations = new List<FieldViolation>();
+        var pageNumber = ParseNumber(page, "page", violations);
+        var pageSize = ParseNumber(size, "size", violations);
+        var expression = FilterParser.Parse(filter, FilterFields, violations);
+
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+
+        return new GetWalletPageQuery
+        {
+            Page = pageNumber,
+            Size = pageSize,
+            Filter = expression,
+        };
+    }
+
     public static WalletResponse ToResponse(Wallet model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -44,10 +72,41 @@ internal static class WalletPresenter
         };
     }
 
+    public static WalletPageResponse ToPageResponse(PageResult<Wallet> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new WalletPageResponse
+        {
+            Items = [.. result.Items.Select(ToResponse)],
+            Page = result.Page,
+            Size = result.Size,
+            TotalItems = result.TotalItems,
+            TotalPages = result.TotalPages,
+        };
+    }
+
     public static string ToLocation(Wallet model)
     {
         ArgumentNullException.ThrowIfNull(model);
 
         return "/wallets/" + InvariantText.Format(model.Id);
+    }
+
+    private static int? ParseNumber(string? text, string field, List<FieldViolation> violations)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        if (!InvariantText.TryParse(text, out int value))
+        {
+            violations.Add(new FieldViolation(field, "common.error.invalid-value", "Invalid value."));
+
+            return null;
+        }
+
+        return value;
     }
 }

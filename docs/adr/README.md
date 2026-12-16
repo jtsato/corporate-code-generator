@@ -104,3 +104,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [104](ADR-104-dotnet-in-memory-infra-persistence.md) | .NET In-Memory Infra-Persistence | Accepted — Milestone 8.3 | Milestone 8.3 | Not recorded | Not recorded |
 | [105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md) | .NET Web-API REST Entrypoint and Error Contract | Accepted — Milestone 8.4 | Milestone 8.4 | Not recorded | Not recorded |
 | [106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) | .NET Bootstrap Wiring and Generated-Project Gate | Accepted — Milestone 8.5 | Milestone 8.5 | Not recorded | Not recorded |
+| [107](ADR-107-dotnet-pagination-and-filtering.md) | .NET Pagination and Filtering | Accepted — Milestone 8.7 | Milestone 8.7 | Not recorded | Not recorded |

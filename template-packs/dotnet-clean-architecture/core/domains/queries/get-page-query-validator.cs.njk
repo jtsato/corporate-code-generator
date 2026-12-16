@@ -1,0 +1,31 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+
+namespace {{ namespaces.queries }};
+
+internal static class {{ names.getPageQueryValidator }}
+{
+    private static readonly HashSet<string> FilterFields = new([{{ page.filterFieldNamesLiteral }}], StringComparer.Ordinal);
+
+    public static void Validate({{ names.getPageQuery }} query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var violations = new List<FieldViolation>(PageRequest.Violations(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize));
+        var conditions = (query.Filter ?? FilterExpression.Empty).Conditions;
+
+        for (var index = 0; index < conditions.Count; index++)
+        {
+            if (!FilterFields.Contains(conditions[index].Field))
+            {
+                violations.Add(new FieldViolation($"filter[{index}]", "{{ page.unsupportedFilterField.key }}", "{{ page.unsupportedFilterField.message }}"));
+            }
+        }
+
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+    }
+}

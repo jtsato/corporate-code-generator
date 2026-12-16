@@ -85,6 +85,12 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly webApiEntryPoints: string;
   readonly webApiTestCommons: string;
   readonly webApiTests: string;
+  /** Namespace of the shared paging types of Core. */
+  readonly commonsPaging: string;
+  /** Namespace of the shared filter types of Core. */
+  readonly commonsFilters: string;
+  /** Namespace of the shared in-memory filter of Infra.Persistence. */
+  readonly persistenceCommonsFilters: string;
 }
 
 export interface DotNetEntityNamesTemplateModel {
@@ -97,11 +103,18 @@ export interface DotNetEntityNamesTemplateModel {
   readonly createUseCaseTests: string;
   readonly getByIdQuery: string;
   readonly getByIdQueryValidator: string;
+  readonly getPageQuery: string;
+  readonly getPageQueryValidator: string;
   readonly getByIdGateway: string;
   readonly getByIdGatewayFake: string;
   readonly getByIdUseCaseInterface: string;
   readonly getByIdUseCase: string;
   readonly getByIdUseCaseTests: string;
+  readonly getPageGateway: string;
+  readonly getPageGatewayFake: string;
+  readonly getPageUseCaseInterface: string;
+  readonly getPageUseCase: string;
+  readonly getPageUseCaseTests: string;
   readonly persistenceEntity: string;
   readonly mapper: string;
   readonly repository: string;
@@ -109,13 +122,17 @@ export interface DotNetEntityNamesTemplateModel {
   readonly getByIdProvider: string;
   readonly createProviderTests: string;
   readonly getByIdProviderTests: string;
+  readonly getPageProvider: string;
+  readonly getPageProviderTests: string;
   readonly createRequest: string;
   readonly response: string;
+  readonly pageResponse: string;
   readonly presenter: string;
   readonly endpoints: string;
   readonly endpointGatewayFake: string;
   readonly createEndpointTests: string;
   readonly getByIdEndpointTests: string;
+  readonly getPageEndpointTests: string;
 }
 
 export interface DotNetIdentifierParserTemplateModel {
@@ -134,6 +151,7 @@ export interface DotNetEntityWebTemplateModel {
   readonly tag: string;
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
+  readonly getPageOperationName: string;
   readonly mapMethodName: string;
   /** Namespaces the create request imports besides the JSON serialization one; at most one. */
   readonly requestUsings: readonly string[];
@@ -149,6 +167,8 @@ export interface DotNetEntityWebTemplateModel {
   readonly sampleRouteValue: string;
   /** The request and response body of the sample entity. */
   readonly sampleBody: string;
+  /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
+  readonly samplePageBody: string;
   /** The same body with a value of the wrong type for the identifier. */
   readonly mistypedBody: string;
   /** The `fields` entries (without brackets) a request with no values is rejected with. */
@@ -159,6 +179,95 @@ export interface DotNetEntityWebTemplateModel {
   readonly invalidValueMessage: string;
   /** The message every validation failure carries, which the response repeats. */
   readonly invalidRequestMessage: string;
+}
+
+/** A key and its default text; never a value from a request. */
+export interface DotNetMessageTemplateModel {
+  readonly key: string;
+  readonly message: string;
+}
+
+/** A message and the field it is reported under. */
+export interface DotNetFieldMessageTemplateModel extends DotNetMessageTemplateModel {
+  readonly field: string;
+}
+
+export interface DotNetPagingTemplateModel {
+  readonly defaultPage: number;
+  readonly defaultSize: number;
+  readonly maxSize: number;
+  readonly pageInvalid: DotNetFieldMessageTemplateModel;
+  readonly sizeInvalid: DotNetFieldMessageTemplateModel;
+  readonly sizeTooLarge: DotNetFieldMessageTemplateModel;
+}
+
+export interface DotNetFilterMessagesTemplateModel {
+  readonly formatInvalid: DotNetMessageTemplateModel;
+  readonly fieldUnsupported: DotNetMessageTemplateModel;
+  readonly operatorUnsupported: DotNetMessageTemplateModel;
+  readonly operatorNotAllowed: DotNetMessageTemplateModel;
+  readonly valueRequired: DotNetMessageTemplateModel;
+  readonly valueNotAllowed: DotNetMessageTemplateModel;
+  readonly valueInvalid: DotNetMessageTemplateModel;
+}
+
+export interface DotNetFilterFieldTemplateModel {
+  /** The model's attribute name: what a filter names the field by. */
+  readonly name: string;
+  /** The generated property the in-memory repository reads. */
+  readonly property: string;
+  /** The `FilterValueKind` member the web API parses the value into. */
+  readonly kind: string;
+  /** The operators the field allows, as C# `FilterOperator.X` members joined by commas. */
+  readonly operators: string;
+}
+
+/** A filter on the identifier, and a second one that matches the second sample entity. */
+export interface DotNetFilterSampleTemplateModel {
+  readonly field: string;
+  /** C# literal of the first sample value. */
+  readonly value: string;
+  /** Query text of the first sample value. */
+  readonly text: string;
+  /** C# literal of the second sample value. */
+  readonly secondValue: string;
+  /** Query text of the second sample value. */
+  readonly secondText: string;
+}
+
+export interface DotNetAttributeFilterTestTemplateModel {
+  readonly methodName: string;
+  readonly field: string;
+  readonly text: string;
+  readonly value: string;
+}
+
+export interface DotNetDisallowedOperatorTestTemplateModel {
+  readonly field: string;
+  /** An operator alias the field does not allow. */
+  readonly alias: string;
+  readonly text: string;
+}
+
+export interface DotNetPageTemplateModel {
+  readonly paging: DotNetPagingTemplateModel;
+  readonly filterMessages: DotNetFilterMessagesTemplateModel;
+  /** What Core reports for a filter on a field the entity does not have. */
+  readonly unsupportedFilterField: DotNetMessageTemplateModel;
+  /** What an in-memory repository fails with for a field the entity does not have. */
+  readonly unknownFilterFieldMessage: string;
+  /** Every attribute a filter may name, in model order. */
+  readonly filterFields: readonly DotNetFilterFieldTemplateModel[];
+  /** The C# elements of the set of filter field names, for example `"id", "balance"`. */
+  readonly filterFieldNamesLiteral: string;
+  readonly sample: DotNetFilterSampleTemplateModel;
+  /** Every property with its second sample value: a second entity that differs from the sample entity. */
+  readonly secondSampleInitializers: readonly DotNetInitializerTemplateModel[];
+  /** One test per attribute: an equality filter on the attribute's sample value. */
+  readonly attributeFilterTests: readonly DotNetAttributeFilterTestTemplateModel[];
+  readonly disallowedOperator: DotNetDisallowedOperatorTestTemplateModel;
+  /** One test when the identifier is not text: a value of the wrong type. At most one. */
+  readonly wrongTypeFilterTests: readonly { readonly field: string }[];
 }
 
 export interface DotNetEntityTemplateModel {
@@ -190,7 +299,47 @@ export interface DotNetEntityTemplateModel {
   };
   /** Message of the failure reported when the identifier is already stored. */
   readonly alreadyExistsMessage: string;
+  readonly page: DotNetPageTemplateModel;
   readonly web: DotNetEntityWebTemplateModel;
+}
+
+export interface DotNetCoreNamespacesTemplateModel {
+  /** Namespace of the shared Core exception contract. */
+  readonly exceptions: string;
+  readonly paging: string;
+  readonly filters: string;
+  readonly unitTestPaging: string;
+}
+
+export interface DotNetCoreTemplateModel {
+  readonly namespaces: DotNetCoreNamespacesTemplateModel;
+  readonly paging: DotNetPagingTemplateModel;
+  /** The members of `FilterOperator`, in declaration order. */
+  readonly filterOperators: readonly string[];
+}
+
+export interface DotNetInfraPersistenceNamespacesTemplateModel {
+  /** Namespace of the shared Core filter types. */
+  readonly coreFilters: string;
+  readonly filters: string;
+  readonly testFilters: string;
+}
+
+export interface DotNetInfraPersistenceTemplateModel {
+  readonly namespaces: DotNetInfraPersistenceNamespacesTemplateModel;
+}
+
+export interface DotNetFilterAliasTemplateModel {
+  readonly alias: string;
+  /** The `FilterOperator` member the alias stands for. */
+  readonly operator: string;
+}
+
+export interface DotNetFilterParserTemplateModel {
+  readonly aliases: readonly DotNetFilterAliasTemplateModel[];
+  /** The members of `FilterValueKind`, in declaration order. */
+  readonly valueKinds: readonly string[];
+  readonly messages: DotNetFilterMessagesTemplateModel;
 }
 
 export interface DotNetWebApiNamespacesTemplateModel {
@@ -204,6 +353,8 @@ export interface DotNetWebApiNamespacesTemplateModel {
   readonly testCommons: string;
   readonly testExceptions: string;
   readonly testPresenters: string;
+  /** Namespace of the shared Core filter types. */
+  readonly coreFilters: string;
 }
 
 export interface DotNetWebApiTemplateModel {
@@ -216,6 +367,7 @@ export interface DotNetWebApiTemplateModel {
   readonly registrationsUsings: readonly string[];
   /** The `Map<Entity>Endpoints` method of every entity, in model order. */
   readonly endpointMapMethods: readonly string[];
+  readonly filterParser: DotNetFilterParserTemplateModel;
 }
 
 export interface DotNetRegistrationTemplateModel {
@@ -245,6 +397,10 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly sampleBody: string;
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
+  readonly getPageOperationName: string;
+  readonly pageTestName: string;
+  /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
+  readonly samplePageBody: string;
 }
 
 export interface DotNetBootstrapTemplateModel {
@@ -289,6 +445,10 @@ export interface DotNetApplicationTemplateModel {
   readonly bootstrapRootNamespace: string;
   /** Root namespace (and assembly name) of the IntegrationTest.Bootstrap project. */
   readonly bootstrapIntegrationTestRootNamespace: string;
+  /** What the shared Core files (paging and filter contracts and their tests) render from. */
+  readonly core: DotNetCoreTemplateModel;
+  /** What the shared Infra.Persistence files (the in-memory filter and its tests) render from. */
+  readonly infraPersistence: DotNetInfraPersistenceTemplateModel;
   /** What the shared web API files (error contract, parsing, registrations, test host) render from. */
   readonly webApi: DotNetWebApiTemplateModel;
   /** What the Bootstrap project and its integration tests render from. */

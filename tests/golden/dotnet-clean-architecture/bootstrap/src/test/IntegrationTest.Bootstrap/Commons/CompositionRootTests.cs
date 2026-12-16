@@ -22,6 +22,8 @@ public sealed class CompositionRootTests
         AssertSingleton<IGetWalletByIdUseCase, GetWalletByIdUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<ICreateWalletGateway, CreateWalletProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IGetWalletByIdGateway, GetWalletByIdProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetWalletPageUseCase, GetWalletPageUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetWalletPageGateway, GetWalletPageProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<WalletRepository, WalletRepository>(first.ServiceProvider, second.ServiceProvider);
     }
 
@@ -40,6 +42,22 @@ public sealed class CompositionRootTests
         Assert.Equal("/wallets/00000000-0000-4000-8000-000000000001", created.Headers.Location?.OriginalString);
         Assert.Equal(200, (int)read.StatusCode);
         Assert.Equal("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", await read.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task PagesWalletsAfterCreatingOne()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json");
+
+        using var created = await client.PostAsync("/wallets", content, cancellationToken);
+        using var page = await client.GetAsync("/wallets", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)page.StatusCode);
+        Assert.Equal("""{"items":[{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}],"page":0,"size":20,"totalItems":1,"totalPages":1}""", await page.Content.ReadAsStringAsync(cancellationToken));
     }
 
     private static void AssertSingleton<TService, TImplementation>(IServiceProvider first, IServiceProvider second)

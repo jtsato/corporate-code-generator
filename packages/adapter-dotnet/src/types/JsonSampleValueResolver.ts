@@ -62,6 +62,33 @@ export class JsonSampleValueResolver {
     }
   }
 
+  /** The text of the second sample value (see CSharpSampleValueResolver.resolveSecond) in a query or path. */
+  public resolveSecondRoute(type: PrimitiveType): string {
+    switch (type) {
+      case "string":
+        return "sample-2";
+
+      case "boolean":
+        return "false";
+
+      case "int32":
+      case "int64":
+        return "2";
+
+      case "decimal":
+        return "2.5";
+
+      case "uuid":
+        return "00000000-0000-4000-8000-000000000002";
+
+      case "date":
+        return "2025-01-02";
+
+      case "datetime":
+        return "2025-01-02T00%3A00%3A00%2B00%3A00";
+    }
+  }
+
   /**
    * A JSON value the type's property rejects: text where a number, boolean, uuid
    * or date is expected, and an array where text is expected.

@@ -5,6 +5,39 @@ import type { ApplicationModel, Attribute, PrimitiveType } from "@corporate-code
 import { DotNetModelValidationError } from "../src/validation/DotNetModelValidationError.js";
 import { DotNetApplicationTransformer } from "../src/transformers/DotNetApplicationTransformer.js";
 
+const PAGING = {
+  defaultPage: 0,
+  defaultSize: 20,
+  maxSize: 100,
+  pageInvalid: {
+    field: "page",
+    key: "common.paging.page.invalid",
+    message: "Page index must be greater than or equal to zero.",
+  },
+  sizeInvalid: { field: "size", key: "common.paging.size.invalid", message: "Page size must be greater than zero." },
+  sizeTooLarge: {
+    field: "size",
+    key: "common.paging.size.too-large",
+    message: "Page size must be less than or equal to 100.",
+  },
+};
+
+const FILTER_MESSAGES = {
+  formatInvalid: { key: "common.rest.filter.format.invalid", message: "Filter format is invalid." },
+  fieldUnsupported: { key: "common.rest.filter.field.unsupported", message: "Unsupported filter field." },
+  operatorUnsupported: { key: "common.rest.filter.operator.unsupported", message: "Unsupported filter operator." },
+  operatorNotAllowed: {
+    key: "common.rest.filter.operator.not-allowed",
+    message: "Filter operator is not allowed for this field.",
+  },
+  valueRequired: { key: "common.rest.filter.value.required", message: "Filter value is required." },
+  valueNotAllowed: {
+    key: "common.rest.filter.value.not-allowed",
+    message: "Filter value is not allowed for this operator.",
+  },
+  valueInvalid: { key: "common.rest.filter.value.invalid", message: "Filter value is invalid." },
+};
+
 const identifier: Attribute = { name: "id", type: "uuid", required: true, identifier: true };
 
 function applicationWith(...attributes: Attribute[]): ApplicationModel {
@@ -152,6 +185,9 @@ describe("DotNetApplicationTransformer", () => {
       webApiEntryPoints: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
       webApiTestCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
       webApiTests: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
+      commonsPaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+      commonsFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+      persistenceCommonsFilters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
     });
     expect(model.entities[0]?.names).toEqual({
       createCommand: "CreateWalletCommand",
@@ -163,11 +199,18 @@ describe("DotNetApplicationTransformer", () => {
       createUseCaseTests: "CreateWalletUseCaseTests",
       getByIdQuery: "GetWalletByIdQuery",
       getByIdQueryValidator: "GetWalletByIdQueryValidator",
+      getPageQuery: "GetWalletPageQuery",
+      getPageQueryValidator: "GetWalletPageQueryValidator",
       getByIdGateway: "IGetWalletByIdGateway",
       getByIdGatewayFake: "FakeGetWalletByIdGateway",
       getByIdUseCaseInterface: "IGetWalletByIdUseCase",
       getByIdUseCase: "GetWalletByIdUseCase",
       getByIdUseCaseTests: "GetWalletByIdUseCaseTests",
+      getPageGateway: "IGetWalletPageGateway",
+      getPageGatewayFake: "FakeGetWalletPageGateway",
+      getPageUseCaseInterface: "IGetWalletPageUseCase",
+      getPageUseCase: "GetWalletPageUseCase",
+      getPageUseCaseTests: "GetWalletPageUseCaseTests",
       persistenceEntity: "WalletEntity",
       mapper: "WalletMapper",
       repository: "WalletRepository",
@@ -175,13 +218,17 @@ describe("DotNetApplicationTransformer", () => {
       getByIdProvider: "GetWalletByIdProvider",
       createProviderTests: "CreateWalletProviderTests",
       getByIdProviderTests: "GetWalletByIdProviderTests",
+      getPageProvider: "GetWalletPageProvider",
+      getPageProviderTests: "GetWalletPageProviderTests",
       createRequest: "CreateWalletRequest",
       response: "WalletResponse",
+      pageResponse: "WalletPageResponse",
       presenter: "WalletPresenter",
       endpoints: "WalletEndpoints",
       endpointGatewayFake: "FakeWalletGateway",
       createEndpointTests: "CreateWalletEndpointTests",
       getByIdEndpointTests: "GetWalletByIdEndpointTests",
+      getPageEndpointTests: "GetWalletPageEndpointTests",
     });
   });
 
@@ -307,6 +354,7 @@ describe("DotNetApplicationTransformer", () => {
         testCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
+        coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
       },
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
@@ -321,7 +369,162 @@ describe("DotNetApplicationTransformer", () => {
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints"],
+      filterParser: {
+        aliases: [
+          { alias: "eq", operator: "Equal" },
+          { alias: "ne", operator: "NotEqual" },
+          { alias: "gt", operator: "GreaterThan" },
+          { alias: "gte", operator: "GreaterThanOrEqual" },
+          { alias: "lt", operator: "LessThan" },
+          { alias: "lte", operator: "LessThanOrEqual" },
+          { alias: "contains", operator: "Contains" },
+          { alias: "starts", operator: "StartsWith" },
+          { alias: "ends", operator: "EndsWith" },
+          { alias: "in", operator: "In" },
+          { alias: "isnull", operator: "IsNull" },
+          { alias: "notnull", operator: "IsNotNull" },
+        ],
+        valueKinds: ["String", "Boolean", "Int32", "Int64", "Decimal", "Uuid", "Date", "DateTime"],
+        messages: FILTER_MESSAGES,
+      },
     });
+  });
+
+  it("derives the shared Core model: its namespaces, the paging rules and the filter operators", () => {
+    const { core } = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(core).toEqual({
+      namespaces: {
+        exceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        paging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+        filters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
+      },
+      paging: PAGING,
+      filterOperators: [
+        "Equal",
+        "NotEqual",
+        "GreaterThan",
+        "GreaterThanOrEqual",
+        "LessThan",
+        "LessThanOrEqual",
+        "Contains",
+        "StartsWith",
+        "EndsWith",
+        "In",
+        "IsNull",
+        "IsNotNull",
+      ],
+    });
+  });
+
+  it("derives the shared Infra.Persistence model: the in-memory filter namespaces", () => {
+    const { infraPersistence } = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(infraPersistence).toEqual({
+      namespaces: {
+        coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        filters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
+        testFilters: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Filters",
+      },
+    });
+  });
+
+  it("derives the paging and filter model of an entity: fields, operators, samples and tests", () => {
+    const application = applicationWith(
+      { name: "balance", type: "decimal", required: true, identifier: false },
+      { name: "note", type: "string", required: false, identifier: false },
+    );
+    const [wallet] = new DotNetApplicationTransformer().transform(application).entities;
+    const ordered = "FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.GreaterThan, FilterOperator.GreaterThanOrEqual, FilterOperator.LessThan, FilterOperator.LessThanOrEqual, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull";
+
+    expect(wallet?.page).toEqual({
+      paging: PAGING,
+      filterMessages: FILTER_MESSAGES,
+      unsupportedFilterField: { key: "common.filter.field.unsupported", message: "Unsupported filter field." },
+      unknownFilterFieldMessage: "Unknown filter field.",
+      filterFields: [
+        {
+          name: "id",
+          property: "Id",
+          kind: "Uuid",
+          operators: "FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull",
+        },
+        { name: "balance", property: "Balance", kind: "Decimal", operators: ordered },
+        {
+          name: "note",
+          property: "Note",
+          kind: "String",
+          operators: "FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.Contains, FilterOperator.StartsWith, FilterOperator.EndsWith, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull",
+        },
+      ],
+      filterFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
+      sample: {
+        field: "id",
+        value: "new Guid(\"00000000-0000-4000-8000-000000000001\")",
+        text: "00000000-0000-4000-8000-000000000001",
+        secondValue: "new Guid(\"00000000-0000-4000-8000-000000000002\")",
+        secondText: "00000000-0000-4000-8000-000000000002",
+      },
+      secondSampleInitializers: [
+        { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000002\")" },
+        { name: "Balance", value: "2.5m" },
+        { name: "Note", value: "\"sample-2\"" },
+      ],
+      attributeFilterTests: [
+        { methodName: "FiltersById", field: "id", text: "00000000-0000-4000-8000-000000000001", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" },
+        { methodName: "FiltersByBalance", field: "balance", text: "1.5", value: "1.5m" },
+        { methodName: "FiltersByNote", field: "note", text: "sample", value: "\"sample\"" },
+      ],
+      disallowedOperator: { field: "id", alias: "gt", text: "00000000-0000-4000-8000-000000000001" },
+      wrongTypeFilterTests: [{ field: "id" }],
+    });
+    expect(wallet?.web.getPageOperationName).toBe("GetWalletPage");
+    expect(wallet?.web.samplePageBody).toBe(
+      "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5,\"note\":\"sample\"}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
+    );
+  });
+
+  it("derives the paging model of a string identifier: no wrong-type filter test, and the ordering alias it disallows", () => {
+    const application: ApplicationModel = {
+      ...applicationWith(),
+      entities: [{
+        name: "Ledger",
+        attributes: [
+          { name: "code", type: "string", required: false, identifier: true },
+          { name: "amount", type: "int64", required: false, identifier: false },
+        ],
+      }],
+    };
+    const [ledger] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(ledger?.page.wrongTypeFilterTests).toEqual([]);
+    expect(ledger?.page.disallowedOperator).toEqual({ field: "code", alias: "gt", text: "sample" });
+    expect(ledger?.page.sample).toEqual({
+      field: "code",
+      value: "\"sample\"",
+      text: "sample",
+      secondValue: "\"sample-2\"",
+      secondText: "sample-2",
+    });
+    expect(ledger?.page.filterFields.map((field) => [field.name, field.kind])).toEqual([
+      ["code", "String"],
+      ["amount", "Int64"],
+    ]);
+  });
+
+  it("disallows the text operators of an ordered identifier", () => {
+    const application: ApplicationModel = {
+      ...applicationWith(),
+      entities: [{
+        name: "Counter",
+        attributes: [{ name: "number", type: "int64", required: false, identifier: true }],
+      }],
+    };
+    const [counter] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(counter?.page.disallowedOperator).toEqual({ field: "number", alias: "contains", text: "1" });
+    expect(counter?.page.wrongTypeFilterTests).toEqual([{ field: "number" }]);
   });
 
   it("derives the routes, names, JSON bodies and expectations of the web API of an entity", () => {
@@ -344,6 +547,7 @@ describe("DotNetApplicationTransformer", () => {
       tag: "ledger-entrys",
       createOperationName: "CreateLedgerEntry",
       getByIdOperationName: "GetLedgerEntryById",
+      getPageOperationName: "GetLedgerEntryPage",
       mapMethodName: "MapLedgerEntryEndpoints",
       requestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters"],
       identifierParsers: [{ type: "Guid" }],
@@ -353,6 +557,8 @@ describe("DotNetApplicationTransformer", () => {
       sampleRouteValue: "00000000-0000-4000-8000-000000000001",
       sampleBody:
         "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
+      samplePageBody:
+        "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
       mistypedBody:
         "{\"id\":\"rejected-value\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
       missingFields:
@@ -467,16 +673,20 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
     expect(bootstrap.coreRegistrations).toEqual([
       { method: "AddSingleton", typeArguments: "ICreateWalletUseCase, CreateWalletUseCase" },
       { method: "AddSingleton", typeArguments: "IGetWalletByIdUseCase, GetWalletByIdUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetWalletPageUseCase, GetWalletPageUseCase" },
       { method: "AddSingleton", typeArguments: "ICreateAccountUseCase, CreateAccountUseCase" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdUseCase, GetAccountByIdUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetAccountPageUseCase, GetAccountPageUseCase" },
     ]);
     expect(bootstrap.infraPersistenceRegistrations).toEqual([
       { method: "AddSingleton", typeArguments: "WalletRepository" },
       { method: "AddSingleton", typeArguments: "ICreateWalletGateway, CreateWalletProvider" },
       { method: "AddSingleton", typeArguments: "IGetWalletByIdGateway, GetWalletByIdProvider" },
+      { method: "AddSingleton", typeArguments: "IGetWalletPageGateway, GetWalletPageProvider" },
       { method: "AddSingleton", typeArguments: "AccountRepository" },
       { method: "AddSingleton", typeArguments: "ICreateAccountGateway, CreateAccountProvider" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdGateway, GetAccountByIdProvider" },
+      { method: "AddSingleton", typeArguments: "IGetAccountPageGateway, GetAccountPageProvider" },
     ]);
   });
 
@@ -488,11 +698,14 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       typeName: "Wallet",
       singletonTestName: "RegistersTheWalletServicesAsSingletons",
       roundTripTestName: "CreatesWalletThenReadsItBack",
+      pageTestName: "PagesWalletsAfterCreatingOne",
       singletonAssertions: [
         { service: "ICreateWalletUseCase", implementation: "CreateWalletUseCase" },
         { service: "IGetWalletByIdUseCase", implementation: "GetWalletByIdUseCase" },
         { service: "ICreateWalletGateway", implementation: "CreateWalletProvider" },
         { service: "IGetWalletByIdGateway", implementation: "GetWalletByIdProvider" },
+        { service: "IGetWalletPageUseCase", implementation: "GetWalletPageUseCase" },
+        { service: "IGetWalletPageGateway", implementation: "GetWalletPageProvider" },
         { service: "WalletRepository", implementation: "WalletRepository" },
       ],
       route: "/wallets",
@@ -500,6 +713,9 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       sampleBody: "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5}",
       createOperationName: "CreateWallet",
       getByIdOperationName: "GetWalletById",
+      getPageOperationName: "GetWalletPage",
+      samplePageBody:
+        "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
     });
     expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
     expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/{id}", "/accounts", "/accounts/{id}"');

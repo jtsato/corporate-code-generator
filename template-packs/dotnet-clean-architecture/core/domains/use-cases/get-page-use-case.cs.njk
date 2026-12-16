@@ -1,0 +1,26 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.getPageUseCase }} : {{ names.getPageUseCaseInterface }}
+{
+    private readonly {{ names.getPageGateway }} gateway;
+
+    public {{ names.getPageUseCase }}({{ names.getPageGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public Task<PageResult<{{ typeName }}>> ExecuteAsync({{ names.getPageQuery }} query, CancellationToken cancellationToken)
+    {
+        {{ names.getPageQueryValidator }}.Validate(query);
+
+        var page = new PageRequest(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize);
+
+        return gateway.ExecuteAsync(page, query.Filter ?? FilterExpression.Empty, cancellationToken);
+    }
+}

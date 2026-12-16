@@ -1,0 +1,25 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.getPageProvider }} : {{ names.getPageGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.getPageProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<PageResult<{{ typeName }}>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        var found = await repository.FindPageAsync(page, filter, cancellationToken);
+
+        return new PageResult<{{ typeName }}>([.. found.Items.Select({{ names.mapper }}.ToModel)], found.Page, found.Size, found.TotalItems);
+    }
+}

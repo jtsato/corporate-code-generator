@@ -716,10 +716,14 @@ describe("DotNetModelValidator Bootstrap", () => {
     ["CreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
     ["IGetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
     ["GetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["IGetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
+    ["GetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
     ["ICreateWalletGateway", "Core.Domains.Wallets.Gateways"],
     ["IGetWalletByIdGateway", "Core.Domains.Wallets.Gateways"],
+    ["IGetWalletPageGateway", "Core.Domains.Wallets.Gateways"],
     ["CreateWalletProvider", "Infra.Persistence.Domains.Wallets.Providers"],
     ["GetWalletByIdProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["GetWalletPageProvider", "Infra.Persistence.Domains.Wallets.Providers"],
     ["WalletRepository", "Infra.Persistence.Domains.Wallets.Repositories"],
   ])("DOTNET020: bootstrap registrations reject %s when an implicitly imported namespace declares it", (name, location) => {
     const validator = new DotNetModelValidator(
@@ -740,10 +744,14 @@ describe("DotNetModelValidator Bootstrap", () => {
     ["CreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
     ["IGetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
     ["GetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["IGetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
+    ["GetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
     ["ICreateWalletGateway", "Core.Domains.Wallets.Gateways"],
     ["IGetWalletByIdGateway", "Core.Domains.Wallets.Gateways"],
+    ["IGetWalletPageGateway", "Core.Domains.Wallets.Gateways"],
     ["CreateWalletProvider", "Infra.Persistence.Domains.Wallets.Providers"],
     ["GetWalletByIdProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["GetWalletPageProvider", "Infra.Persistence.Domains.Wallets.Providers"],
     ["WalletRepository", "Infra.Persistence.Domains.Wallets.Repositories"],
   ])("DOTNET020: bootstrap tests reject %s when an imported test namespace declares it", (name, location) => {
     const validator = new DotNetModelValidator(
@@ -757,6 +765,42 @@ describe("DotNetModelValidator Bootstrap", () => {
       message:
         `Entity 'Wallet' generates the type '${location}.${name}', which the generated bootstrap tests refer to by its simple name while importing 'Microsoft.AspNetCore.Mvc.Testing', which also declares '${name}'; the reference would be ambiguous.`,
     }]);
+  });
+
+  it.each([
+    ["IGetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
+    ["WalletPageResponse", "EntryPoint.WebApi.Domains.Wallets.Models"],
+    ["WalletResponse", "EntryPoint.WebApi.Domains.Wallets.Models"],
+  ])("DOTNET020: web API endpoints reject %s when an imported namespace declares it", (name, location) => {
+    const validator = new DotNetModelValidator(
+      IMPORTED_NAMESPACE_GROUPS,
+      new Map([[name, ["Microsoft.AspNetCore.Http"]]]),
+    );
+
+    expect(issuesWith(validator, application([entity("Wallet")]))).toContainEqual({
+      code: "DOTNET020",
+      path: "entities[0].name",
+      message:
+        `Entity 'Wallet' generates the type '${location}.${name}', which the generated web API endpoints refer to by its simple name while importing 'Microsoft.AspNetCore.Http', which also declares '${name}'; the reference would be ambiguous.`,
+    });
+  });
+
+  it.each([
+    ["IGetWalletPageGateway", "Core.Domains.Wallets.Gateways"],
+    ["IGetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
+    ["GetWalletPageUseCase", "Core.Domains.Wallets.UseCases"],
+  ])("DOTNET020: web API endpoint tests reject %s when an imported namespace declares it", (name, location) => {
+    const validator = new DotNetModelValidator(
+      IMPORTED_NAMESPACE_GROUPS,
+      new Map([[name, ["Microsoft.Extensions.DependencyInjection"]]]),
+    );
+
+    expect(issuesWith(validator, application([entity("Wallet")]))).toContainEqual({
+      code: "DOTNET020",
+      path: "entities[0].name",
+      message:
+        `Entity 'Wallet' generates the type '${location}.${name}', which the generated web API endpoint tests refer to by its simple name while importing 'Microsoft.Extensions.DependencyInjection', which also declares '${name}'; the reference would be ambiguous.`,
+    });
   });
 
   it("DOTNET020: bootstrap groups do not check the entity's own record or its web types", () => {

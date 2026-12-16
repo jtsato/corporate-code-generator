@@ -22,6 +22,27 @@ describe("JsonSampleValueResolver", () => {
     expect(resolver.resolveRoute(type)).toBe(route);
   });
 
+  it.each<[PrimitiveType, string]>([
+    ["string", "sample-2"],
+    ["boolean", "false"],
+    ["int32", "2"],
+    ["int64", "2"],
+    ["decimal", "2.5"],
+    ["uuid", "00000000-0000-4000-8000-000000000002"],
+    ["date", "2025-01-02"],
+    ["datetime", "2025-01-02T00%3A00%3A00%2B00%3A00"],
+  ])("gives %s the second route text %s", (type, route) => {
+    expect(new JsonSampleValueResolver().resolveSecondRoute(type)).toBe(route);
+  });
+
+  it("gives every primitive type a second route text that differs from the first", () => {
+    const resolver = new JsonSampleValueResolver();
+
+    for (const type of primitiveTypes) {
+      expect(resolver.resolveSecondRoute(type), type).not.toBe(resolver.resolveRoute(type));
+    }
+  });
+
   it("gives text where a value of any other type is expected, and an array where text is", () => {
     const resolver = new JsonSampleValueResolver();
 

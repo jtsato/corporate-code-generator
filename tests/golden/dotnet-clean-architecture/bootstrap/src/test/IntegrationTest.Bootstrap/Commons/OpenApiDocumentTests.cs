@@ -22,5 +22,6 @@ public sealed class OpenApiDocumentTests
         Assert.Equal(["/wallets", "/wallets/{id}"], paths.EnumerateObject().Select(path => path.Name));
         Assert.Equal("CreateWallet", paths.GetProperty("/wallets").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Equal("GetWalletById", paths.GetProperty("/wallets/{id}").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("GetWalletPage", paths.GetProperty("/wallets").GetProperty("get").GetProperty("operationId").GetString());
     }
 }

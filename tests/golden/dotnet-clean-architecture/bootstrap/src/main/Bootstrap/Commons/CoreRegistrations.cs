@@ -10,6 +10,7 @@ public static class CoreRegistrations
 
         services.AddSingleton<ICreateWalletUseCase, CreateWalletUseCase>();
         services.AddSingleton<IGetWalletByIdUseCase, GetWalletByIdUseCase>();
+        services.AddSingleton<IGetWalletPageUseCase, GetWalletPageUseCase>();
 
         return services;
     }
