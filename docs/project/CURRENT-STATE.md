@@ -406,6 +406,14 @@ Measured on branch `feat/dotnet-8.5-bootstrap` ([ADR-106](../adr/ADR-106-dotnet-
 - CI: the `validate` job gains the step `.NET generated project smoke` (`npm run smoke:generated-project:dotnet` with `CODEGEN_REQUIRE_DOTNET_SMOKE=true`) after `.NET solution build smoke` and before SonarCloud. It restores `Microsoft.AspNetCore.Mvc.Testing` and `Microsoft.AspNetCore.OpenApi` from nuget.org too.
 - Known limits: the OpenAPI document and `AllowedHosts` `*` are served in every environment until milestone 8.14; `Microsoft.AspNetCore.Mvc.Testing` pulls `Microsoft.Extensions.*` 10.0.16 into the test project; the packages are 10.0.16 and the local runtime 10.0.15 (CI installs SDK 10.0.116). `unique`, `uniqueGroups` and `audited` stay unrendered.
 
+## Milestone 8.6 Validation
+
+Measured on branch `feat/dotnet-8.6-readiness-audit`. Documentation-only milestone with no ADR: it adds the [.NET Parity Gap Plan](DOTNET-PARITY-GAP-PLAN.md), refines roadmap rows 8.7 to 8.20 and changes no generator code, profile, template pack, golden, example, script or workflow. Generated output is unchanged. Release 3 is not complete.
+
+- `npm run lint` exit 0; `npm run build` exit 0; `npm test`: 98 Vitest files and 934 tests passing, unchanged from milestone 8.5. The first `npm test` run failed all files with the known Vitest start-up flake and passed after a pause and a rerun, with no change in between.
+- Known limits, each with its owning milestone and the evidence in the plan: a duplicate identifier `POST` answers 500 and the 8.5 generated-project smoke pins it (finding F1, milestone 8.12, which maps a `ConflictException` to 409); the OpenAPI document and `AllowedHosts` `*` are served in every environment (K1, milestone 8.14). Package, runtime and SDK patch skew (K2) is a maintenance watch item with no owner.
+- Persistence technology (EF Core or Dapper), schema management and the persistence test strategy stay open and are decided by the milestone 8.17 ADR.
+
 ## Milestone 7.7 Validation
 
 Run context: main workspace, NestJS generated-project quality gate; date: 2026-08-10. Windows, Node.js 26.5.1, npm 11.18.0.

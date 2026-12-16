@@ -13,6 +13,7 @@ This directory contains the project documentation. Canonical current facts and r
 
 - [Current State](project/CURRENT-STATE.md)
 - [Quality Gates](project/QUALITY-GATES.md)
+- [.NET Parity Gap Plan](project/DOTNET-PARITY-GAP-PLAN.md)
 
 ## Product and generator architecture
 
