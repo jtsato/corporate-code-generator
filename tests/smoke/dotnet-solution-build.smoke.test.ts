@@ -85,8 +85,8 @@ const BOOTSTRAP_SHARED_TESTS = 1;
 /** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1) and the page after creating one (1). */
 const BOOTSTRAP_TESTS_PER_ENTITY = 3;
 
-/** The shared web API tests: the exception handler (1) and the date time offset converter (3). */
-const WEB_API_SHARED_TESTS = 4;
+/** The shared web API tests: the exception handler (1), the date time offset converter (3) and the health endpoints (2). */
+const WEB_API_SHARED_TESTS = 6;
 
 /**
  * Per entity, the web API tests: create (4: created with its location, missing
@@ -459,7 +459,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(178);
+    expect(PRIMITIVES_TEST_COUNT).toBe(180);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

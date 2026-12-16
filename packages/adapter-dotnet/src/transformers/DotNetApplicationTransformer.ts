@@ -22,6 +22,8 @@ import type {
 import { toCSharpName, toCSharpRootNamespace, toFeatureName } from "../naming/CSharpNames.js";
 import { entityTypeNames } from "../naming/GeneratedTypeNames.js";
 import {
+  HEALTH_LIVE_PATH,
+  HEALTH_READY_PATH,
   OPEN_API_DOCUMENT_PATH,
   collectionPath,
   createEndpointName,
@@ -302,10 +304,14 @@ export class DotNetApplicationTransformer {
         `${webApi}.Exceptions`,
         ...entities.map((entity) => entity.namespaces.webApiEntryPoints),
         "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
         "Microsoft.Extensions.DependencyInjection",
       ]),
       endpointMapMethods: entities.map((entity) => entity.web.mapMethodName),
+      healthLivePath: HEALTH_LIVE_PATH,
+      healthReadyPath: HEALTH_READY_PATH,
+      healthTestUsings: orderUsings([webApi, "Xunit"]),
       filterParser: {
         aliases: FILTER_OPERATOR_ALIASES,
         valueKinds: FILTER_VALUE_KINDS,

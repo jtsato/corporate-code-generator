@@ -54,8 +54,8 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 18, infra-persistence 22, web-api 23 and Bootstrap 4 tests. */
-const WALLET_TEST_COUNT = 67;
+/** The whole wallet profile: Core 18, infra-persistence 22, web-api 25 and Bootstrap 4 tests. */
+const WALLET_TEST_COUNT = 69;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -373,5 +373,22 @@ describe(".NET generated project smoke test", () => {
       { name: "size", in: "query", schema: { type: "string" } },
       { name: "filter", in: "query", schema: { type: "array", items: { type: "string" } } },
     ]);
+  }, 30_000);
+
+  it("serves the liveness and readiness probes", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+
+    for (const path of ["/health-check/live", "/health-check/ready"]) {
+      const response = await fetch(`${running.baseUrl}${path}`);
+      expect(response.status, `${path}\n${running.output()}`).toBe(200);
+      expect(response.headers.get("content-type"), path).toMatch(/^text\/plain/);
+      expect(await response.text(), path).toBe("Healthy");
+    }
+
+    // Only the two probe paths exist; the bare prefix does not.
+    const bare = await fetch(`${running.baseUrl}/health-check`);
+    expect(bare.status, running.output()).toBe(404);
+    await bare.text();
   }, 30_000);
 });

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions;
 using Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,6 +22,8 @@ public static class WebApiRegistrations
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
 
+        services.AddHealthChecks();
+
         return services;
     }
 
@@ -31,9 +34,20 @@ public static class WebApiRegistrations
         return application.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = static _ => Task.CompletedTask });
     }
 
+    public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        endpoints.MapHealthChecks("/health-check/live").ExcludeFromDescription();
+        endpoints.MapHealthChecks("/health-check/ready").ExcludeFromDescription();
+
+        return endpoints;
+    }
+
     public static IEndpointRouteBuilder MapWebApi(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapHealthEndpoints();
 
         endpoints.MapWalletEndpoints();
 

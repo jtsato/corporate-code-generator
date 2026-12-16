@@ -383,12 +383,13 @@ describe("dotnet clean architecture artifact producers", () => {
       ...webApiFiles("Accounts", "Account"),
       ["web-api-integration-test-project", {}],
       ["web-api-test-host", {}],
+      ["web-api-health-endpoint-test", {}],
       ["web-api-exception-handler-test", {}],
       ["web-api-date-time-offset-json-converter-test", {}],
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 6 + 3 + 10 + 1 + 3 + 6);
+    expect(invocations).toHaveLength(1 + 6 + 3 + 10 + 1 + 4 + 6);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {
@@ -431,10 +432,14 @@ describe("dotnet clean architecture artifact producers", () => {
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Accounts.EntryPoints",
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
         "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints", "MapAccountEndpoints"],
+      healthLivePath: "/health-check/live",
+      healthReadyPath: "/health-check/ready",
+      healthTestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons", "Xunit"],
       filterParser: expect.objectContaining({
         valueKinds: ["String", "Boolean", "Int32", "Int64", "Decimal", "Uuid", "Date", "DateTime"],
       }),
@@ -451,6 +456,7 @@ describe("dotnet clean architecture artifact producers", () => {
       "web-api-filter-field-definition",
       "web-api-filter-parser",
       "web-api-test-host",
+      "web-api-health-endpoint-test",
       "web-api-exception-handler-test",
       "web-api-date-time-offset-json-converter-test",
     ]) {

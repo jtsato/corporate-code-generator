@@ -41,6 +41,12 @@ export function mapEndpointsMethodName(typeName: string): string {
 /** The path of the OpenAPI document `MapOpenApi` serves for the default document name. */
 export const OPEN_API_DOCUMENT_PATH = "/openapi/v1.json";
 
+/** The liveness probe path `MapHealthEndpoints` serves (ADR-108). */
+export const HEALTH_LIVE_PATH = "/health-check/live";
+
+/** The readiness probe path `MapHealthEndpoints` serves (ADR-108). */
+export const HEALTH_READY_PATH = "/health-check/ready";
+
 /** `/wallets/{id}`: the route template of an entity's get-by-id endpoint. */
 export function getByIdPath(typeName: string): string {
   return `${collectionPath(typeName)}/{id}`;
