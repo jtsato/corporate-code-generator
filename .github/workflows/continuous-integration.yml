@@ -118,6 +118,21 @@ jobs:
           ls -lah coverage
           head -20 coverage/lcov.info
 
+      # The .NET smokes run before the Docker-backed steps, so an external
+      # registry failure (for example a Docker Hub pull limit) cannot hide them.
+      - name: Smoke .NET golden
+        run: npm run smoke:dotnet
+
+      - name: .NET solution build smoke
+        run: npm run smoke:build:dotnet
+        env:
+          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
+
+      - name: .NET generated project smoke
+        run: npm run smoke:generated-project:dotnet
+        env:
+          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
+
       - name: Smoke single-module
         run: npm run smoke
 
@@ -149,6 +164,9 @@ jobs:
         env:
           CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
           CODEGEN_REQUIRE_DOCKER_SMOKE: 'true'
+          # The runner is discarded after the job, so the Ryuk reaper adds
+          # nothing here and only costs an extra anonymous Docker Hub pull.
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
 
       - name: Validation smoke Java multi-module
         run: npm run smoke:validation:java-multimodule
@@ -287,19 +305,6 @@ jobs:
         run: npm run smoke:generated-project-typeorm:nestjs
         env:
           CODEGEN_REQUIRE_NPM_SMOKE: 'true'
-
-      - name: Smoke .NET golden
-        run: npm run smoke:dotnet
-
-      - name: .NET solution build smoke
-        run: npm run smoke:build:dotnet
-        env:
-          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
-
-      - name: .NET generated project smoke
-        run: npm run smoke:generated-project:dotnet
-        env:
-          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@7006c4492b2e0ee0f816d36501671557c97f5995 # v8.1.0
