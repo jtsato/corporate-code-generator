@@ -28,9 +28,13 @@ export interface DotNetPackageVersion {
  * shared framework; only the test projects reference packages, and every version
  * lives here. xunit.v3 on the Microsoft Testing Platform brings its dependencies
  * transitively (ADR-103). Microsoft.AspNetCore.TestHost hosts the web API in
- * memory for the integration tests (ADR-105).
+ * memory for the integration tests (ADR-105). Microsoft.AspNetCore.OpenApi
+ * produces the OpenAPI document of Bootstrap and Microsoft.AspNetCore.Mvc.Testing
+ * boots Bootstrap itself for IntegrationTest.Bootstrap (ADR-106).
  */
 export const DOTNET_PACKAGE_VERSIONS: readonly DotNetPackageVersion[] = [
+  { id: "Microsoft.AspNetCore.Mvc.Testing", version: "10.0.16" },
+  { id: "Microsoft.AspNetCore.OpenApi", version: "10.0.16" },
   { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
   { id: "xunit.v3", version: "4.0.4" },
 ];
@@ -68,4 +72,32 @@ export const WEB_API_FRAMEWORK_REFERENCES: readonly string[] = ["Microsoft.AspNe
 export const WEB_API_INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = [
   "Microsoft.AspNetCore.TestHost",
   "xunit.v3",
+];
+
+/** Package identifiers the Bootstrap application project references; versions come from the catalog. */
+export const BOOTSTRAP_PACKAGE_REFERENCES: readonly string[] = ["Microsoft.AspNetCore.OpenApi"];
+
+/** Package identifiers the Bootstrap integration-test project references; versions come from the catalog. */
+export const BOOTSTRAP_TEST_PACKAGE_REFERENCES: readonly string[] = [
+  "Microsoft.AspNetCore.Mvc.Testing",
+  "xunit.v3",
+];
+
+/**
+ * Namespaces the Web SDK imports implicitly into the Bootstrap project, beyond
+ * the ones every .NET SDK project imports (ADR-106 D4). Bootstrap imports no
+ * framework namespace itself, so these are the framework names its generated
+ * files can see; they are measured from the Bootstrap project's generated
+ * `GlobalUsings.g.cs`.
+ */
+export const DOTNET_WEB_SDK_IMPLICIT_USINGS: readonly string[] = [
+  "Microsoft.AspNetCore.Builder",
+  "Microsoft.AspNetCore.Hosting",
+  "Microsoft.AspNetCore.Http",
+  "Microsoft.AspNetCore.Routing",
+  "Microsoft.Extensions.Configuration",
+  "Microsoft.Extensions.DependencyInjection",
+  "Microsoft.Extensions.Hosting",
+  "Microsoft.Extensions.Logging",
+  "System.Net.Http.Json",
 ];

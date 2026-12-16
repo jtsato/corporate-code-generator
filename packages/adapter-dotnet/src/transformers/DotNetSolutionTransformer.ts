@@ -10,6 +10,10 @@ import type {
  */
 export const PROJECTS_BY_MODULE: Readonly<Record<string, readonly string[]>> = {
   build: [],
+  bootstrap: [
+    "src/main/Bootstrap/Bootstrap.csproj",
+    "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+  ],
   core: ["src/main/Core/Core.csproj", "src/test/UnitTest.Core/UnitTest.Core.csproj"],
   "infra-persistence": [
     "src/main/Infra.Persistence/Infra.Persistence.csproj",

@@ -17,13 +17,14 @@ const CORE_PROJECT_REFERENCE = "../Core/Core.csproj";
 /** Where IntegrationTest.EntryPoint.WebApi finds EntryPoint.WebApi, relative to its own project file. */
 const WEB_API_PROJECT_REFERENCE = "../../main/EntryPoint.WebApi/EntryPoint.WebApi.csproj";
 
-/** The shared EntryPoint.WebApi files, in producer order: the error contract and the presenters' parsing. */
+/** The shared EntryPoint.WebApi files, in producer order: the error contract, the presenters' parsing and the hosting registrations. */
 const SHARED_WEB_API_TEMPLATE_IDS: readonly string[] = [
   "web-api-response-status",
   "web-api-response-status-field",
   "web-api-exception-handler",
   "web-api-invariant-text",
   "web-api-date-time-offset-json-converter",
+  "web-api-registrations",
 ];
 
 /** The shared IntegrationTest.EntryPoint.WebApi files, in producer order. */

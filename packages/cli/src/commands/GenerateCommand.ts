@@ -36,6 +36,7 @@ import {
   NestJsCleanArchitectureWebApiArtifactProducer,
 } from "@corporate-code-generator/adapter-nestjs";
 import {
+  DotNetCleanArchitectureBootstrapArtifactProducer,
   DotNetCleanArchitectureBuildArtifactProducer,
   DotNetCleanArchitectureCoreArtifactProducer,
   DotNetCleanArchitectureInfraPersistenceArtifactProducer,
@@ -73,6 +74,7 @@ const PRODUCER_REGISTRY: Readonly<Record<string, Readonly<Record<string, Produce
     "bootstrap": () => new NestJsCleanArchitectureBootstrapArtifactProducer(),
   },
   "dotnet-clean-architecture": {
+    "bootstrap": () => new DotNetCleanArchitectureBootstrapArtifactProducer(),
     "build": () => new DotNetCleanArchitectureBuildArtifactProducer(),
     "core": () => new DotNetCleanArchitectureCoreArtifactProducer(),
     "infra-persistence": () => new DotNetCleanArchitectureInfraPersistenceArtifactProducer(),

@@ -99,7 +99,22 @@ const WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES: readonly string[] = [
   "JsonConverter",
   "JsonNumberHandling",
   "JsonPropertyName",
+  // Used by the shared hosting contract (ADR-106 D2) and by the OpenAPI document test.
+  "IApplicationBuilder",
+  "JsonDocument",
 ];
+
+/**
+ * Types of the Bootstrap project that generated code refers to by their simple
+ * name, mapped to the namespace (relative to the root namespace) that declares
+ * them. They are kept apart from GENERATED_TYPE_LOCATIONS on purpose: a
+ * namespace segment spelled like one of them is rejected (DOTNET017), but an
+ * entity of that name stays valid, because the Bootstrap project never refers to
+ * the entity's record (ADR-106 D4).
+ */
+export const BOOTSTRAP_REFERENCED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  ["Program", "Bootstrap"],
+]);
 
 /** The test of this module asserts that every curated name resolves; the lookup cannot fail otherwise. */
 function declaringNamespace(name: string): string {

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>{{ rootNamespace }}</RootNamespace>
+    <AssemblyName>{{ assemblyName }}</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+{%- for package in packageReferences %}
+    <PackageReference Include="{{ package }}" />
+{%- endfor %}
+  </ItemGroup>
+
+  <ItemGroup>
+{%- for project in projectReferences %}
+    <ProjectReference Include="{{ project }}" />
+{%- endfor %}
+  </ItemGroup>
+
+</Project>

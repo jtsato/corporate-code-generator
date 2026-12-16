@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { IMPLICIT_USING_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/ImplicitUsingTypeNames.js";
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/TestFrameworkTypeNames.js";
 import { WEB_API_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/WebApiTypeNames.js";
+import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../../packages/adapter-dotnet/src/platform/DotNetPlatform.js";
 import {
   codedDiagnostics,
   detectDotNet,
@@ -50,8 +51,10 @@ const infraPersistenceAssembly = `src/main/Infra.Persistence/bin/Debug/net10.0/$
 const integrationTestAssembly = `src/test/IntegrationTest.Infra.Persistence/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.Infra.Persistence.dll`;
 const webApiAssembly = `src/main/EntryPoint.WebApi/bin/Debug/net10.0/${rootNamespace}.EntryPoint.WebApi.dll`;
 const webApiTestAssembly = `src/test/IntegrationTest.EntryPoint.WebApi/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.EntryPoint.WebApi.dll`;
+const bootstrapAssembly = `src/main/Bootstrap/bin/Debug/net10.0/${rootNamespace}.Bootstrap.dll`;
+const bootstrapTestAssembly = `src/test/IntegrationTest.Bootstrap/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.Bootstrap.dll`;
 const unitTestAssets = "src/test/UnitTest.Core/obj/project.assets.json";
-const webApiTestAssets = "src/test/IntegrationTest.EntryPoint.WebApi/obj/project.assets.json";
+const bootstrapTestAssets = "src/test/IntegrationTest.Bootstrap/obj/project.assets.json";
 const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
@@ -61,6 +64,12 @@ const WALLET_CORE_TEST_COUNT = 6;
 
 /** Per entity, the integration tests of infra-persistence: Create (3: stores, rejects a duplicate, stores nothing when canceled) and GetById (3). */
 const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6;
+
+/** The shared Bootstrap tests: the OpenAPI document (1). */
+const BOOTSTRAP_SHARED_TESTS = 1;
+
+/** Per entity, the Bootstrap tests: the singleton registrations (1) and the create-then-read round trip (1). */
+const BOOTSTRAP_TESTS_PER_ENTITY = 2;
 
 /** The shared web API tests: the exception handler (1) and the date time offset converter (3). */
 const WEB_API_SHARED_TESTS = 4;
@@ -79,6 +88,7 @@ const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
   core: WALLET_CORE_TEST_COUNT,
   "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
   "web-api": WEB_API_SHARED_TESTS + webApiTestsPerEntity("uuid"),
+  bootstrap: BOOTSTRAP_SHARED_TESTS + BOOTSTRAP_TESTS_PER_ENTITY,
 };
 
 /**
@@ -89,6 +99,7 @@ const PROJECT_OWNING_MODULES: Readonly<Record<string, readonly string[]>> = {
   core: [],
   "infra-persistence": ["core"],
   "web-api": ["core"],
+  bootstrap: ["core", "infra-persistence", "web-api"],
 };
 
 /**
@@ -132,8 +143,9 @@ const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
     attributes.filter(([, , kind]) => kind !== "optional").length +
     3 +
     INFRA_PERSISTENCE_TESTS_PER_ENTITY +
-    webApiTestsPerEntity((attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string),
-  WEB_API_SHARED_TESTS,
+    webApiTestsPerEntity((attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string) +
+    BOOTSTRAP_TESTS_PER_ENTITY,
+  WEB_API_SHARED_TESTS + BOOTSTRAP_SHARED_TESTS,
 );
 
 /**
@@ -317,6 +329,16 @@ async function generatedTypesIn(objDirectory: string, namespace: string): Promis
   return types.sort();
 }
 
+/** The namespaces a build's generated `GlobalUsings.g.cs` imports for every file of the project, in ordinal order. */
+async function globalUsings(objDirectory: string): Promise<readonly string[]> {
+  const entries = await readdir(objDirectory, { recursive: true, withFileTypes: true });
+  const file = entries.find((entry) => entry.isFile() && entry.name.endsWith(".GlobalUsings.g.cs"));
+  expect(file, `${objDirectory} has a GlobalUsings.g.cs`).toBeDefined();
+  const source = await readFile(join((file as { parentPath: string }).parentPath, (file as { name: string }).name), "utf8");
+
+  return [...source.matchAll(/^global using ([\w.]+);$/gm)].map((match) => match[1] as string).sort();
+}
+
 describe("dotnet solution build smoke test", () => {
   it("restores, builds and tests every selection that includes build", async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
@@ -326,6 +348,7 @@ describe("dotnet solution build smoke test", () => {
       ["build", "core", "infra-persistence"],
       ["build", "core", "web-api"],
       ["build", "core", "infra-persistence", "web-api"],
+      ["build", "bootstrap", "core", "infra-persistence", "web-api"],
     ]);
 
     for (const moduleIds of selections()) {
@@ -377,6 +400,25 @@ describe("dotnet solution build smoke test", () => {
           ).toEqual(["SelfRegisteredExtensions"]);
         }
 
+        if (moduleIds.includes("bootstrap")) {
+          await expect(access(join(outputRoot, ...bootstrapAssembly.split("/")))).resolves.toBeUndefined();
+          await expect(access(join(outputRoot, ...bootstrapTestAssembly.split("/")))).resolves.toBeUndefined();
+          expect(
+            await generatedTypesIn(
+              join(outputRoot, "src", "test", "IntegrationTest.Bootstrap", "obj"),
+              `${rootNamespace}.IntegrationTest.Bootstrap`,
+            ),
+            label,
+          ).toEqual(["SelfRegisteredExtensions"]);
+
+          // What the Web SDK adds to Core's implicit usings is exactly what the adapter says Bootstrap can see (ADR-106 D4).
+          const bootstrapUsings = await globalUsings(join(outputRoot, "src", "main", "Bootstrap", "obj"));
+          const coreUsings = await globalUsings(join(outputRoot, "src", "main", "Core", "obj"));
+          expect(bootstrapUsings.filter((namespace) => !coreUsings.includes(namespace)), label).toEqual(
+            [...DOTNET_WEB_SDK_IMPLICIT_USINGS],
+          );
+        }
+
         if (moduleIds.includes("web-api")) {
           await expect(access(join(outputRoot, ...webApiAssembly.split("/")))).resolves.toBeUndefined();
           await expect(access(join(outputRoot, ...webApiTestAssembly.split("/")))).resolves.toBeUndefined();
@@ -390,17 +432,17 @@ describe("dotnet solution build smoke test", () => {
         }
       });
     }
-  }, dotnetSmokeTimeoutMs * 20);
+  }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(65);
+    expect(PRIMITIVES_TEST_COUNT).toBe(72);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");
       await writeFile(model, primitivesModel());
       const generated = join(outputRoot, "generated");
       await mkdir(generated);
-      await generate(["build", "core", "infra-persistence", "web-api"], generated, model);
+      await generate(["build", "bootstrap", "core", "infra-persistence", "web-api"], generated, model);
 
       if (await resolveSdk(generated) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));
@@ -417,7 +459,7 @@ describe("dotnet solution build smoke test", () => {
       await build(generated, "primitives", primitivesSolution);
       await runTests(generated, "primitives", PRIMITIVES_TEST_COUNT, primitivesSolution);
     });
-  }, dotnetSmokeTimeoutMs * 4);
+  }, dotnetSmokeTimeoutMs * 5);
 
   it("fails the build on a nullable warning, so the setting is not vacuous", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {
@@ -474,7 +516,8 @@ describe("dotnet solution build smoke test", () => {
 
   it("keeps the test-framework and web API type names in step with the restored packages", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {
-      await generate(["build", "core", "web-api"], outputRoot);
+      // The web API list derives from IntegrationTest.Bootstrap, which pulls in the OpenAPI and Mvc.Testing packages.
+      await generate(["build", "bootstrap", "core", "infra-persistence", "web-api"], outputRoot);
 
       if (await resolveSdk(outputRoot) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));
@@ -512,7 +555,7 @@ describe("dotnet solution build smoke test", () => {
         "run",
         webApiScript,
         "--",
-        join(outputRoot, ...webApiTestAssets.split("/")),
+        join(outputRoot, ...bootstrapTestAssets.split("/")),
         webApiListing,
       ]);
       expect(webApiRun.code, outputOf(webApiRun)).toBe(0);
@@ -527,5 +570,5 @@ describe("dotnet solution build smoke test", () => {
       expect(derivedWebApi.length).toBeGreaterThan(0);
       expect(adapterWebApi).toEqual(derivedWebApi);
     });
-  }, dotnetSmokeTimeoutMs * 3);
+  }, dotnetSmokeTimeoutMs * 4);
 });

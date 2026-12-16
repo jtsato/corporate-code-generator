@@ -103,3 +103,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [103](ADR-103-dotnet-core-use-cases-and-unit-tests.md) | .NET Core Use-Case Layer and Unit Tests | Accepted — Milestone 8.2 | Milestone 8.2 | Not recorded | Not recorded |
 | [104](ADR-104-dotnet-in-memory-infra-persistence.md) | .NET In-Memory Infra-Persistence | Accepted — Milestone 8.3 | Milestone 8.3 | Not recorded | Not recorded |
 | [105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md) | .NET Web-API REST Entrypoint and Error Contract | Accepted — Milestone 8.4 | Milestone 8.4 | Not recorded | Not recorded |
+| [106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) | .NET Bootstrap Wiring and Generated-Project Gate | Accepted — Milestone 8.5 | Milestone 8.5 | Not recorded | Not recorded |

@@ -13,7 +13,7 @@ const profileId = "dotnet-clean-architecture";
 const modelPath = "examples/wallet-service/model.yaml";
 
 /** Every module the profile declares, so a new module cannot silently skip this gate. */
-const MODULE_IDS = ["build", "core", "infra-persistence", "web-api"] as const;
+const MODULE_IDS = ["build", "core", "infra-persistence", "web-api", "bootstrap"] as const;
 
 const BUILD_PATHS = [
   "global.json",
@@ -65,6 +65,7 @@ const WEB_API_PATHS = [
   "src/main/EntryPoint.WebApi/Commons/Exceptions/WebApiExceptionHandler.cs",
   "src/main/EntryPoint.WebApi/Commons/Presenters/InvariantText.cs",
   "src/main/EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverter.cs",
+  "src/main/EntryPoint.WebApi/Commons/WebApiRegistrations.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Models/CreateWalletRequest.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Models/WalletResponse.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Presenters/WalletPresenter.cs",
@@ -77,7 +78,24 @@ const WEB_API_PATHS = [
   "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/GetWalletByIdEndpointTests.cs",
 ] as const;
 
-const GENERATED_PATHS = [...BUILD_PATHS, ...CORE_PATHS, ...INFRA_PERSISTENCE_PATHS, ...WEB_API_PATHS] as const;
+const BOOTSTRAP_PATHS = [
+  "src/main/Bootstrap/Bootstrap.csproj",
+  "src/main/Bootstrap/Program.cs",
+  "src/main/Bootstrap/appsettings.json",
+  "src/main/Bootstrap/Commons/CoreRegistrations.cs",
+  "src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs",
+  "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+  "src/test/IntegrationTest.Bootstrap/Commons/CompositionRootTests.cs",
+  "src/test/IntegrationTest.Bootstrap/Commons/OpenApiDocumentTests.cs",
+] as const;
+
+const GENERATED_PATHS = [
+  ...BUILD_PATHS,
+  ...CORE_PATHS,
+  ...INFRA_PERSISTENCE_PATHS,
+  ...WEB_API_PATHS,
+  ...BOOTSTRAP_PATHS,
+] as const;
 
 interface CommandResult { readonly code: number; readonly stdout: string; readonly stderr: string; }
 
@@ -110,6 +128,13 @@ function goldenModule(targetPath: string): string {
     targetPath.startsWith("src/test/IntegrationTest.EntryPoint.WebApi/")
   ) {
     return "web-api";
+  }
+
+  if (
+    targetPath.startsWith("src/main/Bootstrap/") ||
+    targetPath.startsWith("src/test/IntegrationTest.Bootstrap/")
+  ) {
+    return "bootstrap";
   }
 
   return "build";
@@ -221,13 +246,32 @@ describe("dotnet clean architecture smoke test", () => {
     }
   }, 60_000);
 
+  it("selects the bootstrap module with every module it composes and without any build file", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-bootstrap-"));
+    try {
+      const dryRun = await runCli(["generate", modelPath, "--profile", profileId, "--module", "bootstrap", "--dry-run"]);
+      expect(dryRun.code, dryRun.stderr).toBe(0);
+      expect(dryRun.stdout).toContain(
+        `CREATE: ${CORE_PATHS.length + INFRA_PERSISTENCE_PATHS.length + WEB_API_PATHS.length + BOOTSTRAP_PATHS.length}`,
+      );
+
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "bootstrap", "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+      expect(await listFiles(outputRoot)).toEqual(
+        [...CORE_PATHS, ...INFRA_PERSISTENCE_PATHS, ...WEB_API_PATHS, ...BOOTSTRAP_PATHS].sort(),
+      );
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it("keeps the generated EntryPoint.WebApi on the shared framework and Core, and never on Infra.Persistence", async () => {
     const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-web-api-purity-"));
     try {
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "web-api", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
 
-      const allowedUsing = /^using (System(\.[A-Za-z]+)*|Microsoft\.AspNetCore(\.[A-Za-z]+)*|Microsoft\.Extensions\.Logging|Io\.Github\.Jtsato\.Walletservice\.(Core|EntryPoint\.WebApi)(\.[A-Za-z]+)+);$/;
+      const allowedUsing = /^using (System(\.[A-Za-z]+)*|Microsoft\.AspNetCore(\.[A-Za-z]+)*|Microsoft\.Extensions\.(DependencyInjection|Logging)|Io\.Github\.Jtsato\.Walletservice\.(Core|EntryPoint\.WebApi)(\.[A-Za-z]+)+);$/;
       for (const targetPath of WEB_API_PATHS.filter((path) => path.startsWith("src/main/EntryPoint.WebApi/"))) {
         const content = await readFile(join(outputRoot, targetPath), "utf8");
         expect(content, `${targetPath} references Infra`).not.toContain("Infra");
@@ -257,6 +301,66 @@ describe("dotnet clean architecture smoke test", () => {
         '<ProjectReference Include="../../main/EntryPoint.WebApi/EntryPoint.WebApi.csproj" />',
       ]);
       expect(integrationProject).not.toContain("Version=");
+    } finally {
+      await rm(outputRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("gives only Bootstrap the Web SDK and the reference to Infra.Persistence, and no environment or launch configuration", async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-bootstrap-purity-"));
+    try {
+      const generation = await runCli(["generate", modelPath, "--profile", profileId, "--output", outputRoot]);
+      expect(generation.code, generation.stderr).toBe(0);
+
+      const projects = GENERATED_PATHS.filter((path) => path.endsWith(".csproj"));
+      for (const project of projects) {
+        const content = await readFile(join(outputRoot, project), "utf8");
+        expect(content.includes('Sdk="Microsoft.NET.Sdk.Web"'), `${project} Web SDK`).toBe(project === "src/main/Bootstrap/Bootstrap.csproj");
+        if (project.startsWith("src/main/") && project !== "src/main/Bootstrap/Bootstrap.csproj") {
+          expect(content, `${project} references Infra.Persistence`).not.toContain("Infra.Persistence.csproj");
+        }
+      }
+
+      const bootstrapProject = await readFile(join(outputRoot, "src/main/Bootstrap/Bootstrap.csproj"), "utf8");
+      const bootstrapReferences = bootstrapProject.split("\n").map((line) => line.trim()).filter((line) => line.includes("Reference "));
+      expect(bootstrapReferences).toEqual([
+        '<PackageReference Include="Microsoft.AspNetCore.OpenApi" />',
+        '<ProjectReference Include="../Core/Core.csproj" />',
+        '<ProjectReference Include="../EntryPoint.WebApi/EntryPoint.WebApi.csproj" />',
+        '<ProjectReference Include="../Infra.Persistence/Infra.Persistence.csproj" />',
+      ]);
+      expect(bootstrapProject).not.toContain("Version=");
+
+      const testProject = await readFile(join(outputRoot, "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj"), "utf8");
+      const testReferences = testProject.split("\n").map((line) => line.trim()).filter((line) => line.includes("Reference "));
+      expect(testReferences).toEqual([
+        '<PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />',
+        '<PackageReference Include="xunit.v3" />',
+        '<ProjectReference Include="../../main/Bootstrap/Bootstrap.csproj" />',
+      ]);
+      expect(testProject).not.toContain("Version=");
+
+      const allowedUsing = /^using (Io\.Github\.Jtsato\.Walletservice(\.[A-Za-z]+)+);$/;
+      for (const targetPath of BOOTSTRAP_PATHS.filter((path) => path.startsWith("src/main/Bootstrap/") && path.endsWith(".cs"))) {
+        const content = await readFile(join(outputRoot, targetPath), "utf8");
+        for (const line of content.split("\n").filter((candidate) => candidate.startsWith("using "))) {
+          expect(line, `${targetPath} imports outside the generated namespaces`).toMatch(allowedUsing);
+        }
+      }
+
+      // Bootstrap decides no culture, path base, clock or token handling; the later milestones own those.
+      for (const targetPath of BOOTSTRAP_PATHS.filter((path) => path.endsWith(".cs"))) {
+        const content = await readFile(join(outputRoot, targetPath), "utf8");
+        for (const forbidden of ["CultureInfo", "UsePathBase", "DateTime.Now", "JwtSecurityTokenHandler"]) {
+          expect(content, `${targetPath} contains ${forbidden}`).not.toContain(forbidden);
+        }
+      }
+
+      const settings = await readFile(join(outputRoot, "src/main/Bootstrap/appsettings.json"), "utf8");
+      expect(settings).not.toContain("Urls");
+      expect(settings).not.toContain("Kestrel");
+      expect(await listFiles(outputRoot)).not.toContain("src/main/Bootstrap/Properties/launchSettings.json");
+      expect((await listFiles(outputRoot)).some((path) => path.endsWith("launchSettings.json"))).toBe(false);
     } finally {
       await rm(outputRoot, { recursive: true, force: true });
     }

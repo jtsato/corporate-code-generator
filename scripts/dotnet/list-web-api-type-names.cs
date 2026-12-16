@@ -1,15 +1,17 @@
 // Lists the public top-level non-generic types, in the namespaces the generated web
-// API code imports, that a restored IntegrationTest.EntryPoint.WebApi project
+// API and Bootstrap code imports, that a restored IntegrationTest.Bootstrap project
 // compiles against: the Microsoft.AspNetCore.App and Microsoft.NETCore.App reference
-// packs next to the running SDK, plus the Microsoft.AspNetCore.TestHost compile
-// assembly.
+// packs next to the running SDK, plus the compile assemblies of the
+// Microsoft.AspNetCore.Mvc.Testing, Microsoft.AspNetCore.OpenApi and
+// Microsoft.AspNetCore.TestHost packages.
 //
 // Usage: dotnet run scripts/dotnet/list-web-api-type-names.cs -- <project.assets.json> <output-file>
 //
 // <project.assets.json> is the restore result (obj/project.assets.json) of a
-// generated IntegrationTest.EntryPoint.WebApi project. The script reads the compile
-// assets of the Microsoft.AspNetCore.TestHost package in its net10.0 target, so it
-// follows whatever version the generated package catalog pins.
+// generated IntegrationTest.Bootstrap project. It references the three packages
+// above directly or through Bootstrap, and the script reads their compile assets in
+// the net10.0 target, so it follows whatever versions the generated package catalog
+// pins.
 //
 // The output is one "Name<TAB>Namespace" line per type, sorted ordinally by name and
 // then by namespace, with LF line endings and no byte order mark. A type declared in
@@ -19,7 +21,7 @@
 //
 // Exit codes: 0 success, 2 wrong arguments, 3 no net10.0 target in the assets file,
 // 4 a reference pack was not found next to the running SDK, 5 the assets file has no
-// Microsoft.AspNetCore.TestHost compile assembly or the assembly is missing from every
+// compile assembly of any of those packages or an assembly is missing from every
 // package folder.
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -40,11 +42,15 @@ string[] webApiNamespaces =
     "Microsoft.AspNetCore.Hosting",
     "Microsoft.AspNetCore.Http",
     "Microsoft.AspNetCore.Http.HttpResults",
+    "Microsoft.AspNetCore.Mvc.Testing",
     "Microsoft.AspNetCore.Routing",
     "Microsoft.AspNetCore.TestHost",
+    "Microsoft.Extensions.Configuration",
     "Microsoft.Extensions.DependencyInjection",
+    "Microsoft.Extensions.Hosting",
     "Microsoft.Extensions.Logging",
     "System.Globalization",
+    "System.Net.Http.Json",
     "System.Text.Json",
     "System.Text.Json.Serialization",
 ];
@@ -59,6 +65,7 @@ if (!root.TryGetProperty("targets", out JsonElement targets)
     return 3;
 }
 
+string[] packageIds = ["Microsoft.AspNetCore.Mvc.Testing", "Microsoft.AspNetCore.OpenApi", "Microsoft.AspNetCore.TestHost"];
 var assemblyPaths = new List<string>();
 foreach (string pack in new[] { "Microsoft.NETCore.App.Ref", "Microsoft.AspNetCore.App.Ref" })
 {
@@ -77,12 +84,12 @@ string[] packageFolders = root.TryGetProperty("packageFolders", out JsonElement 
     ? folders.EnumerateObject().Select(folder => folder.Name).ToArray()
     : [];
 
-int testHostAssemblies = 0;
+int packageAssemblies = 0;
 foreach (JsonProperty package in target.EnumerateObject())
 {
-    // "Microsoft.AspNetCore.TestHost/10.0.16" -> <folder>/microsoft.aspnetcore.testhost/10.0.16/<compile path>
+    // "Microsoft.AspNetCore.Mvc.Testing/10.0.16" -> <folder>/microsoft.aspnetcore.mvc.testing/10.0.16/<compile path>
     string[] idAndVersion = package.Name.Split('/');
-    if (idAndVersion[0] != "Microsoft.AspNetCore.TestHost"
+    if (!packageIds.Contains(idAndVersion[0])
         || !package.Value.TryGetProperty("compile", out JsonElement compile))
     {
         continue;
@@ -105,13 +112,13 @@ foreach (JsonProperty package in target.EnumerateObject())
         }
 
         assemblyPaths.Add(assemblyPath);
-        testHostAssemblies++;
+        packageAssemblies++;
     }
 }
 
-if (testHostAssemblies == 0)
+if (packageAssemblies == 0)
 {
-    Console.Error.WriteLine("The assets file has no Microsoft.AspNetCore.TestHost compile assembly.");
+    Console.Error.WriteLine("The assets file has no compile assembly of Microsoft.AspNetCore.Mvc.Testing, Microsoft.AspNetCore.OpenApi or Microsoft.AspNetCore.TestHost.");
     return 5;
 }
 

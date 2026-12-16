@@ -359,6 +359,7 @@ describe("GenerateCommand", () => {
       "src/main/EntryPoint.WebApi/Commons/Exceptions/WebApiExceptionHandler.cs",
       "src/main/EntryPoint.WebApi/Commons/Presenters/InvariantText.cs",
       "src/main/EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverter.cs",
+      "src/main/EntryPoint.WebApi/Commons/WebApiRegistrations.cs",
       "src/main/EntryPoint.WebApi/Domains/Wallets/Models/CreateWalletRequest.cs",
       "src/main/EntryPoint.WebApi/Domains/Wallets/Models/WalletResponse.cs",
       "src/main/EntryPoint.WebApi/Domains/Wallets/Presenters/WalletPresenter.cs",
@@ -369,6 +370,14 @@ describe("GenerateCommand", () => {
       "src/test/IntegrationTest.EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverterTests.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/CreateWalletEndpointTests.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/GetWalletByIdEndpointTests.cs",
+      "src/main/Bootstrap/Bootstrap.csproj",
+      "src/main/Bootstrap/Program.cs",
+      "src/main/Bootstrap/appsettings.json",
+      "src/main/Bootstrap/Commons/CoreRegistrations.cs",
+      "src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs",
+      "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+      "src/test/IntegrationTest.Bootstrap/Commons/CompositionRootTests.cs",
+      "src/test/IntegrationTest.Bootstrap/Commons/OpenApiDocumentTests.cs",
     ]);
   });
 

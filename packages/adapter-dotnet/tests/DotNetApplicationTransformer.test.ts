@@ -300,6 +300,7 @@ describe("DotNetApplicationTransformer", () => {
     expect(model.webApi).toEqual({
       namespaces: {
         coreExceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        commons: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons",
         models: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models",
         exceptions: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
         presenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters",
@@ -311,6 +312,15 @@ describe("DotNetApplicationTransformer", () => {
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
       unhandledExceptionLogMessage: "Unhandled exception.",
+      registrationsUsings: [
+        "System.Text.Json.Serialization",
+        "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
+        "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
+        "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.DependencyInjection",
+      ],
+      endpointMapMethods: ["MapWalletEndpoints"],
     });
   });
 
@@ -386,5 +396,112 @@ describe("DotNetApplicationTransformer", () => {
     expect(() => new DotNetApplicationTransformer().transform(withoutNamespace)).toThrow(
       DotNetModelValidationError,
     );
+  });
+});
+
+describe("DotNetApplicationTransformer Bootstrap", () => {
+  const root = "Io.Github.Jtsato.Walletservice";
+  const twoEntities: ApplicationModel = {
+    ...applicationWith(),
+    entities: [
+      { name: "Wallet", attributes: [identifier, { name: "balance", type: "decimal", required: true, identifier: false }] },
+      { name: "Account", attributes: [{ name: "code", type: "string", required: true, identifier: true }] },
+    ],
+  };
+
+  it("derives the Bootstrap project namespaces", () => {
+    const model = new DotNetApplicationTransformer().transform(applicationWith());
+
+    expect(model.bootstrapRootNamespace).toBe(`${root}.Bootstrap`);
+    expect(model.bootstrapIntegrationTestRootNamespace).toBe(`${root}.IntegrationTest.Bootstrap`);
+    expect(model.bootstrap).toMatchObject({
+      rootNamespace: `${root}.Bootstrap`,
+      commonsNamespace: `${root}.Bootstrap.Commons`,
+      integrationTestRootNamespace: `${root}.IntegrationTest.Bootstrap`,
+      testCommonsNamespace: `${root}.IntegrationTest.Bootstrap.Commons`,
+      openApiDocumentPath: "/openapi/v1.json",
+    });
+  });
+
+  it("orders the usings of every Bootstrap file, System first, then ordinally, once each", () => {
+    const { bootstrap } = new DotNetApplicationTransformer().transform(twoEntities);
+
+    expect(bootstrap.programUsings).toEqual([`${root}.Bootstrap.Commons`, `${root}.EntryPoint.WebApi.Commons`]);
+    expect(bootstrap.coreRegistrationsUsings).toEqual([
+      `${root}.Core.Domains.Accounts.UseCases`,
+      `${root}.Core.Domains.Wallets.UseCases`,
+    ]);
+    expect(bootstrap.infraPersistenceRegistrationsUsings).toEqual([
+      `${root}.Core.Domains.Accounts.Gateways`,
+      `${root}.Core.Domains.Wallets.Gateways`,
+      `${root}.Infra.Persistence.Domains.Accounts.Providers`,
+      `${root}.Infra.Persistence.Domains.Accounts.Repositories`,
+      `${root}.Infra.Persistence.Domains.Wallets.Providers`,
+      `${root}.Infra.Persistence.Domains.Wallets.Repositories`,
+    ]);
+    expect(bootstrap.compositionRootTestUsings).toEqual([
+      `${root}.Bootstrap`,
+      `${root}.Core.Domains.Accounts.Gateways`,
+      `${root}.Core.Domains.Accounts.UseCases`,
+      `${root}.Core.Domains.Wallets.Gateways`,
+      `${root}.Core.Domains.Wallets.UseCases`,
+      `${root}.Infra.Persistence.Domains.Accounts.Providers`,
+      `${root}.Infra.Persistence.Domains.Accounts.Repositories`,
+      `${root}.Infra.Persistence.Domains.Wallets.Providers`,
+      `${root}.Infra.Persistence.Domains.Wallets.Repositories`,
+      "Microsoft.AspNetCore.Mvc.Testing",
+      "Microsoft.Extensions.DependencyInjection",
+      "Xunit",
+    ]);
+    expect(bootstrap.openApiDocumentTestUsings).toEqual([
+      "System.Text.Json",
+      `${root}.Bootstrap`,
+      "Microsoft.AspNetCore.Mvc.Testing",
+      "Xunit",
+    ]);
+  });
+
+  it("registers every service as a singleton, in the order repository, providers, use cases per entity", () => {
+    const { bootstrap } = new DotNetApplicationTransformer().transform(twoEntities);
+
+    expect(bootstrap.coreRegistrations).toEqual([
+      { method: "AddSingleton", typeArguments: "ICreateWalletUseCase, CreateWalletUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetWalletByIdUseCase, GetWalletByIdUseCase" },
+      { method: "AddSingleton", typeArguments: "ICreateAccountUseCase, CreateAccountUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetAccountByIdUseCase, GetAccountByIdUseCase" },
+    ]);
+    expect(bootstrap.infraPersistenceRegistrations).toEqual([
+      { method: "AddSingleton", typeArguments: "WalletRepository" },
+      { method: "AddSingleton", typeArguments: "ICreateWalletGateway, CreateWalletProvider" },
+      { method: "AddSingleton", typeArguments: "IGetWalletByIdGateway, GetWalletByIdProvider" },
+      { method: "AddSingleton", typeArguments: "AccountRepository" },
+      { method: "AddSingleton", typeArguments: "ICreateAccountGateway, CreateAccountProvider" },
+      { method: "AddSingleton", typeArguments: "IGetAccountByIdGateway, GetAccountByIdProvider" },
+    ]);
+  });
+
+  it("describes the tests of every entity and the OpenAPI document the application must serve", () => {
+    const { bootstrap } = new DotNetApplicationTransformer().transform(twoEntities);
+
+    expect(bootstrap.entities).toHaveLength(2);
+    expect(bootstrap.entities[0]).toEqual({
+      typeName: "Wallet",
+      singletonTestName: "RegistersTheWalletServicesAsSingletons",
+      roundTripTestName: "CreatesWalletThenReadsItBack",
+      singletonAssertions: [
+        { service: "ICreateWalletUseCase", implementation: "CreateWalletUseCase" },
+        { service: "IGetWalletByIdUseCase", implementation: "GetWalletByIdUseCase" },
+        { service: "ICreateWalletGateway", implementation: "CreateWalletProvider" },
+        { service: "IGetWalletByIdGateway", implementation: "GetWalletByIdProvider" },
+        { service: "WalletRepository", implementation: "WalletRepository" },
+      ],
+      route: "/wallets",
+      sampleRouteValue: "00000000-0000-4000-8000-000000000001",
+      sampleBody: "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5}",
+      createOperationName: "CreateWallet",
+      getByIdOperationName: "GetWalletById",
+    });
+    expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
+    expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/{id}", "/accounts", "/accounts/{id}"');
   });
 });

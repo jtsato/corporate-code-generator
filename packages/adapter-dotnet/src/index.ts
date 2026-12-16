@@ -1,4 +1,6 @@
 export {
+  BOOTSTRAP_PACKAGE_REFERENCES,
+  BOOTSTRAP_TEST_PACKAGE_REFERENCES,
   DOTNET_NUGET_SOURCE,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_SDK_ALLOW_PRERELEASE,
@@ -6,6 +8,7 @@ export {
   DOTNET_SDK_VERSION,
   DOTNET_TARGET_FRAMEWORK,
   DOTNET_TEST_RUNNER,
+  DOTNET_WEB_SDK_IMPLICIT_USINGS,
   INTEGRATION_TEST_PACKAGE_REFERENCES,
   UNIT_TEST_PACKAGE_REFERENCES,
   WEB_API_FRAMEWORK_REFERENCES,
@@ -31,6 +34,8 @@ export {
   requiredMessageKey,
 } from "./rules/CoreMessageRules.js";
 
+export { REGISTRATION_METHOD } from "./rules/RegistrationRules.js";
+
 export {
   isValidCSharpName,
   toCSharpName,
@@ -53,9 +58,13 @@ export {
   createEndpointName,
   endpointTag,
   getByIdEndpointName,
+  getByIdPath,
   mapEndpointsMethodName,
+  OPEN_API_DOCUMENT_PATH,
   toKebabCase,
 } from "./naming/RestNames.js";
+
+export { orderUsings } from "./naming/Usings.js";
 
 export { entityTypeNames, generatedTypeNames } from "./naming/GeneratedTypeNames.js";
 
@@ -68,6 +77,7 @@ export { TEST_FRAMEWORK_TYPE_NAMES } from "./naming/TestFrameworkTypeNames.js";
 export { WEB_API_TYPE_NAMES } from "./naming/WebApiTypeNames.js";
 
 export {
+  BOOTSTRAP_REFERENCED_TYPE_LOCATIONS,
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
@@ -86,6 +96,8 @@ export type {
 
 export type {
   DotNetApplicationTemplateModel,
+  DotNetBootstrapEntityTemplateModel,
+  DotNetBootstrapTemplateModel,
   DotNetEntityNamesTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
@@ -96,6 +108,8 @@ export type {
   DotNetMalformedIdentifierTestTemplateModel,
   DotNetMissingValueTestTemplateModel,
   DotNetPropertyTemplateModel,
+  DotNetRegistrationTemplateModel,
+  DotNetSingletonAssertionTemplateModel,
   DotNetSolutionFolderTemplateModel,
   DotNetSolutionTemplateModel,
   DotNetViolationExpectationTemplateModel,
@@ -111,6 +125,10 @@ export {
 export {
   DotNetSolutionTransformer,
 } from "./transformers/DotNetSolutionTransformer.js";
+
+export {
+  DotNetCleanArchitectureBootstrapArtifactProducer,
+} from "./generation/DotNetCleanArchitectureBootstrapArtifactProducer.js";
 
 export {
   DotNetCleanArchitectureBuildArtifactProducer,

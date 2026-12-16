@@ -12,7 +12,9 @@ import {
   type GeneratedTypeName,
 } from "../naming/GeneratedTypeNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
+import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../platform/DotNetPlatform.js";
 import {
+  BOOTSTRAP_REFERENCED_TYPE_LOCATIONS,
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
@@ -41,6 +43,8 @@ const REFERENCED_BY_SIMPLE_NAME: ReadonlyMap<string, string> = new Map([
   ...[...GENERATED_TYPE_LOCATIONS]
     .filter(([, location]) => location !== UNIT_TEST_ASSEMBLY_LOCATION)
     .map(([name, location]): [string, string] => [name, `${location}.${name}`]),
+  ...[...BOOTSTRAP_REFERENCED_TYPE_LOCATIONS]
+    .map(([name, location]): [string, string] => [name, `${location}.${name}`]),
   ...[...WEB_API_REFERENCED_FRAMEWORK_TYPES]
     .map(([name, namespace]): [string, string] => [name, `${namespace}.${name}`]),
   ...[...TEST_FRAMEWORK_TYPE_NAMES.keys()].map((name): [string, string] => [name, `Xunit.${name}`]),
@@ -51,7 +55,7 @@ const REFERENCED_BY_SIMPLE_NAME: ReadonlyMap<string, string> = new Map([
  * while importing framework namespaces. A generated type that one of those
  * namespaces also declares makes the reference ambiguous.
  */
-interface ImportedNamespaceGroup {
+export interface ImportedNamespaceGroup {
   readonly label: string;
   /** In the order the files import them. */
   readonly namespaces: readonly string[];
@@ -59,7 +63,22 @@ interface ImportedNamespaceGroup {
   readonly referenced: (typeName: string, names: EntityTypeNames) => readonly string[];
 }
 
-const WEB_API_IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
+/** What the Bootstrap registrations and the composition root tests refer to for every entity. */
+function bootstrapReferenced(_: string, names: EntityTypeNames): readonly string[] {
+  return [
+    names.createUseCaseInterface,
+    names.createUseCase,
+    names.getByIdUseCaseInterface,
+    names.getByIdUseCase,
+    names.createGateway,
+    names.getByIdGateway,
+    names.createProvider,
+    names.getByIdProvider,
+    names.repository,
+  ];
+}
+
+export const IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
   {
     label: "web API endpoints",
     namespaces: [
@@ -89,6 +108,17 @@ const WEB_API_IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
       names.getByIdUseCase,
     ],
   },
+  {
+    // The Web SDK imports these into Bootstrap, so the registrations see them without a using.
+    label: "bootstrap registrations",
+    namespaces: DOTNET_WEB_SDK_IMPLICIT_USINGS,
+    referenced: bootstrapReferenced,
+  },
+  {
+    label: "bootstrap tests",
+    namespaces: ["Microsoft.AspNetCore.Mvc.Testing", "Microsoft.Extensions.DependencyInjection"],
+    referenced: bootstrapReferenced,
+  },
 ];
 
 /** The namespace, relative to the root, that declares the entity's own record or one of its generated types. */
@@ -113,6 +143,12 @@ interface EntityNames {
  * Every issue is collected in model order and thrown once.
  */
 export class DotNetModelValidator {
+  /** The groups and the type names they are checked against are injectable so tests can prove each group rejects. */
+  public constructor(
+    private readonly importedNamespaceGroups: readonly ImportedNamespaceGroup[] = IMPORTED_NAMESPACE_GROUPS,
+    private readonly typeNames: ReadonlyMap<string, readonly string[]> = WEB_API_TYPE_NAMES,
+  ) {}
+
   public validate(application: ApplicationModel): void {
     const issues: DotNetModelValidationIssue[] = [];
     const rootSegments = this.validateNamespace(application, issues);
@@ -301,10 +337,10 @@ export class DotNetModelValidator {
       }
     }
 
-    for (const group of WEB_API_IMPORTED_NAMESPACE_GROUPS) {
+    for (const group of this.importedNamespaceGroups) {
       for (const name of group.referenced(typeName, entityTypeNames(typeName))) {
         const namespace = group.namespaces.find((candidate) =>
-          WEB_API_TYPE_NAMES.get(name)?.includes(candidate) === true);
+          this.typeNames.get(name)?.includes(candidate) === true);
 
         if (namespace !== undefined) {
           issues.push({

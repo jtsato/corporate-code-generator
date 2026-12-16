@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { WEB_API_REFERENCED_FRAMEWORK_TYPES } from "../src/naming/ReservedNames.js";
 import { WEB_API_TYPE_NAMES } from "../src/naming/WebApiTypeNames.js";
+import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../src/platform/DotNetPlatform.js";
+import { DotNetApplicationTransformer } from "../src/transformers/DotNetApplicationTransformer.js";
 
 const WEB_API_NAMESPACES = [
   "Microsoft.AspNetCore.Builder",
@@ -12,36 +14,41 @@ const WEB_API_NAMESPACES = [
   "Microsoft.AspNetCore.Hosting",
   "Microsoft.AspNetCore.Http",
   "Microsoft.AspNetCore.Http.HttpResults",
+  "Microsoft.AspNetCore.Mvc.Testing",
   "Microsoft.AspNetCore.Routing",
   "Microsoft.AspNetCore.TestHost",
+  "Microsoft.Extensions.Configuration",
   "Microsoft.Extensions.DependencyInjection",
+  "Microsoft.Extensions.Hosting",
   "Microsoft.Extensions.Logging",
   "System.Globalization",
+  "System.Net.Http.Json",
   "System.Text.Json",
   "System.Text.Json.Serialization",
 ];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const webApiPack = join(repoRoot, "template-packs", "dotnet-clean-architecture", "web-api");
+const packRoot = join(repoRoot, "template-packs", "dotnet-clean-architecture");
 
 function templatesUnder(directory: string): readonly string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? templatesUnder(join(directory, entry.name)) : [join(directory, entry.name)]);
 }
 
-const templates = templatesUnder(webApiPack)
+// Bootstrap refers to the same framework types and sees the Web SDK's implicit namespaces.
+const templates = [...templatesUnder(join(packRoot, "web-api")), ...templatesUnder(join(packRoot, "bootstrap"))]
   .filter((path) => path.endsWith(".njk"))
   .map((path) => readFileSync(path, "utf8"));
 
 describe("WEB_API_TYPE_NAMES", () => {
-  it("holds the 594 type declarations derived from the reference packs and the test host", () => {
+  it("holds the 671 type declarations derived from the reference packs and the packages", () => {
     const declarations = [...WEB_API_TYPE_NAMES.values()].reduce((count, namespaces) => count + namespaces.length, 0);
 
-    expect(declarations).toBe(594);
-    expect(WEB_API_TYPE_NAMES.size).toBe(593);
+    expect(declarations).toBe(671);
+    expect(WEB_API_TYPE_NAMES.size).toBe(666);
   });
 
-  it("only names the twelve namespaces the generated web API code imports", () => {
+  it("only names the sixteen namespaces the generated web API code imports", () => {
     const namespaces = new Set([...WEB_API_TYPE_NAMES.values()].flat());
 
     expect([...namespaces].sort()).toEqual([...WEB_API_NAMESPACES].sort());
@@ -82,17 +89,36 @@ describe("WEB_API_TYPE_NAMES", () => {
   });
 });
 
+// The usings of the registrations and of the Bootstrap files come from the template model, not from template text.
+const modelUsings = (() => {
+  const model = new DotNetApplicationTransformer().transform({
+    schemaVersion: "1.0",
+    name: "wallet-service",
+    namespace: "io.github.jtsato.walletservice",
+    entities: [{ name: "Wallet", attributes: [{ name: "id", type: "uuid", required: true, identifier: true }] }],
+  });
+
+  return [
+    ...model.webApi.registrationsUsings,
+    ...model.bootstrap.programUsings,
+    ...model.bootstrap.compositionRootTestUsings,
+    ...model.bootstrap.openApiDocumentTestUsings,
+  ].filter((namespace) => /^(System|Microsoft)\./.test(namespace));
+})();
+
 describe("the web API templates", () => {
-  it("import exactly the twelve framework namespaces the derived list covers", () => {
-    const imported = new Set(
-      templates.flatMap((template) =>
+  it("import or implicitly see exactly the sixteen framework namespaces the derived list covers", () => {
+    const imported = new Set([
+      ...DOTNET_WEB_SDK_IMPLICIT_USINGS,
+      ...modelUsings,
+      ...templates.flatMap((template) =>
         [...template.matchAll(/^using ((?:System|Microsoft)\.[A-Za-z.]+);$/gm)].map((match) => match[1] as string)),
-    );
+    ]);
 
     expect([...imported].sort()).toEqual([...WEB_API_NAMESPACES].sort());
   });
 
-  it("refer to exactly the 27 framework types the validator guards", () => {
+  it("refer to exactly the 29 framework types the validator guards", () => {
     const referenced = new Set<string>();
 
     for (const template of templates) {
@@ -104,7 +130,8 @@ describe("the web API templates", () => {
         // Names an object initializer assigns are members of the object, not simple names.
         .replace(/\b[A-Za-z_]\w*(?=\s=[^=])/g, "");
 
-      for (const [, token] of code.matchAll(/\b([A-Za-z_]\w*)\b/g)) {
+      // A name after a dot is a member (`first.ServiceProvider`), not a simple type name.
+      for (const [, token] of code.matchAll(/(?<![.\w])([A-Za-z_]\w*)\b/g)) {
         const name = token as string;
 
         if (WEB_API_TYPE_NAMES.has(name) || WEB_API_TYPE_NAMES.has(`${name}Attribute`)) referenced.add(name);

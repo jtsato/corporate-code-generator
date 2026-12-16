@@ -1,0 +1,17 @@
+{% for using in infraPersistenceRegistrationsUsings -%}
+using {{ using }};
+{% endfor %}
+namespace {{ commonsNamespace }};
+
+public static class InfraPersistenceRegistrations
+{
+    public static IServiceCollection AddInfraPersistence(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+{% for registration in infraPersistenceRegistrations %}
+        services.{{ registration.method }}<{{ registration.typeArguments }}>();
+{%- endfor %}
+
+        return services;
+    }
+}

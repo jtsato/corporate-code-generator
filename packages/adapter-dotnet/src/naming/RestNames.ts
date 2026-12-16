@@ -32,3 +32,11 @@ export function getByIdEndpointName(typeName: string): string {
 export function mapEndpointsMethodName(typeName: string): string {
   return `Map${typeName}Endpoints`;
 }
+
+/** The path of the OpenAPI document `MapOpenApi` serves for the default document name. */
+export const OPEN_API_DOCUMENT_PATH = "/openapi/v1.json";
+
+/** `/wallets/{id}`: the route template of an entity's get-by-id endpoint. */
+export function getByIdPath(typeName: string): string {
+  return `${collectionPath(typeName)}/{id}`;
+}

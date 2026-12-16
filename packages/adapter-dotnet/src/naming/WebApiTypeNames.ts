@@ -1,16 +1,19 @@
 /**
- * Public top-level non-generic types of the twelve framework namespaces the
- * generated web API code imports (Microsoft.AspNetCore.Builder, .Diagnostics,
- * .Hosting, .Http, .Http.HttpResults, .Routing and .TestHost,
- * Microsoft.Extensions.DependencyInjection and .Logging, System.Globalization,
- * System.Text.Json and System.Text.Json.Serialization), as "Name<TAB>Namespace"
- * lines sorted ordinally by name and then by namespace.
+ * Public top-level non-generic types of the sixteen framework namespaces the
+ * generated web API and Bootstrap code imports or sees through the Web SDK
+ * (Microsoft.AspNetCore.Builder, .Diagnostics, .Hosting, .Http,
+ * .Http.HttpResults, .Mvc.Testing, .Routing and .TestHost,
+ * Microsoft.Extensions.Configuration, .DependencyInjection, .Hosting and
+ * .Logging, System.Globalization, System.Net.Http.Json, System.Text.Json and
+ * System.Text.Json.Serialization), as "Name<TAB>Namespace" lines sorted
+ * ordinally by name and then by namespace.
  *
  * Derived from Microsoft.AspNetCore.App.Ref and Microsoft.NETCore.App.Ref 10.0.x
- * and the Microsoft.AspNetCore.TestHost package by
- * scripts/dotnet/list-web-api-type-names.cs; the .NET solution build smoke
- * re-runs that script and fails if this list is stale, for example after the
- * TestHost version in DotNetPlatform.ts changes. Do not edit by hand.
+ * and the Microsoft.AspNetCore.Mvc.Testing, Microsoft.AspNetCore.OpenApi and
+ * Microsoft.AspNetCore.TestHost packages by scripts/dotnet/list-web-api-type-names.cs
+ * run against the restored IntegrationTest.Bootstrap project; the .NET solution
+ * build smoke re-runs that script and fails if this list is stale, for example
+ * after a package version in DotNetPlatform.ts changes. Do not edit by hand.
  */
 const WEB_API_LINES = `
 Accepted	Microsoft.AspNetCore.Http.HttpResults
@@ -32,9 +35,12 @@ AuthenticationServiceCollectionExtensions	Microsoft.Extensions.DependencyInjecti
 AuthorizationAppBuilderExtensions	Microsoft.AspNetCore.Builder
 AuthorizationEndpointConventionBuilderExtensions	Microsoft.AspNetCore.Builder
 AuthorizationServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
+BackgroundService	Microsoft.Extensions.Hosting
+BackgroundServiceExceptionBehavior	Microsoft.Extensions.Hosting
 BadHttpRequestException	Microsoft.AspNetCore.Http
 BadRequest	Microsoft.AspNetCore.Http.HttpResults
 BearerTokenExtensions	Microsoft.Extensions.DependencyInjection
+BinderOptions	Microsoft.Extensions.Configuration
 BindingAddress	Microsoft.AspNetCore.Http
 Calendar	System.Globalization
 CalendarAlgorithmType	System.Globalization
@@ -43,10 +49,14 @@ CascadingAuthenticationStateServiceCollectionExtensions	Microsoft.Extensions.Dep
 CascadingValueServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
 CertificateForwardingBuilderExtensions	Microsoft.AspNetCore.Builder
 CertificateForwardingServiceExtensions	Microsoft.Extensions.DependencyInjection
+ChainedBuilderExtensions	Microsoft.Extensions.Configuration
+ChainedConfigurationProvider	Microsoft.Extensions.Configuration
+ChainedConfigurationSource	Microsoft.Extensions.Configuration
 ChallengeHttpResult	Microsoft.AspNetCore.Http.HttpResults
 CharUnicodeInfo	System.Globalization
 ChineseLunisolarCalendar	System.Globalization
 ClientHandler	Microsoft.AspNetCore.TestHost
+CommandLineConfigurationExtensions	Microsoft.Extensions.Configuration
 CompareInfo	System.Globalization
 CompareOptions	System.Globalization
 CompilationFailure	Microsoft.AspNetCore.Diagnostics
@@ -54,6 +64,19 @@ ComponentEndpointConventionBuilder	Microsoft.AspNetCore.Builder
 ComponentEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 ComponentServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
 CompositeEndpointDataSource	Microsoft.AspNetCore.Routing
+ConfigurationBinder	Microsoft.Extensions.Configuration
+ConfigurationBuilder	Microsoft.Extensions.Configuration
+ConfigurationDebugViewContext	Microsoft.Extensions.Configuration
+ConfigurationExtensions	Microsoft.Extensions.Configuration
+ConfigurationKeyComparer	Microsoft.Extensions.Configuration
+ConfigurationKeyNameAttribute	Microsoft.Extensions.Configuration
+ConfigurationManager	Microsoft.Extensions.Configuration
+ConfigurationPath	Microsoft.Extensions.Configuration
+ConfigurationProvider	Microsoft.Extensions.Configuration
+ConfigurationReloadToken	Microsoft.Extensions.Configuration
+ConfigurationRoot	Microsoft.Extensions.Configuration
+ConfigurationRootExtensions	Microsoft.Extensions.Configuration
+ConfigurationSection	Microsoft.Extensions.Configuration
 ConfigureHostBuilder	Microsoft.AspNetCore.Builder
 ConfigureWebHostBuilder	Microsoft.AspNetCore.Builder
 Conflict	Microsoft.AspNetCore.Http.HttpResults
@@ -61,6 +84,7 @@ ConnectionEndpointRouteBuilder	Microsoft.AspNetCore.Builder
 ConnectionEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 ConnectionInfo	Microsoft.AspNetCore.Http
 ConnectionsDependencyInjectionExtensions	Microsoft.Extensions.DependencyInjection
+ConsoleLifetimeOptions	Microsoft.Extensions.Hosting
 ConsoleLoggerExtensions	Microsoft.Extensions.Logging
 ContentEncodingMetadata	Microsoft.AspNetCore.Routing
 ContentHttpResult	Microsoft.AspNetCore.Http.HttpResults
@@ -129,6 +153,9 @@ EndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 EndpointRoutingApplicationBuilderExtensions	Microsoft.AspNetCore.Builder
 EndpointSummaryAttribute	Microsoft.AspNetCore.Http
 EnvironmentName	Microsoft.AspNetCore.Hosting
+EnvironmentName	Microsoft.Extensions.Hosting
+EnvironmentVariablesExtensions	Microsoft.Extensions.Configuration
+Environments	Microsoft.Extensions.Hosting
 ErrorContext	Microsoft.AspNetCore.Diagnostics
 EventId	Microsoft.Extensions.Logging
 EventLoggerFactoryExtensions	Microsoft.Extensions.Logging
@@ -142,7 +169,11 @@ ExceptionHandlerServiceCollectionExtensions	Microsoft.Extensions.DependencyInjec
 ExceptionHandlerSuppressDiagnosticsContext	Microsoft.AspNetCore.Diagnostics
 ExcludeFromDescriptionAttribute	Microsoft.AspNetCore.Routing
 FallbackEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
+FileConfigurationExtensions	Microsoft.Extensions.Configuration
+FileConfigurationProvider	Microsoft.Extensions.Configuration
+FileConfigurationSource	Microsoft.Extensions.Configuration
 FileContentHttpResult	Microsoft.AspNetCore.Http.HttpResults
+FileLoadExceptionContext	Microsoft.Extensions.Configuration
 FileServerExtensions	Microsoft.AspNetCore.Builder
 FileServerOptions	Microsoft.AspNetCore.Builder
 FileStreamHttpResult	Microsoft.AspNetCore.Http.HttpResults
@@ -155,6 +186,8 @@ ForwardedHeadersExtensions	Microsoft.AspNetCore.Builder
 ForwardedHeadersOptions	Microsoft.AspNetCore.Builder
 FragmentString	Microsoft.AspNetCore.Http
 FromKeyedServicesAttribute	Microsoft.Extensions.DependencyInjection
+GenericHostBuilderExtensions	Microsoft.Extensions.Hosting
+GenericHostWebHostBuilderExtensions	Microsoft.Extensions.Hosting
 GlobalizationExtensions	System.Globalization
 GregorianCalendar	System.Globalization
 GregorianCalendarTypes	System.Globalization
@@ -168,18 +201,33 @@ HealthChecksBuilderAddCheckExtensions	Microsoft.Extensions.DependencyInjection
 HealthChecksBuilderDelegateExtensions	Microsoft.Extensions.DependencyInjection
 HebrewCalendar	System.Globalization
 HijriCalendar	System.Globalization
+Host	Microsoft.Extensions.Hosting
+HostAbortedException	Microsoft.Extensions.Hosting
+HostApplicationBuilder	Microsoft.Extensions.Hosting
+HostApplicationBuilderSettings	Microsoft.Extensions.Hosting
 HostAttribute	Microsoft.AspNetCore.Routing
+HostBuilder	Microsoft.Extensions.Hosting
+HostBuilderContext	Microsoft.Extensions.Hosting
 HostBuilderTestServerExtensions	Microsoft.AspNetCore.TestHost
+HostDefaults	Microsoft.Extensions.Hosting
+HostEnvironmentEnvExtensions	Microsoft.Extensions.Hosting
 HostFilteringBuilderExtensions	Microsoft.AspNetCore.Builder
 HostFilteringServicesExtensions	Microsoft.AspNetCore.Builder
+HostOptions	Microsoft.Extensions.Hosting
 HostString	Microsoft.AspNetCore.Http
+HostingAbstractionsHostBuilderExtensions	Microsoft.Extensions.Hosting
+HostingAbstractionsHostExtensions	Microsoft.Extensions.Hosting
 HostingAbstractionsWebHostBuilderExtensions	Microsoft.AspNetCore.Hosting
 HostingEnvironmentExtensions	Microsoft.AspNetCore.Hosting
+HostingEnvironmentExtensions	Microsoft.Extensions.Hosting
+HostingHostBuilderExtensions	Microsoft.Extensions.Hosting
 HostingStartupAttribute	Microsoft.AspNetCore.Hosting
 HstsBuilderExtensions	Microsoft.AspNetCore.Builder
 HstsServicesExtensions	Microsoft.AspNetCore.Builder
 HttpClientBuilderExtensions	Microsoft.Extensions.DependencyInjection
 HttpClientFactoryServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
+HttpClientJsonExtensions	System.Net.Http.Json
+HttpContentJsonExtensions	System.Net.Http.Json
 HttpContext	Microsoft.AspNetCore.Http
 HttpContextAccessor	Microsoft.AspNetCore.Http
 HttpContextServerVariableExtensions	Microsoft.AspNetCore.Http
@@ -208,7 +256,15 @@ HubEndpointConventionBuilder	Microsoft.AspNetCore.Builder
 HubEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 IApplicationBuilder	Microsoft.AspNetCore.Builder
 IApplicationLifetime	Microsoft.AspNetCore.Hosting
+IApplicationLifetime	Microsoft.Extensions.Hosting
 ICompilationException	Microsoft.AspNetCore.Diagnostics
+IConfiguration	Microsoft.Extensions.Configuration
+IConfigurationBuilder	Microsoft.Extensions.Configuration
+IConfigurationManager	Microsoft.Extensions.Configuration
+IConfigurationProvider	Microsoft.Extensions.Configuration
+IConfigurationRoot	Microsoft.Extensions.Configuration
+IConfigurationSection	Microsoft.Extensions.Configuration
+IConfigurationSource	Microsoft.Extensions.Configuration
 IContentTypeHttpResult	Microsoft.AspNetCore.Http
 IDataTokensMetadata	Microsoft.AspNetCore.Routing
 IDeveloperPageExceptionFilter	Microsoft.AspNetCore.Diagnostics
@@ -229,8 +285,17 @@ IFormFile	Microsoft.AspNetCore.Http
 IFormFileCollection	Microsoft.AspNetCore.Http
 IHeaderDictionary	Microsoft.AspNetCore.Http
 IHealthChecksBuilder	Microsoft.Extensions.DependencyInjection
+IHost	Microsoft.Extensions.Hosting
+IHostApplicationBuilder	Microsoft.Extensions.Hosting
+IHostApplicationLifetime	Microsoft.Extensions.Hosting
+IHostBuilder	Microsoft.Extensions.Hosting
+IHostEnvironment	Microsoft.Extensions.Hosting
+IHostLifetime	Microsoft.Extensions.Hosting
 IHostMetadata	Microsoft.AspNetCore.Routing
+IHostedLifecycleService	Microsoft.Extensions.Hosting
+IHostedService	Microsoft.Extensions.Hosting
 IHostingEnvironment	Microsoft.AspNetCore.Hosting
+IHostingEnvironment	Microsoft.Extensions.Hosting
 IHostingStartup	Microsoft.AspNetCore.Hosting
 IHttpClientBuilder	Microsoft.Extensions.DependencyInjection
 IHttpContextAccessor	Microsoft.AspNetCore.Http
@@ -298,13 +363,16 @@ IWebHostEnvironment	Microsoft.AspNetCore.Hosting
 IdentityApiEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Routing
 IdentityServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
 IdnMapping	System.Globalization
+IniConfigurationExtensions	Microsoft.Extensions.Configuration
 InlineRouteParameterParser	Microsoft.AspNetCore.Routing
 InternalServerError	Microsoft.AspNetCore.Http.HttpResults
 JapaneseCalendar	System.Globalization
 JapaneseLunisolarCalendar	System.Globalization
 JsonAttribute	System.Text.Json.Serialization
 JsonCommentHandling	System.Text.Json
+JsonConfigurationExtensions	Microsoft.Extensions.Configuration
 JsonConstructorAttribute	System.Text.Json.Serialization
+JsonContent	System.Net.Http.Json
 JsonConverter	System.Text.Json.Serialization
 JsonConverterAttribute	System.Text.Json.Serialization
 JsonConverterFactory	System.Text.Json.Serialization
@@ -351,6 +419,7 @@ JsonValueKind	System.Text.Json
 JsonWriterOptions	System.Text.Json
 JulianCalendar	System.Globalization
 KestrelServerOptionsSystemdExtensions	Microsoft.AspNetCore.Hosting
+KeyPerFileConfigurationBuilderExtensions	Microsoft.Extensions.Configuration
 KeyedService	Microsoft.Extensions.DependencyInjection
 KoreanCalendar	System.Globalization
 KoreanLunisolarCalendar	System.Globalization
@@ -381,6 +450,7 @@ MapRouteRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 MapWhenExtensions	Microsoft.AspNetCore.Builder
 MatcherPolicy	Microsoft.AspNetCore.Routing
 MemoryCacheServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
+MemoryConfigurationBuilderExtensions	Microsoft.Extensions.Configuration
 MetricsServiceExtensions	Microsoft.Extensions.DependencyInjection
 MiddlewareFactory	Microsoft.AspNetCore.Http
 MvcApiExplorerMvcCoreBuilderExtensions	Microsoft.Extensions.DependencyInjection
@@ -410,7 +480,10 @@ NumberStyles	System.Globalization
 OAuthExtensions	Microsoft.Extensions.DependencyInjection
 ObjectFactory	Microsoft.Extensions.DependencyInjection
 Ok	Microsoft.AspNetCore.Http.HttpResults
+OpenApiEndpointConventionBuilderExtensions	Microsoft.AspNetCore.Builder
+OpenApiEndpointRouteBuilderExtensions	Microsoft.AspNetCore.Builder
 OpenApiRouteHandlerBuilderExtensions	Microsoft.AspNetCore.Http
+OpenApiServiceCollectionExtensions	Microsoft.Extensions.DependencyInjection
 OptionsBuilderConfigurationExtensions	Microsoft.Extensions.DependencyInjection
 OptionsBuilderDataAnnotationsExtensions	Microsoft.Extensions.DependencyInjection
 OptionsBuilderExtensions	Microsoft.Extensions.DependencyInjection
@@ -550,6 +623,8 @@ StatusCodePagesMiddleware	Microsoft.AspNetCore.Diagnostics
 StatusCodePagesOptions	Microsoft.AspNetCore.Builder
 StatusCodeReExecuteFeature	Microsoft.AspNetCore.Diagnostics
 StatusCodes	Microsoft.AspNetCore.Http
+StreamConfigurationProvider	Microsoft.Extensions.Configuration
+StreamConfigurationSource	Microsoft.Extensions.Configuration
 StreamResponseBodyFeature	Microsoft.AspNetCore.Http
 StringInfo	System.Globalization
 SuppressLinkGenerationMetadata	Microsoft.AspNetCore.Routing
@@ -574,6 +649,7 @@ UseExtensions	Microsoft.AspNetCore.Builder
 UseMiddlewareExtensions	Microsoft.AspNetCore.Builder
 UsePathBaseExtensions	Microsoft.AspNetCore.Builder
 UseWhenExtensions	Microsoft.AspNetCore.Builder
+UserSecretsConfigurationExtensions	Microsoft.Extensions.Configuration
 Utf8ContentHttpResult	Microsoft.AspNetCore.Http.HttpResults
 Utf8JsonReader	System.Text.Json
 Utf8JsonWriter	System.Text.Json
@@ -585,6 +661,8 @@ VirtualPathContext	Microsoft.AspNetCore.Routing
 VirtualPathData	Microsoft.AspNetCore.Routing
 WebApplication	Microsoft.AspNetCore.Builder
 WebApplicationBuilder	Microsoft.AspNetCore.Builder
+WebApplicationFactoryClientOptions	Microsoft.AspNetCore.Mvc.Testing
+WebApplicationFactoryContentRootAttribute	Microsoft.AspNetCore.Mvc.Testing
 WebApplicationOptions	Microsoft.AspNetCore.Builder
 WebHostBuilder	Microsoft.AspNetCore.Hosting
 WebHostBuilderContext	Microsoft.AspNetCore.Hosting
@@ -595,6 +673,7 @@ WebHostBuilderHttpSysExtensions	Microsoft.AspNetCore.Hosting
 WebHostBuilderIISExtensions	Microsoft.AspNetCore.Hosting
 WebHostBuilderKestrelExtensions	Microsoft.AspNetCore.Hosting
 WebHostBuilderNamedPipeExtensions	Microsoft.AspNetCore.Hosting
+WebHostBuilderOptions	Microsoft.Extensions.Hosting
 WebHostBuilderQuicExtensions	Microsoft.AspNetCore.Hosting
 WebHostBuilderSocketExtensions	Microsoft.AspNetCore.Hosting
 WebHostDefaults	Microsoft.AspNetCore.Hosting
@@ -607,6 +686,7 @@ WebSocketOptions	Microsoft.AspNetCore.Builder
 WelcomePageExtensions	Microsoft.AspNetCore.Builder
 WelcomePageMiddleware	Microsoft.AspNetCore.Diagnostics
 WelcomePageOptions	Microsoft.AspNetCore.Builder
+XmlConfigurationExtensions	Microsoft.Extensions.Configuration
 `;
 
 function parse(lines: string): ReadonlyMap<string, readonly string[]> {

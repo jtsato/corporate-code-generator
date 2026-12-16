@@ -1,0 +1,39 @@
+{% for using in registrationsUsings -%}
+using {{ using }};
+{% endfor %}
+namespace {{ namespaces.commons }};
+
+public static class WebApiRegistrations
+{
+    public static IServiceCollection AddWebApi(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddExceptionHandler<WebApiExceptionHandler>();
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.PropertyNameCaseInsensitive = false;
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
+
+        return services;
+    }
+
+    public static IApplicationBuilder UseWebApi(this IApplicationBuilder application)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        return application.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = static _ => Task.CompletedTask });
+    }
+
+    public static IEndpointRouteBuilder MapWebApi(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+{% for method in endpointMapMethods %}
+        endpoints.{{ method }}();
+{%- endfor %}
+
+        return endpoints;
+    }
+}

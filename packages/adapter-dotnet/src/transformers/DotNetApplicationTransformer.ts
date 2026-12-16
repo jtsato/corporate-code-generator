@@ -2,6 +2,7 @@ import type { ApplicationModel, Attribute, Entity } from "@corporate-code-genera
 
 import type {
   DotNetApplicationTemplateModel,
+  DotNetBootstrapTemplateModel,
   DotNetEntityNamesTemplateModel,
   DotNetEntityNamespacesTemplateModel,
   DotNetEntityTemplateModel,
@@ -15,12 +16,15 @@ import type {
 import { toCSharpName, toCSharpRootNamespace, toFeatureName } from "../naming/CSharpNames.js";
 import { entityTypeNames } from "../naming/GeneratedTypeNames.js";
 import {
+  OPEN_API_DOCUMENT_PATH,
   collectionPath,
   createEndpointName,
   endpointTag,
   getByIdEndpointName,
+  getByIdPath,
   mapEndpointsMethodName,
 } from "../naming/RestNames.js";
+import { orderUsings } from "../naming/Usings.js";
 import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
@@ -32,6 +36,7 @@ import {
   requiredMessageKey,
 } from "../rules/CoreMessageRules.js";
 import { alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
+import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
   INTERNAL_SERVER_ERROR_MESSAGE,
   INVALID_VALUE_DEFAULT_MESSAGE,
@@ -74,6 +79,8 @@ export class DotNetApplicationTransformer {
     // Validation guarantees the namespace is present.
     const rootNamespace = toCSharpRootNamespace(application.namespace as string);
 
+    const entities = application.entities.map((entity) => this.transformEntity(rootNamespace, entity));
+
     return {
       rootNamespace,
       commonsNamespace: `${rootNamespace}.Core.Commons.Exceptions`,
@@ -82,18 +89,98 @@ export class DotNetApplicationTransformer {
       integrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Infra.Persistence`,
       webApiRootNamespace: `${rootNamespace}.EntryPoint.WebApi`,
       webApiIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi`,
-      webApi: this.webApiOf(rootNamespace),
-      entities: application.entities.map((entity) => this.transformEntity(rootNamespace, entity)),
+      bootstrapRootNamespace: `${rootNamespace}.Bootstrap`,
+      bootstrapIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Bootstrap`,
+      webApi: this.webApiOf(rootNamespace, entities),
+      bootstrap: this.bootstrapOf(rootNamespace, entities),
+      entities,
     };
   }
 
-  private webApiOf(rootNamespace: string): DotNetWebApiTemplateModel {
+  private bootstrapOf(
+    rootNamespace: string,
+    entities: readonly DotNetEntityTemplateModel[],
+  ): DotNetBootstrapTemplateModel {
+    const bootstrap = `${rootNamespace}.Bootstrap`;
+    const test = `${rootNamespace}.IntegrationTest.Bootstrap`;
+    const webApiCommons = `${rootNamespace}.EntryPoint.WebApi.Commons`;
+    const namespacesOf = (pick: (entity: DotNetEntityTemplateModel) => readonly string[]): readonly string[] =>
+      entities.flatMap(pick);
+    const registration = (...typeArguments: readonly string[]): { readonly method: string; readonly typeArguments: string } => ({
+      method: REGISTRATION_METHOD,
+      typeArguments: typeArguments.join(", "),
+    });
+
+    return {
+      rootNamespace: bootstrap,
+      commonsNamespace: `${bootstrap}.Commons`,
+      integrationTestRootNamespace: test,
+      testCommonsNamespace: `${test}.Commons`,
+      programUsings: orderUsings([`${bootstrap}.Commons`, webApiCommons]),
+      coreRegistrationsUsings: orderUsings(namespacesOf((entity) => [entity.namespaces.useCases])),
+      infraPersistenceRegistrationsUsings: orderUsings(namespacesOf((entity) => [
+        entity.namespaces.gateways,
+        entity.namespaces.persistenceProviders,
+        entity.namespaces.persistenceRepositories,
+      ])),
+      compositionRootTestUsings: orderUsings([
+        bootstrap,
+        ...namespacesOf((entity) => [
+          entity.namespaces.gateways,
+          entity.namespaces.useCases,
+          entity.namespaces.persistenceProviders,
+          entity.namespaces.persistenceRepositories,
+        ]),
+        "Microsoft.AspNetCore.Mvc.Testing",
+        "Microsoft.Extensions.DependencyInjection",
+        "Xunit",
+      ]),
+      openApiDocumentTestUsings: orderUsings(["System.Text.Json", bootstrap, "Microsoft.AspNetCore.Mvc.Testing", "Xunit"]),
+      coreRegistrations: entities.flatMap(({ names }) => [
+        registration(names.createUseCaseInterface, names.createUseCase),
+        registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
+      ]),
+      infraPersistenceRegistrations: entities.flatMap(({ names }) => [
+        registration(names.repository),
+        registration(names.createGateway, names.createProvider),
+        registration(names.getByIdGateway, names.getByIdProvider),
+      ]),
+      entities: entities.map((entity) => ({
+        typeName: entity.typeName,
+        singletonTestName: `RegistersThe${entity.typeName}ServicesAsSingletons`,
+        roundTripTestName: `Creates${entity.typeName}ThenReadsItBack`,
+        singletonAssertions: [
+          { service: entity.names.createUseCaseInterface, implementation: entity.names.createUseCase },
+          { service: entity.names.getByIdUseCaseInterface, implementation: entity.names.getByIdUseCase },
+          { service: entity.names.createGateway, implementation: entity.names.createProvider },
+          { service: entity.names.getByIdGateway, implementation: entity.names.getByIdProvider },
+          { service: entity.names.repository, implementation: entity.names.repository },
+        ],
+        route: entity.web.route,
+        sampleRouteValue: entity.web.sampleRouteValue,
+        sampleBody: entity.web.sampleBody,
+        createOperationName: entity.web.createOperationName,
+        getByIdOperationName: entity.web.getByIdOperationName,
+      })),
+      openApiDocumentPath: OPEN_API_DOCUMENT_PATH,
+      openApiPathsLiteral: entities
+        .flatMap((entity) => [entity.web.route, getByIdPath(entity.typeName)])
+        .map((path) => `"${path}"`)
+        .join(", "),
+    };
+  }
+
+  private webApiOf(
+    rootNamespace: string,
+    entities: readonly DotNetEntityTemplateModel[],
+  ): DotNetWebApiTemplateModel {
     const webApi = `${rootNamespace}.EntryPoint.WebApi.Commons`;
     const test = `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`;
 
     return {
       namespaces: {
         coreExceptions: `${rootNamespace}.Core.Commons.Exceptions`,
+        commons: webApi,
         models: `${webApi}.Models`,
         exceptions: `${webApi}.Exceptions`,
         presenters: `${webApi}.Presenters`,
@@ -105,6 +192,15 @@ export class DotNetApplicationTransformer {
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
       internalServerErrorMessage: INTERNAL_SERVER_ERROR_MESSAGE,
       unhandledExceptionLogMessage: UNHANDLED_EXCEPTION_LOG_MESSAGE,
+      registrationsUsings: orderUsings([
+        "System.Text.Json.Serialization",
+        `${webApi}.Exceptions`,
+        ...entities.map((entity) => entity.namespaces.webApiEntryPoints),
+        "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.DependencyInjection",
+      ]),
+      endpointMapMethods: entities.map((entity) => entity.web.mapMethodName),
     };
   }
 
