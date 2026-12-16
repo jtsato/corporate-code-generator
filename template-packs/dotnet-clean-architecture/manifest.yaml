@@ -270,6 +270,10 @@ templates:
     module: web-api
     template: web-api/test/commons/web-api-test-host.cs.njk
     output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/WebApiTestHost.cs
+  - id: web-api-health-endpoint-test
+    module: web-api
+    template: web-api/test/commons/health-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Commons/HealthEndpointTests.cs
   - id: web-api-exception-handler-test
     module: web-api
     template: web-api/test/commons/exceptions/web-api-exception-handler-tests.cs.njk

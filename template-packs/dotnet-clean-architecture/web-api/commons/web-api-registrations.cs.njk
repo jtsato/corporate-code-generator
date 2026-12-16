@@ -17,6 +17,8 @@ public static class WebApiRegistrations
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
 
+        services.AddHealthChecks();
+
         return services;
     }
 
@@ -27,9 +29,20 @@ public static class WebApiRegistrations
         return application.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = static _ => Task.CompletedTask });
     }
 
+    public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        endpoints.MapHealthChecks("{{ healthLivePath }}").ExcludeFromDescription();
+        endpoints.MapHealthChecks("{{ healthReadyPath }}").ExcludeFromDescription();
+
+        return endpoints;
+    }
+
     public static IEndpointRouteBuilder MapWebApi(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.MapHealthEndpoints();
 {% for method in endpointMapMethods %}
         endpoints.{{ method }}();
 {%- endfor %}

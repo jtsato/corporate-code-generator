@@ -365,10 +365,14 @@ describe("DotNetApplicationTransformer", () => {
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
         "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints"],
+      healthLivePath: "/health-check/live",
+      healthReadyPath: "/health-check/ready",
+      healthTestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons", "Xunit"],
       filterParser: {
         aliases: [
           { alias: "eq", operator: "Equal" },

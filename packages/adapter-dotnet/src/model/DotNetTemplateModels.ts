@@ -367,6 +367,12 @@ export interface DotNetWebApiTemplateModel {
   readonly registrationsUsings: readonly string[];
   /** The `Map<Entity>Endpoints` method of every entity, in model order. */
   readonly endpointMapMethods: readonly string[];
+  /** The liveness probe path `MapHealthEndpoints` maps. */
+  readonly healthLivePath: string;
+  /** The readiness probe path `MapHealthEndpoints` maps. */
+  readonly healthReadyPath: string;
+  /** What `HealthEndpointTests` imports, `System` first, then ordinal, without duplicates. */
+  readonly healthTestUsings: readonly string[];
   readonly filterParser: DotNetFilterParserTemplateModel;
 }
 

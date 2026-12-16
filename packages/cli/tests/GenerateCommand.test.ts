@@ -387,6 +387,7 @@ describe("GenerateCommand", () => {
       "src/main/EntryPoint.WebApi/Domains/Wallets/Models/WalletPageResponse.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
       "src/test/IntegrationTest.EntryPoint.WebApi/Commons/WebApiTestHost.cs",
+      "src/test/IntegrationTest.EntryPoint.WebApi/Commons/HealthEndpointTests.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/Commons/Exceptions/WebApiExceptionHandlerTests.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/Commons/Presenters/DateTimeOffsetJsonConverterTests.cs",
       "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/CreateWalletEndpointTests.cs",

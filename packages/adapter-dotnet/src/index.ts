@@ -59,6 +59,8 @@ export {
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
+  HEALTH_LIVE_PATH,
+  HEALTH_READY_PATH,
   mapEndpointsMethodName,
   OPEN_API_DOCUMENT_PATH,
   toKebabCase,

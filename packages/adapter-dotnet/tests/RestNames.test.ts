@@ -9,6 +9,8 @@ import {
   getByIdPath,
   getPageEndpointName,
   mapEndpointsMethodName,
+  HEALTH_LIVE_PATH,
+  HEALTH_READY_PATH,
   OPEN_API_DOCUMENT_PATH,
   toKebabCase,
 } from "../src/naming/RestNames.js";
@@ -35,6 +37,8 @@ describe("RestNames", () => {
     expect(getByIdPath("Wallet")).toBe("/wallets/{id}");
     expect(getByIdPath("LedgerEntry")).toBe("/ledger-entrys/{id}");
     expect(OPEN_API_DOCUMENT_PATH).toBe("/openapi/v1.json");
+    expect(HEALTH_LIVE_PATH).toBe("/health-check/live");
+    expect(HEALTH_READY_PATH).toBe("/health-check/ready");
   });
 
   it("names the operations and the mapping method after the type name", () => {
