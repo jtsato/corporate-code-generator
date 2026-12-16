@@ -30,8 +30,8 @@ describe("DotNetSolutionTransformer", () => {
   });
 
   it("rejects a module the adapter owns no project for", () => {
-    expect(() => new DotNetSolutionTransformer().transform(["bootstrap"])).toThrow(
-      "Module 'bootstrap' has no solution projects declared by the .NET adapter.",
+    expect(() => new DotNetSolutionTransformer().transform(["gateway"])).toThrow(
+      "Module 'gateway' has no solution projects declared by the .NET adapter.",
     );
   });
 
@@ -71,6 +71,36 @@ describe("DotNetSolutionTransformer", () => {
         },
       ],
     });
+  });
+
+  it("lists the Bootstrap projects in ordinal order next to the others when bootstrap is selected", () => {
+    expect(new DotNetSolutionTransformer().transform(["build", "bootstrap", "core", "infra-persistence", "web-api"])).toEqual({
+      folders: [
+        { name: "/src/", projects: [] },
+        {
+          name: "/src/main/",
+          projects: [
+            "src/main/Bootstrap/Bootstrap.csproj",
+            "src/main/Core/Core.csproj",
+            "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+            "src/main/Infra.Persistence/Infra.Persistence.csproj",
+          ],
+        },
+        {
+          name: "/src/test/",
+          projects: [
+            "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+            "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
+            "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+            "src/test/UnitTest.Core/UnitTest.Core.csproj",
+          ],
+        },
+      ],
+    });
+    expect(PROJECTS_BY_MODULE.bootstrap).toEqual([
+      "src/main/Bootstrap/Bootstrap.csproj",
+      "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+    ]);
   });
 
   it("declares that build owns no project and core owns Core and UnitTest.Core", () => {

@@ -1,0 +1,17 @@
+{% for using in coreRegistrationsUsings -%}
+using {{ using }};
+{% endfor %}
+namespace {{ commonsNamespace }};
+
+public static class CoreRegistrations
+{
+    public static IServiceCollection AddCore(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+{% for registration in coreRegistrations %}
+        services.{{ registration.method }}<{{ registration.typeArguments }}>();
+{%- endfor %}
+
+        return services;
+    }
+}

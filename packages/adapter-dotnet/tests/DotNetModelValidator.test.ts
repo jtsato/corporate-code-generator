@@ -12,7 +12,8 @@ import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
 } from "../src/validation/DotNetModelValidationError.js";
-import { DotNetModelValidator } from "../src/validation/DotNetModelValidator.js";
+import { DotNetModelValidator, IMPORTED_NAMESPACE_GROUPS } from "../src/validation/DotNetModelValidator.js";
+import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../src/platform/DotNetPlatform.js";
 
 const identifier: Attribute = { name: "id", type: "uuid", required: true, identifier: true };
 
@@ -40,6 +41,16 @@ function issuesOf(model: ApplicationModel): readonly DotNetModelValidationIssue[
   } catch (error) {
     expect(error).toBeInstanceOf(DotNetModelValidationError);
 
+    return (error as DotNetModelValidationError).issues;
+  }
+
+  return [];
+}
+
+function issuesWith(validator: DotNetModelValidator, model: ApplicationModel): readonly DotNetModelValidationIssue[] {
+  try {
+    validator.validate(model);
+  } catch (error) {
     return (error as DotNetModelValidationError).issues;
   }
 
@@ -645,5 +656,125 @@ describe("DotNetModelValidator", () => {
       "DOTNET009 entities.Wallet.attributes",
       "DOTNET006 entities[2].name",
     ]);
+  });
+});
+
+describe("DotNetModelValidator Bootstrap", () => {
+  it.each([
+    ["Program", "Bootstrap.Program"],
+    ["JsonDocument", "System.Text.Json.JsonDocument"],
+    ["IApplicationBuilder", "Microsoft.AspNetCore.Builder.IApplicationBuilder"],
+  ])("DOTNET017: root segment %s is the type that Bootstrap code refers to by its simple name", (segment, qualified) => {
+    const namespace = `io.${segment}`;
+    const root = `Io.${segment}`;
+
+    expect(issuesOf(application([entity("Wallet")], { namespace }))).toEqual([{
+      code: "DOTNET017",
+      message:
+        `Namespace segment '${segment}' of the root namespace '${root}' is also the type '${qualified}' that generated code refers to by its simple name; inside that namespace '${segment}' would resolve to the namespace.`,
+      path: "application.namespace",
+    }]);
+  });
+
+  it("DOTNET017: rejects a root segment spelled like those types in any letter case the generator normalizes to", () => {
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.program" }))).toEqual(["DOTNET017"]);
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.jsonDocument" }))).toEqual(["DOTNET017"]);
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.iApplicationBuilder" }))).toEqual(["DOTNET017"]);
+  });
+
+  it("accepts the entities and roots that only look like the Bootstrap types", () => {
+    for (const name of ["Program", "CoreRegistrations", "WebApiRegistrations", "Host", "Route", "Endpoint"]) {
+      expect(codesOf(application([entity(name)])), name).toEqual([]);
+    }
+
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.coreRegistrations" }))).toEqual([]);
+    expect(codesOf(application([entity("Wallet")], { namespace: "io.webApiRegistrations" }))).toEqual([]);
+  });
+
+  it("declares the two Bootstrap groups of DOTNET020 after the two web API ones", () => {
+    expect(IMPORTED_NAMESPACE_GROUPS.map((group) => group.label)).toEqual([
+      "web API endpoints",
+      "web API endpoint tests",
+      "bootstrap registrations",
+      "bootstrap tests",
+    ]);
+    expect(IMPORTED_NAMESPACE_GROUPS[2]?.namespaces).toEqual(DOTNET_WEB_SDK_IMPLICIT_USINGS);
+    expect(IMPORTED_NAMESPACE_GROUPS[3]?.namespaces).toEqual([
+      "Microsoft.AspNetCore.Mvc.Testing",
+      "Microsoft.Extensions.DependencyInjection",
+    ]);
+  });
+
+  it("DOTNET020: accepts every generated entity name today, because no imported namespace declares one", () => {
+    const wallet = entity("Wallet", identifier, { name: "balance", type: "decimal", required: true, identifier: false });
+
+    expect(codesOf(application([wallet, entity("Account")]))).toEqual([]);
+  });
+
+  it.each([
+    ["ICreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
+    ["CreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
+    ["IGetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["GetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["ICreateWalletGateway", "Core.Domains.Wallets.Gateways"],
+    ["IGetWalletByIdGateway", "Core.Domains.Wallets.Gateways"],
+    ["CreateWalletProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["GetWalletByIdProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["WalletRepository", "Infra.Persistence.Domains.Wallets.Repositories"],
+  ])("DOTNET020: bootstrap registrations reject %s when an implicitly imported namespace declares it", (name, location) => {
+    const validator = new DotNetModelValidator(
+      IMPORTED_NAMESPACE_GROUPS,
+      new Map([[name, ["System.Net.Http.Json"]]]),
+    );
+
+    expect(issuesWith(validator, application([entity("Wallet")]))).toEqual([{
+      code: "DOTNET020",
+      path: "entities[0].name",
+      message:
+        `Entity 'Wallet' generates the type '${location}.${name}', which the generated bootstrap registrations refer to by its simple name while importing 'System.Net.Http.Json', which also declares '${name}'; the reference would be ambiguous.`,
+    }]);
+  });
+
+  it.each([
+    ["ICreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
+    ["CreateWalletUseCase", "Core.Domains.Wallets.UseCases"],
+    ["IGetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["GetWalletByIdUseCase", "Core.Domains.Wallets.UseCases"],
+    ["ICreateWalletGateway", "Core.Domains.Wallets.Gateways"],
+    ["IGetWalletByIdGateway", "Core.Domains.Wallets.Gateways"],
+    ["CreateWalletProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["GetWalletByIdProvider", "Infra.Persistence.Domains.Wallets.Providers"],
+    ["WalletRepository", "Infra.Persistence.Domains.Wallets.Repositories"],
+  ])("DOTNET020: bootstrap tests reject %s when an imported test namespace declares it", (name, location) => {
+    const validator = new DotNetModelValidator(
+      IMPORTED_NAMESPACE_GROUPS,
+      new Map([[name, ["Microsoft.AspNetCore.Mvc.Testing"]]]),
+    );
+
+    expect(issuesWith(validator, application([entity("Wallet")]))).toEqual([{
+      code: "DOTNET020",
+      path: "entities[0].name",
+      message:
+        `Entity 'Wallet' generates the type '${location}.${name}', which the generated bootstrap tests refer to by its simple name while importing 'Microsoft.AspNetCore.Mvc.Testing', which also declares '${name}'; the reference would be ambiguous.`,
+    }]);
+  });
+
+  it("DOTNET020: bootstrap groups do not check the entity's own record or its web types", () => {
+    const validator = new DotNetModelValidator(
+      IMPORTED_NAMESPACE_GROUPS,
+      new Map([
+        ["Wallet", ["System.Net.Http.Json", "Microsoft.AspNetCore.Mvc.Testing"]],
+        ["WalletEndpoints", ["System.Net.Http.Json", "Microsoft.AspNetCore.Mvc.Testing"]],
+        ["WalletPresenter", ["System.Net.Http.Json", "Microsoft.AspNetCore.Mvc.Testing"]],
+      ]),
+    );
+
+    expect(issuesWith(validator, application([entity("Wallet")]))).toEqual([]);
+  });
+
+  it("DOTNET020: checks the injected type names rather than the derived list", () => {
+    const validator = new DotNetModelValidator(IMPORTED_NAMESPACE_GROUPS, new Map());
+
+    expect(issuesWith(validator, application([entity("Http")]))).toEqual([]);
   });
 });

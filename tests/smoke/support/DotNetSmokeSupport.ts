@@ -1,5 +1,7 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
+
+import type { GeneratedServer } from "./NpmSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -86,12 +88,13 @@ export async function detectDotNet(cwd: string): Promise<DotNetAvailability> {
 /**
  * What an unavailable toolchain means: a failure when CI requires the smoke, a
  * skip with a warning otherwise, as for Maven. The toolchain is the SDK and the
- * NuGet feed, since a generated solution cannot restore without either.
+ * NuGet feed, since a generated solution cannot restore without either. The
+ * subject names the smoke that could not run.
  */
-export function unavailableMessage(reason: string, required: boolean): string {
+export function unavailableMessage(reason: string, required: boolean, subject = ".NET build smoke"): string {
   return required
-    ? `.NET build smoke requires the .NET SDK and NuGet feed access (CODEGEN_REQUIRE_DOTNET_SMOKE=true), but ${reason}.`
-    : `.NET build smoke skipped: ${reason}. Set CODEGEN_REQUIRE_DOTNET_SMOKE=true to require the .NET SDK and NuGet feed access.`;
+    ? `${subject} requires the .NET SDK and NuGet feed access (CODEGEN_REQUIRE_DOTNET_SMOKE=true), but ${reason}.`
+    : `${subject} skipped: ${reason}. Set CODEGEN_REQUIRE_DOTNET_SMOKE=true to require the .NET SDK and NuGet feed access.`;
 }
 
 export function dotnetSmokeRequired(): boolean {
@@ -154,4 +157,53 @@ export function parseTestSummary(output: string): TestSummary | undefined {
   return total === undefined || failed === undefined || succeeded === undefined
     ? undefined
     : { total, failed, succeeded };
+}
+
+/** The most recent output a started server keeps, so a long-running server cannot grow the buffer without bound. */
+const capturedOutputLimit = 64 * 1024;
+
+/**
+ * Starts the built Bootstrap assembly directly with `dotnet <dll>` rather than
+ * through `dotnet run`, so the reported process id is the server itself and not
+ * a launcher that would outlive it. The server listens on the reserved loopback
+ * port in the Production environment, whatever the invoking shell sets.
+ *
+ * Spawning and waiting for readiness are separate calls on purpose: the caller
+ * owns the handle from the moment the process exists, so a caller whose own
+ * timeout fires during startup can still stop it. Teardown is the caller's
+ * (`stopGeneratedNodeServer` terminates the process tree).
+ */
+export function spawnGeneratedDotNetServer(dllPath: string, cwd: string, port: number): GeneratedServer {
+  let captured = "";
+  let exitInfo: { readonly code: number | null; readonly signal: NodeJS.Signals | null } | undefined;
+
+  const child = spawn("dotnet", [dllPath], {
+    cwd,
+    env: {
+      ...dotnetEnvironment,
+      ASPNETCORE_URLS: `http://127.0.0.1:${String(port)}`,
+      ASPNETCORE_ENVIRONMENT: "Production",
+      DOTNET_ENVIRONMENT: "Production",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
+  });
+
+  const capture = (chunk: Buffer): void => {
+    captured += chunk.toString("utf8");
+    if (captured.length > capturedOutputLimit) captured = captured.slice(captured.length - capturedOutputLimit);
+  };
+  child.stdout.on("data", capture);
+  child.stderr.on("data", capture);
+  child.once("exit", (code, signal) => { exitInfo = { code, signal }; });
+  child.once("error", (error) => { captured += `\nspawn error: ${error.message}\n`; });
+
+  return {
+    pid: child.pid ?? -1,
+    port,
+    baseUrl: `http://127.0.0.1:${String(port)}`,
+    output: () => captured,
+    hasExited: () => exitInfo !== undefined,
+    describeExit: () => (exitInfo === undefined ? undefined : `code ${String(exitInfo.code)}, signal ${String(exitInfo.signal)}`),
+  };
 }

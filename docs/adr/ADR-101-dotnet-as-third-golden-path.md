@@ -7,7 +7,10 @@ Accepted — Milestones 8.0 through 8.5. Schedules Release 3, Phase 8 of the
 [ADR-102](ADR-102-dotnet-solution-skeleton.md); milestone 8.2's use-case layer, typed commands and test framework
 in [ADR-103](ADR-103-dotnet-core-use-cases-and-unit-tests.md); milestone 8.3's in-memory persistence in
 [ADR-104](ADR-104-dotnet-in-memory-infra-persistence.md); milestone 8.4's REST entrypoint, error contract and
-OpenAPI decision in [ADR-105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md).
+OpenAPI decision in [ADR-105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md); milestone 8.5's
+bootstrap wiring and generated-project gate in
+[ADR-106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md), which satisfies this ADR's gate
+condition (the generated application builds, passes its tests and boots) while Release 3 stays open.
 
 ## Context
 

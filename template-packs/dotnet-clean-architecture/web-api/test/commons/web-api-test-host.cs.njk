@@ -1,5 +1,4 @@
-using System.Text.Json.Serialization;
-using {{ namespaces.exceptions }};
+using {{ namespaces.commons }};
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
@@ -31,17 +30,11 @@ public sealed class WebApiTestHost : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Services.AddExceptionHandler<WebApiExceptionHandler>();
-        builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
-        builder.Services.ConfigureHttpJsonOptions(options =>
-        {
-            options.SerializerOptions.PropertyNameCaseInsensitive = false;
-            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
-        });
+        builder.Services.AddWebApi();
         configureServices(builder.Services);
 
         var application = builder.Build();
-        application.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = static _ => Task.CompletedTask });
+        application.UseWebApi();
         mapEndpoints(application);
         await application.StartAsync();
 

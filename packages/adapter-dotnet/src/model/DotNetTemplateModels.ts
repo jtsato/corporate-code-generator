@@ -196,6 +196,8 @@ export interface DotNetEntityTemplateModel {
 export interface DotNetWebApiNamespacesTemplateModel {
   /** Namespace of the shared Core exception contract. */
   readonly coreExceptions: string;
+  /** Namespace of the web API registrations (`AddWebApi`, `UseWebApi`, `MapWebApi`). */
+  readonly commons: string;
   readonly models: string;
   readonly exceptions: string;
   readonly presenters: string;
@@ -210,6 +212,63 @@ export interface DotNetWebApiTemplateModel {
   readonly invalidValueMessage: string;
   readonly internalServerErrorMessage: string;
   readonly unhandledExceptionLogMessage: string;
+  /** What `WebApiRegistrations` imports, `System` first, then ordinal, without duplicates. */
+  readonly registrationsUsings: readonly string[];
+  /** The `Map<Entity>Endpoints` method of every entity, in model order. */
+  readonly endpointMapMethods: readonly string[];
+}
+
+export interface DotNetRegistrationTemplateModel {
+  /** The service collection method, for example `AddSingleton`. */
+  readonly method: string;
+  /** What goes between the angle brackets, for example `ICreateWalletUseCase, CreateWalletUseCase`. */
+  readonly typeArguments: string;
+}
+
+export interface DotNetSingletonAssertionTemplateModel {
+  /** The type the service is requested as. */
+  readonly service: string;
+  /** The type the container must construct for it. */
+  readonly implementation: string;
+}
+
+export interface DotNetBootstrapEntityTemplateModel {
+  readonly typeName: string;
+  readonly singletonTestName: string;
+  readonly roundTripTestName: string;
+  readonly singletonAssertions: readonly DotNetSingletonAssertionTemplateModel[];
+  /** The collection route, for example `/wallets`. */
+  readonly route: string;
+  /** The route text of the identifier's sample value. */
+  readonly sampleRouteValue: string;
+  /** The request and response body of the sample entity. */
+  readonly sampleBody: string;
+  readonly createOperationName: string;
+  readonly getByIdOperationName: string;
+}
+
+export interface DotNetBootstrapTemplateModel {
+  /** Root namespace (and assembly name) of the Bootstrap project. */
+  readonly rootNamespace: string;
+  /** Namespace of the registrations Bootstrap declares for Core and Infra.Persistence. */
+  readonly commonsNamespace: string;
+  /** Root namespace (and assembly name) of the IntegrationTest.Bootstrap project. */
+  readonly integrationTestRootNamespace: string;
+  /** Namespace of the IntegrationTest.Bootstrap tests. */
+  readonly testCommonsNamespace: string;
+  readonly programUsings: readonly string[];
+  readonly coreRegistrationsUsings: readonly string[];
+  readonly infraPersistenceRegistrationsUsings: readonly string[];
+  readonly compositionRootTestUsings: readonly string[];
+  readonly openApiDocumentTestUsings: readonly string[];
+  /** The `AddCore` registrations, in entity order. */
+  readonly coreRegistrations: readonly DotNetRegistrationTemplateModel[];
+  /** The `AddInfraPersistence` registrations, in entity order. */
+  readonly infraPersistenceRegistrations: readonly DotNetRegistrationTemplateModel[];
+  readonly entities: readonly DotNetBootstrapEntityTemplateModel[];
+  readonly openApiDocumentPath: string;
+  /** The C# collection expression elements listing every path of the OpenAPI document, in route order. */
+  readonly openApiPathsLiteral: string;
 }
 
 export interface DotNetApplicationTemplateModel {
@@ -226,8 +285,14 @@ export interface DotNetApplicationTemplateModel {
   readonly webApiRootNamespace: string;
   /** Root namespace (and assembly name) of the IntegrationTest.EntryPoint.WebApi project. */
   readonly webApiIntegrationTestRootNamespace: string;
-  /** What the shared web API files (error contract, parsing, test host) render from. */
+  /** Root namespace (and assembly name) of the Bootstrap project. */
+  readonly bootstrapRootNamespace: string;
+  /** Root namespace (and assembly name) of the IntegrationTest.Bootstrap project. */
+  readonly bootstrapIntegrationTestRootNamespace: string;
+  /** What the shared web API files (error contract, parsing, registrations, test host) render from. */
   readonly webApi: DotNetWebApiTemplateModel;
+  /** What the Bootstrap project and its integration tests render from. */
+  readonly bootstrap: DotNetBootstrapTemplateModel;
   readonly entities: readonly DotNetEntityTemplateModel[];
 }
 

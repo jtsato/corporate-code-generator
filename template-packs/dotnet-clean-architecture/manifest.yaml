@@ -202,3 +202,39 @@ templates:
     module: web-api
     template: web-api/test/domains/entrypoints/get-by-id-endpoint-tests.cs.njk
     output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-registrations
+    module: web-api
+    template: web-api/commons/web-api-registrations.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/WebApiRegistrations.cs
+  - id: bootstrap-project
+    module: bootstrap
+    template: bootstrap/Bootstrap.csproj.njk
+    output: src/main/Bootstrap/Bootstrap.csproj
+  - id: bootstrap-program
+    module: bootstrap
+    template: bootstrap/program.cs.njk
+    output: src/main/Bootstrap/Program.cs
+  - id: bootstrap-appsettings
+    module: bootstrap
+    template: bootstrap/appsettings.json.njk
+    output: src/main/Bootstrap/appsettings.json
+  - id: bootstrap-core-registrations
+    module: bootstrap
+    template: bootstrap/commons/core-registrations.cs.njk
+    output: src/main/Bootstrap/Commons/CoreRegistrations.cs
+  - id: bootstrap-infra-persistence-registrations
+    module: bootstrap
+    template: bootstrap/commons/infra-persistence-registrations.cs.njk
+    output: src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs
+  - id: bootstrap-integration-test-project
+    module: bootstrap
+    template: bootstrap/test/IntegrationTest.Bootstrap.csproj.njk
+    output: src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj
+  - id: bootstrap-composition-root-test
+    module: bootstrap
+    template: bootstrap/test/commons/composition-root-tests.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/CompositionRootTests.cs
+  - id: bootstrap-open-api-document-test
+    module: bootstrap
+    template: bootstrap/test/commons/open-api-document-tests.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/OpenApiDocumentTests.cs

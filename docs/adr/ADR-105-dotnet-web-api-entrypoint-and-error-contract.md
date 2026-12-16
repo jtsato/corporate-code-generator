@@ -6,6 +6,11 @@ Accepted — Milestone 8.4. Implements the entrypoint step [ADR-101](ADR-101-dot
 assigned to milestone 8.4 and settles its open decisions 7 (entrypoint shape), 9 (the remainder of error
 handling) and 16 (OpenAPI).
 
+Amended by [ADR-106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) (Milestone 8.5): D7's
+hosting contract is now generated once as `WebApiRegistrations` (the repetition it called the cost is gone),
+the rejection of generated registration extensions in the web project no longer holds, and D11's rejection of
+`Microsoft.AspNetCore.Mvc.Testing` is reversed for `IntegrationTest.Bootstrap` only.
+
 ## Context
 
 Milestone 8.3 generates the Core use cases and an in-memory implementation of their gateways, but nothing calls

@@ -23,7 +23,7 @@ AI can assist development of the generator, models, tests, templates, and docume
 - `java-spring-clean`: single-module Java/Spring Clean Architecture scaffold.
 - `java-spring-clean-multimodule`: multi-module Java/Spring Clean Architecture scaffold with build, core, REST entrypoint, database infrastructure, and configuration modules.
 - `nestjs-clean-architecture`: TypeScript/NestJS Clean Architecture scaffold with build, core, persistence infrastructure, web-api, and bootstrap modules.
-- `dotnet-clean-architecture`: C#/.NET Clean Architecture solution with build, core, infra-persistence and web-api modules (solution, build files, `nuget.config`, and per entity a framework-free record, create and get-by-id use cases with validation and gateway ports, xunit.v3 unit tests, an in-memory repository, mapper and gateway providers with xunit.v3 integration tests, and minimal-API REST endpoints with request and response records, presenters and a shared error contract, tested over an in-memory test server). It builds and its tests pass but it is not a runnable application until milestone 8.5.
+- `dotnet-clean-architecture`: C#/.NET Clean Architecture solution with build, core, infra-persistence, web-api and bootstrap modules (solution, build files, `nuget.config`, and per entity a framework-free record, create and get-by-id use cases with validation and gateway ports, xunit.v3 unit tests, an in-memory repository, mapper and gateway providers with xunit.v3 integration tests, and minimal-API REST endpoints with request and response records, presenters and a shared error contract, tested over an in-memory test server, and a `Bootstrap` web host with singleton dependency-injection wiring and an OpenAPI document). It builds, its tests pass and it runs: `dotnet run --project src/main/Bootstrap` serves the wallet endpoints and the document at `/openapi/v1.json`.
 
 For measured profile versions, module selections, artifact counts, implemented runtime capabilities, scripts, smoke files, and CI state, see [Current State](docs/project/CURRENT-STATE.md).
 
@@ -87,7 +87,7 @@ These gaps are tracked in the [Roadmap](ROADMAP.md); the reference architecture 
 - Node.js 22.13 or later (required by the ESLint 10 and Vitest 5 development toolchain).
 - npm.
 - Java and Maven only when running generated Java or Maven smoke validations.
-- A .NET 10 SDK in the band pinned by the generated `global.json` (see [Current State](docs/project/CURRENT-STATE.md)) and access to the NuGet feed (or a warm package cache), only for the .NET build smoke.
+- A .NET 10 SDK in the band pinned by the generated `global.json` (see [Current State](docs/project/CURRENT-STATE.md)) and access to the NuGet feed (or a warm package cache), only for the .NET build smoke and the .NET generated-project smoke (`npm run smoke:generated-project:dotnet`), which also boots the generated application on a loopback port.
 
 Install dependencies from the repository root:
 

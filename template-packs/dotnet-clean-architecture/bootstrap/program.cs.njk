@@ -1,0 +1,29 @@
+{% for using in programUsings -%}
+using {{ using }};
+{% endfor %}
+namespace {{ rootNamespace }};
+
+public sealed class Program
+{
+    private Program()
+    {
+    }
+
+    public static async Task Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddCore();
+        builder.Services.AddInfraPersistence();
+        builder.Services.AddWebApi();
+        builder.Services.AddOpenApi();
+
+        var application = builder.Build();
+
+        application.UseWebApi();
+        application.MapOpenApi();
+        application.MapWebApi();
+
+        await application.RunAsync();
+    }
+}

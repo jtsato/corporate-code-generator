@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BOOTSTRAP_REFERENCED_TYPE_LOCATIONS,
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
@@ -35,8 +36,8 @@ describe("ReservedNames", () => {
     ]);
   });
 
-  it("lists the 27 framework types the web API code refers to, each with the namespace WebApiTypeNames derives", () => {
-    expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.size).toBe(27);
+  it("lists the 29 framework types the web API code refers to, each with the namespace WebApiTypeNames derives", () => {
+    expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.size).toBe(29);
     for (const [name, namespace] of WEB_API_REFERENCED_FRAMEWORK_TYPES) {
       const declaring = WEB_API_TYPE_NAMES.get(name) ?? WEB_API_TYPE_NAMES.get(`${name}Attribute`);
 
@@ -53,6 +54,20 @@ describe("ReservedNames", () => {
     ["JsonPropertyName", "System.Text.Json.Serialization"],
     ["ILogger", "Microsoft.Extensions.Logging"],
     ["WebApplication", "Microsoft.AspNetCore.Builder"],
+  ])("resolves the framework type %s to %s", (name, namespace) => {
+    expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.get(name)).toBe(namespace);
+  });
+});
+
+describe("ReservedNames Bootstrap", () => {
+  it("maps the one Bootstrap type generated code refers to by its simple name, apart from the entity-colliding generated types", () => {
+    expect([...BOOTSTRAP_REFERENCED_TYPE_LOCATIONS]).toEqual([["Program", "Bootstrap"]]);
+    expect(GENERATED_TYPE_LOCATIONS.has("Program")).toBe(false);
+  });
+
+  it.each([
+    ["IApplicationBuilder", "Microsoft.AspNetCore.Builder"],
+    ["JsonDocument", "System.Text.Json"],
   ])("resolves the framework type %s to %s", (name, namespace) => {
     expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.get(name)).toBe(namespace);
   });

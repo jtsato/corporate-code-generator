@@ -24,3 +24,8 @@ modules:
   - id: web-api
     requires:
       - core
+  - id: bootstrap
+    requires:
+      - core
+      - infra-persistence
+      - web-api

@@ -6,7 +6,9 @@ import {
   createEndpointName,
   endpointTag,
   getByIdEndpointName,
+  getByIdPath,
   mapEndpointsMethodName,
+  OPEN_API_DOCUMENT_PATH,
   toKebabCase,
 } from "../src/naming/RestNames.js";
 
@@ -26,6 +28,12 @@ describe("RestNames", () => {
     expect(collectionPath("LedgerEntry")).toBe("/ledger-entrys");
     expect(endpointTag("LedgerEntry")).toBe("ledger-entrys");
     expect(collectionPath("Wallet")).toBe("/wallets");
+  });
+
+  it("names the route template of the get-by-id endpoint and the OpenAPI document path", () => {
+    expect(getByIdPath("Wallet")).toBe("/wallets/{id}");
+    expect(getByIdPath("LedgerEntry")).toBe("/ledger-entrys/{id}");
+    expect(OPEN_API_DOCUMENT_PATH).toBe("/openapi/v1.json");
   });
 
   it("names the operations and the mapping method after the type name", () => {

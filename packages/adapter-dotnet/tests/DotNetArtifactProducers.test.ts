@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { GenerationRequest } from "@corporate-code-generator/core";
 
+import { DotNetCleanArchitectureBootstrapArtifactProducer } from "../src/generation/DotNetCleanArchitectureBootstrapArtifactProducer.js";
 import { DotNetCleanArchitectureBuildArtifactProducer } from "../src/generation/DotNetCleanArchitectureBuildArtifactProducer.js";
 import { DotNetCleanArchitectureCoreArtifactProducer } from "../src/generation/DotNetCleanArchitectureCoreArtifactProducer.js";
 import { DotNetCleanArchitectureInfraPersistenceArtifactProducer } from "../src/generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
@@ -45,6 +46,8 @@ describe("dotnet clean architecture artifact producers", () => {
     const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer();
     const webApi = new DotNetCleanArchitectureWebApiArtifactProducer();
 
+    expect([new DotNetCleanArchitectureBootstrapArtifactProducer().profileId, new DotNetCleanArchitectureBootstrapArtifactProducer().moduleId])
+      .toEqual(["dotnet-clean-architecture", "bootstrap"]);
     expect([infra.profileId, infra.moduleId]).toEqual(["dotnet-clean-architecture", "infra-persistence"]);
     expect([webApi.profileId, webApi.moduleId]).toEqual(["dotnet-clean-architecture", "web-api"]);
     expect([build.profileId, build.moduleId]).toEqual(["dotnet-clean-architecture", "build"]);
@@ -76,6 +79,8 @@ describe("dotnet clean architecture artifact producers", () => {
       testRunner: "Microsoft.Testing.Platform",
       nugetSource: { key: "nuget.org", url: "https://api.nuget.org/v3/index.json" },
       packageVersions: [
+        { id: "Microsoft.AspNetCore.Mvc.Testing", version: "10.0.16" },
+        { id: "Microsoft.AspNetCore.OpenApi", version: "10.0.16" },
         { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
         { id: "xunit.v3", version: "4.0.4" },
       ],
@@ -284,6 +289,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-exception-handler", {}],
       ["web-api-invariant-text", {}],
       ["web-api-date-time-offset-json-converter", {}],
+      ["web-api-registrations", {}],
       ...webApiFiles("Wallets", "Wallet"),
       ...webApiFiles("Accounts", "Account"),
       ["web-api-integration-test-project", {}],
@@ -293,7 +299,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 5 + 8 + 1 + 3 + 4);
+    expect(invocations).toHaveLength(1 + 6 + 8 + 1 + 3 + 4);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {
@@ -317,6 +323,7 @@ describe("dotnet clean architecture artifact producers", () => {
     const shared = {
       namespaces: {
         coreExceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
+        commons: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons",
         models: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Models",
         exceptions: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
         presenters: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters",
@@ -328,9 +335,20 @@ describe("dotnet clean architecture artifact producers", () => {
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
       unhandledExceptionLogMessage: "Unhandled exception.",
+      registrationsUsings: [
+        "System.Text.Json.Serialization",
+        "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
+        "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Accounts.EntryPoints",
+        "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
+        "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.DependencyInjection",
+      ],
+      endpointMapMethods: ["MapWalletEndpoints", "MapAccountEndpoints"],
     };
 
     for (const templateId of [
+      "web-api-registrations",
       "web-api-response-status",
       "web-api-response-status-field",
       "web-api-exception-handler",
@@ -351,9 +369,77 @@ describe("dotnet clean architecture artifact producers", () => {
     });
   });
 
+  it("produces the Bootstrap project, its files, its test project and its tests, in order", () => {
+    const invocations = new DotNetCleanArchitectureBootstrapArtifactProducer().produce(requestWith());
+
+    expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
+      ["bootstrap-project", {}],
+      ["bootstrap-program", {}],
+      ["bootstrap-appsettings", {}],
+      ["bootstrap-core-registrations", {}],
+      ["bootstrap-infra-persistence-registrations", {}],
+      ["bootstrap-integration-test-project", {}],
+      ["bootstrap-composition-root-test", {}],
+      ["bootstrap-open-api-document-test", {}],
+    ]);
+  });
+
+  it("gives the Bootstrap templates their projects, packages and shared model", () => {
+    const invocations = new DotNetCleanArchitectureBootstrapArtifactProducer().produce(requestWith());
+    const model = (templateId: string): unknown =>
+      invocations.find((invocation) => invocation.templateId === templateId)?.model;
+
+    expect(model("bootstrap-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.Bootstrap",
+      assemblyName: "Io.Github.Jtsato.Walletservice.Bootstrap",
+      packageReferences: ["Microsoft.AspNetCore.OpenApi"],
+      projectReferences: [
+        "../Core/Core.csproj",
+        "../EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+        "../Infra.Persistence/Infra.Persistence.csproj",
+      ],
+    });
+    expect(model("bootstrap-integration-test-project")).toEqual({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.IntegrationTest.Bootstrap",
+      assemblyName: "Io.Github.Jtsato.Walletservice.IntegrationTest.Bootstrap",
+      packageReferences: ["Microsoft.AspNetCore.Mvc.Testing", "xunit.v3"],
+      projectReferences: ["../../main/Bootstrap/Bootstrap.csproj"],
+    });
+
+    const shared = model("bootstrap-program");
+    expect(shared).toMatchObject({
+      rootNamespace: "Io.Github.Jtsato.Walletservice.Bootstrap",
+      coreRegistrations: expect.arrayContaining([{ method: "AddSingleton", typeArguments: "ICreateAccountUseCase, CreateAccountUseCase" }]),
+    });
+    for (const templateId of [
+      "bootstrap-appsettings",
+      "bootstrap-core-registrations",
+      "bootstrap-infra-persistence-registrations",
+      "bootstrap-composition-root-test",
+      "bootstrap-open-api-document-test",
+    ]) {
+      expect(model(templateId), templateId).toBe(shared);
+    }
+  });
+
+  it("lists the Bootstrap projects in the solution when bootstrap is selected", () => {
+    const [invocation] = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "bootstrap"]),
+    );
+
+    expect(invocation?.model).toMatchObject({
+      folders: [
+        { name: "/src/", projects: [] },
+        { name: "/src/main/", projects: ["src/main/Bootstrap/Bootstrap.csproj"] },
+        { name: "/src/test/", projects: ["src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj"] },
+      ],
+    });
+  });
+
   it.each([
     ["build", new DotNetCleanArchitectureBuildArtifactProducer()],
     ["web-api", new DotNetCleanArchitectureWebApiArtifactProducer()],
+    ["bootstrap", new DotNetCleanArchitectureBootstrapArtifactProducer()],
     ["core", new DotNetCleanArchitectureCoreArtifactProducer()],
     ["infra-persistence", new DotNetCleanArchitectureInfraPersistenceArtifactProducer()],
   ])("rejects an invalid model in the %s producer", (_name, producer) => {

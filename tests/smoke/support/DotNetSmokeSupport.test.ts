@@ -112,6 +112,17 @@ describe("unavailableMessage", () => {
   });
 });
 
+describe("unavailableMessage subject", () => {
+  it("names the smoke that could not run, in both forms", () => {
+    expect(unavailableMessage("no SDK", true, ".NET generated project smoke")).toBe(
+      ".NET generated project smoke requires the .NET SDK and NuGet feed access (CODEGEN_REQUIRE_DOTNET_SMOKE=true), but no SDK.",
+    );
+    expect(unavailableMessage("no SDK", false, ".NET generated project smoke")).toBe(
+      ".NET generated project smoke skipped: no SDK. Set CODEGEN_REQUIRE_DOTNET_SMOKE=true to require the .NET SDK and NuGet feed access.",
+    );
+  });
+});
+
 describe("dotnetSmokeRequired", () => {
   const original = process.env.CODEGEN_REQUIRE_DOTNET_SMOKE;
 
