@@ -88,6 +88,7 @@ const WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES: readonly string[] = [
   "HttpContext",
   "StatusCodes",
   "Created",
+  "NoContent",
   "Ok",
   "TypedResults",
   "CultureInfo",
@@ -109,6 +110,7 @@ const WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES: readonly string[] = [
   "Utf8JsonReader",
   "Utf8JsonWriter",
   "JsonConverter",
+  "JsonIgnore",
   "JsonNumberHandling",
   "JsonPropertyName",
   // Used by the shared hosting contract (ADR-106 D2) and by the OpenAPI document test.

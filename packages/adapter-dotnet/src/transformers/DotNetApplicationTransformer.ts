@@ -15,6 +15,9 @@ import type {
   DotNetInfraPersistenceTemplateModel,
   DotNetInitializerTemplateModel,
   DotNetLocalizationTemplateModel,
+  DotNetMutablePropertyTemplateModel,
+  DotNetPatchRejectionTestTemplateModel,
+  DotNetPatchTestTemplateModel,
   DotNetPageTemplateModel,
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
@@ -29,16 +32,22 @@ import {
   OPEN_API_DOCUMENT_PATH,
   collectionPath,
   createEndpointName,
+  deleteEndpointName,
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
   getPageEndpointName,
   mapEndpointsMethodName,
+  patchEndpointName,
+  updateEndpointName,
 } from "../naming/RestNames.js";
 import { orderUsings } from "../naming/Usings.js";
 import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
+  PATCH_EMPTY_DEFAULT_MESSAGE,
+  PATCH_EMPTY_FIELD,
+  PATCH_EMPTY_MESSAGE_KEY,
   VALIDATION_DEFAULT_MESSAGE,
   VALIDATION_MESSAGE_KEY,
   notFoundDefaultMessage,
@@ -46,6 +55,7 @@ import {
   requiredDefaultMessage,
   requiredMessageKey,
 } from "../rules/CoreMessageRules.js";
+import { mergedValue, nothingSuppliedCondition, providedName, suppliedCondition } from "../rules/CrudRules.js";
 import {
   CORE_FILTER_FIELD_UNSUPPORTED_DEFAULT_MESSAGE,
   CORE_FILTER_FIELD_UNSUPPORTED_MESSAGE_KEY,
@@ -110,6 +120,8 @@ interface ResolvedAttribute {
   readonly sampleValue: string;
   /** The sample's text in a JSON body. */
   readonly jsonValue: string;
+  /** The second sample's text in a JSON body. */
+  readonly secondJsonValue: string;
   /** The second sample's C# literal. */
   readonly secondSampleValue: string;
   /** The sample's text in a path or a query. */
@@ -255,12 +267,17 @@ export class DotNetApplicationTransformer {
         registration(names.createUseCaseInterface, names.createUseCase),
         registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
         registration(names.getPageUseCaseInterface, names.getPageUseCase),
+        registration(names.updateUseCaseInterface, names.updateUseCase),
+        registration(names.patchUseCaseInterface, names.patchUseCase),
+        registration(names.deleteUseCaseInterface, names.deleteUseCase),
       ]),
       infraPersistenceRegistrations: entities.flatMap(({ names }) => [
         registration(names.repository),
         registration(names.createGateway, names.createProvider),
         registration(names.getByIdGateway, names.getByIdProvider),
         registration(names.getPageGateway, names.getPageProvider),
+        registration(names.updateGateway, names.updateProvider),
+        registration(names.deleteGateway, names.deleteProvider),
       ]),
       entities: entities.map((entity) => ({
         typeName: entity.typeName,
@@ -274,6 +291,11 @@ export class DotNetApplicationTransformer {
           { service: entity.names.getByIdGateway, implementation: entity.names.getByIdProvider },
           { service: entity.names.getPageUseCaseInterface, implementation: entity.names.getPageUseCase },
           { service: entity.names.getPageGateway, implementation: entity.names.getPageProvider },
+          { service: entity.names.updateUseCaseInterface, implementation: entity.names.updateUseCase },
+          { service: entity.names.patchUseCaseInterface, implementation: entity.names.patchUseCase },
+          { service: entity.names.deleteUseCaseInterface, implementation: entity.names.deleteUseCase },
+          { service: entity.names.updateGateway, implementation: entity.names.updateProvider },
+          { service: entity.names.deleteGateway, implementation: entity.names.deleteProvider },
           { service: entity.names.repository, implementation: entity.names.repository },
         ],
         route: entity.web.route,
@@ -282,6 +304,11 @@ export class DotNetApplicationTransformer {
         createOperationName: entity.web.createOperationName,
         getByIdOperationName: entity.web.getByIdOperationName,
         getPageOperationName: entity.web.getPageOperationName,
+        updateOperationName: entity.web.updateOperationName,
+        patchOperationName: entity.web.patchOperationName,
+        deleteOperationName: entity.web.deleteOperationName,
+        crudTestName: `Updates${entity.typeName}ThenDeletesIt`,
+        updatedBody: entity.web.updatedBody,
         samplePageBody: entity.web.samplePageBody,
       })),
       openApiDocumentPath: OPEN_API_DOCUMENT_PATH,
@@ -406,6 +433,7 @@ export class DotNetApplicationTransformer {
     // Validation guarantees exactly one identifier.
     const identifier = attributes.find((resolved) => resolved.attribute.identifier) as ResolvedAttribute;
     const identifierViolation = this.violation(typeName, identifier, "query");
+    const mutable = attributes.filter((resolved) => resolved !== identifier);
     const sampleInitializers = this.initializers(attributes);
     const createViolations = attributes
       .filter((resolved) => resolved.required)
@@ -423,6 +451,15 @@ export class DotNetApplicationTransformer {
       validationMessageKey: VALIDATION_MESSAGE_KEY,
       createViolations: createViolations.map(({ violation }) => violation),
       getByIdViolations: [identifierViolation],
+      updateViolations: createViolations.map(({ violation }) => violation),
+      deleteViolations: [this.violation(typeName, identifier, "command")],
+      patchViolations: this.patchViolations(typeName, identifier, mutable),
+      mutableProperties: mutable.map((resolved) => this.transformMutableProperty(resolved)),
+      updatedInitializers: attributes.map((resolved) => ({
+        name: resolved.propertyName,
+        value: resolved === identifier ? resolved.sampleValue : resolved.secondSampleValue,
+      })),
+      ...this.patchTestsOf(typeName, attributes, identifier, mutable),
       sampleInitializers,
       createMissingValueTests: createViolations.map(({ resolved, violation }) => ({
         methodName: `RejectsAMissing${resolved.propertyName}`,
@@ -439,7 +476,7 @@ export class DotNetApplicationTransformer {
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
       page: this.pageOf(attributes, identifier),
-      web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations),
+      web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations, mutable),
     };
   }
 
@@ -450,12 +487,22 @@ export class DotNetApplicationTransformer {
     attributes: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
     createViolations: readonly { readonly resolved: ResolvedAttribute; readonly violation: DotNetViolationTemplateModel }[],
+    mutable: readonly ResolvedAttribute[],
   ): DotNetEntityWebTemplateModel {
     const route = collectionPath(typeName);
     const body = (valueOf: (resolved: ResolvedAttribute) => string): string =>
       `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
     const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
     const sampleBody = body((resolved) => resolved.jsonValue);
+    const bodyWith = (replacement: ResolvedAttribute, value: string): string =>
+      body((resolved) => (resolved === replacement ? value : resolved.jsonValue));
+    const updated = (resolved: ResolvedAttribute): string =>
+      resolved === identifier ? resolved.jsonValue : resolved.secondJsonValue;
+    const first = mutable[0];
+    const firstOptional = mutable.find((resolved) => !resolved.required);
+    const firstRequired = mutable.find((resolved) => resolved.required);
+    const requiredViolation = (resolved: ResolvedAttribute): DotNetViolationTemplateModel =>
+      this.violation(typeName, resolved, "command");
 
     return {
       route,
@@ -463,6 +510,9 @@ export class DotNetApplicationTransformer {
       createOperationName: createEndpointName(typeName),
       getByIdOperationName: getByIdEndpointName(typeName),
       getPageOperationName: getPageEndpointName(typeName),
+      updateOperationName: updateEndpointName(typeName),
+      patchOperationName: patchEndpointName(typeName),
+      deleteOperationName: deleteEndpointName(typeName),
       mapMethodName: mapEndpointsMethodName(typeName),
       requestUsings: attributes.some((resolved) => resolved.attribute.type === "datetime")
         ? [namespaces.webApiCommonsPresenters]
@@ -481,6 +531,37 @@ export class DotNetApplicationTransformer {
       missingFields: createViolations
         .map(({ violation }) => `{"name":"${violation.field}","message":"${violation.defaultMessage}"}`)
         .join(","),
+      updatedBody: body(updated),
+      updateBodyWithOtherIdentifier: body((resolved) => (resolved === identifier ? resolved.secondJsonValue : updated(resolved))),
+      updateMissingValueTests: mutable.some((resolved) => resolved.required)
+        ? [{
+          fields: mutable
+            .filter((resolved) => resolved.required)
+            .map((resolved) => requiredViolation(resolved))
+            .map((violation) => `{"name":"${violation.field}","message":"${violation.defaultMessage}"}`)
+            .join(","),
+        }]
+        : [],
+      updateMistypedTests: first === undefined
+        ? []
+        : [{
+          requestBody: body((resolved) => (resolved === first ? this.jsonResolver.resolveMistyped(resolved.attribute.type) : updated(resolved))),
+          field: first.attribute.name,
+        }],
+      patchApplyTests: first === undefined
+        ? []
+        : [{ requestBody: `{"${first.attribute.name}":${first.secondJsonValue}}`, responseBody: bodyWith(first, first.secondJsonValue) }],
+      patchClearTests: firstOptional === undefined
+        ? []
+        : [{ requestBody: `{"${firstOptional.attribute.name}":null}`, responseBody: bodyWith(firstOptional, "null") }],
+      patchRejectNullTests: firstRequired === undefined
+        ? []
+        : [{
+          requestBody: `{"${firstRequired.attribute.name}":null}`,
+          field: firstRequired.attribute.name,
+          message: requiredViolation(firstRequired).defaultMessage,
+        }],
+      patchEmpty: { field: PATCH_EMPTY_FIELD, message: PATCH_EMPTY_DEFAULT_MESSAGE },
       malformedIdentifierTests: parsers.map(() => ({ path: `${route}/rejected-value` })),
       invalidValueMessageKey: INVALID_VALUE_MESSAGE_KEY,
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
@@ -580,6 +661,35 @@ export class DotNetApplicationTransformer {
       createUseCaseInterface: names.createUseCaseInterface,
       createUseCase: names.createUseCase,
       createUseCaseTests: `Create${typeName}UseCaseTests`,
+      updateCommand: names.updateCommand,
+      updateCommandValidator: names.updateCommandValidator,
+      updateGateway: names.updateGateway,
+      updateGatewayFake: `FakeUpdate${typeName}Gateway`,
+      updateUseCaseInterface: names.updateUseCaseInterface,
+      updateUseCase: names.updateUseCase,
+      updateUseCaseTests: `Update${typeName}UseCaseTests`,
+      patchCommand: names.patchCommand,
+      patchCommandValidator: names.patchCommandValidator,
+      patchUseCaseInterface: names.patchUseCaseInterface,
+      patchUseCase: names.patchUseCase,
+      patchUseCaseTests: `Patch${typeName}UseCaseTests`,
+      patchGatewayFake: `FakePatch${typeName}Gateways`,
+      deleteCommand: names.deleteCommand,
+      deleteCommandValidator: names.deleteCommandValidator,
+      deleteGateway: names.deleteGateway,
+      deleteGatewayFake: `FakeDelete${typeName}Gateway`,
+      deleteUseCaseInterface: names.deleteUseCaseInterface,
+      deleteUseCase: names.deleteUseCase,
+      deleteUseCaseTests: `Delete${typeName}UseCaseTests`,
+      updateProvider: names.updateProvider,
+      updateProviderTests: `${names.updateProvider}Tests`,
+      deleteProvider: names.deleteProvider,
+      deleteProviderTests: `${names.deleteProvider}Tests`,
+      updateRequest: names.updateRequest,
+      patchRequest: names.patchRequest,
+      updateEndpointTests: `Update${typeName}EndpointTests`,
+      patchEndpointTests: `Patch${typeName}EndpointTests`,
+      deleteEndpointTests: `Delete${typeName}EndpointTests`,
       getByIdQuery: names.getByIdQuery,
       getByIdQueryValidator: names.getByIdQueryValidator,
       getPageQuery: names.getPageQuery,
@@ -624,9 +734,123 @@ export class DotNetApplicationTransformer {
       valueType: this.typeResolver.isValueType(attribute.type),
       sampleValue: this.sampleResolver.resolve(attribute.type),
       jsonValue: this.jsonResolver.resolve(attribute.type),
+      secondJsonValue: this.jsonResolver.resolveSecond(attribute.type),
       secondSampleValue: this.sampleResolver.resolveSecond(attribute.type),
       routeText: this.jsonResolver.resolveRoute(attribute.type),
       secondRouteText: this.jsonResolver.resolveSecondRoute(attribute.type),
+    };
+  }
+
+  private transformMutableProperty(resolved: ResolvedAttribute): DotNetMutablePropertyTemplateModel {
+    const property = this.transformProperty(resolved);
+
+    return {
+      ...property,
+      providedName: providedName(property.name),
+      patchValue: mergedValue(
+        property.name,
+        this.valueOf("command", property.name, resolved.required, resolved.valueType),
+      ),
+    };
+  }
+
+  /** The identifier, a supplied null of a required value, and nothing supplied at all, in the order the validator reports them. */
+  private patchViolations(
+    typeName: string,
+    identifier: ResolvedAttribute,
+    mutable: readonly ResolvedAttribute[],
+  ): readonly DotNetViolationTemplateModel[] {
+    return [
+      this.violation(typeName, identifier, "command"),
+      ...mutable
+        .filter((resolved) => resolved.required)
+        .map((resolved) => {
+          const violation = this.violation(typeName, resolved, "command");
+
+          return {
+            ...violation,
+            condition: suppliedCondition("command", resolved.propertyName, violation.condition),
+          };
+        }),
+      this.patchEmptyViolation(mutable),
+    ];
+  }
+
+  private patchEmptyViolation(mutable: readonly ResolvedAttribute[]): DotNetViolationTemplateModel {
+    return {
+      condition: nothingSuppliedCondition("command", mutable.map((resolved) => resolved.propertyName)),
+      field: PATCH_EMPTY_FIELD,
+      messageKey: PATCH_EMPTY_MESSAGE_KEY,
+      defaultMessage: PATCH_EMPTY_DEFAULT_MESSAGE,
+    };
+  }
+
+  /** The inputs of the partial update unit tests, derived from the first mutable value, the optional ones and the required ones. */
+  private patchTestsOf(
+    typeName: string,
+    attributes: readonly ResolvedAttribute[],
+    identifier: ResolvedAttribute,
+    mutable: readonly ResolvedAttribute[],
+  ): {
+    readonly patchApplyTests: readonly DotNetPatchTestTemplateModel[];
+    readonly patchClearTests: readonly DotNetPatchTestTemplateModel[];
+    readonly patchRejectNullTests: readonly DotNetPatchRejectionTestTemplateModel[];
+    readonly patchNotFoundTests: readonly { readonly commandInitializers: readonly DotNetInitializerTemplateModel[] }[];
+    readonly patchEmptyTest: DotNetPatchRejectionTestTemplateModel;
+    readonly patchMissingIdentifierTest: DotNetPatchRejectionTestTemplateModel;
+  } {
+    const identifierInitializer = { name: identifier.propertyName, value: identifier.sampleValue };
+    const supplied = (resolved: ResolvedAttribute, value: string): readonly DotNetInitializerTemplateModel[] => [
+      { name: resolved.propertyName, value },
+      { name: providedName(resolved.propertyName), value: "true" },
+    ];
+    const expected = (replaced: ResolvedAttribute, value: string): readonly DotNetInitializerTemplateModel[] =>
+      attributes.map((resolved) => ({ name: resolved.propertyName, value: resolved === replaced ? value : resolved.sampleValue }));
+    const first = mutable[0];
+    const emptyExpectation = this.expectation(this.patchEmptyViolation(mutable));
+    const identifierExpectation = this.expectation(this.violation(typeName, identifier, "command"));
+
+    return {
+      patchApplyTests: first === undefined
+        ? []
+        : [{
+          methodName: "AppliesTheSuppliedValueAndKeepsTheRest",
+          commandInitializers: [identifierInitializer, ...supplied(first, first.secondSampleValue)],
+          expectedInitializers: expected(first, first.secondSampleValue),
+        }],
+      patchClearTests: mutable
+        .filter((resolved) => !resolved.required)
+        .map((resolved) => ({
+          methodName: `Clears${resolved.propertyName}WhenSuppliedAsNull`,
+          commandInitializers: [identifierInitializer, ...supplied(resolved, "null")],
+          expectedInitializers: expected(resolved, "null"),
+        })),
+      patchRejectNullTests: mutable
+        .filter((resolved) => resolved.required)
+        .map((resolved) => ({
+          methodName: `Rejects${resolved.propertyName}SuppliedAsNull`,
+          commandInitializers: [identifierInitializer, ...supplied(resolved, "null")],
+          violations: [this.expectation(this.violation(typeName, resolved, "command"))],
+        })),
+      patchNotFoundTests: first === undefined
+        ? []
+        : [{ commandInitializers: [identifierInitializer, ...supplied(first, first.secondSampleValue)] }],
+      patchEmptyTest: {
+        methodName: "RejectsAnEmptyPatch",
+        commandInitializers: [identifierInitializer],
+        violations: [emptyExpectation],
+      },
+      patchMissingIdentifierTest: first === undefined
+        ? {
+          methodName: `RejectsAMissing${identifier.propertyName}`,
+          commandInitializers: [],
+          violations: [identifierExpectation, emptyExpectation],
+        }
+        : {
+          methodName: `RejectsAMissing${identifier.propertyName}`,
+          commandInitializers: supplied(first, first.secondSampleValue),
+          violations: [identifierExpectation],
+        },
     };
   }
 
@@ -657,6 +881,7 @@ export class DotNetApplicationTransformer {
       type: resolved.baseType,
       inputType: `${resolved.baseType}?`,
       queryValue: this.valueOf("query", resolved.propertyName, true, resolved.valueType),
+      commandValue: this.valueOf("command", resolved.propertyName, true, resolved.valueType),
       entityValue: `entity.${resolved.propertyName}`,
       sampleValue: resolved.sampleValue,
     };

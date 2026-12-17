@@ -33,6 +33,21 @@ export function getPageEndpointName(typeName: string): string {
   return `Get${typeName}Page`;
 }
 
+/** `UpdateWallet`: the operation name of the full replacement endpoint. */
+export function updateEndpointName(typeName: string): string {
+  return `Update${typeName}`;
+}
+
+/** `PatchWallet`: the operation name of the partial update endpoint. */
+export function patchEndpointName(typeName: string): string {
+  return `Patch${typeName}`;
+}
+
+/** `DeleteWallet`: the operation name of the delete endpoint. */
+export function deleteEndpointName(typeName: string): string {
+  return `Delete${typeName}`;
+}
+
 /** `MapWalletEndpoints`: the extension method that maps both endpoints. */
 export function mapEndpointsMethodName(typeName: string): string {
   return `Map${typeName}Endpoints`;

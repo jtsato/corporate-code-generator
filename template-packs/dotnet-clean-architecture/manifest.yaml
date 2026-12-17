@@ -130,6 +130,62 @@ templates:
     module: core
     template: core/domains/use-cases/get-page-use-case.cs.njk
     output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-update-command
+    module: core
+    template: core/domains/commands/update-command.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-update-command-validator
+    module: core
+    template: core/domains/commands/update-command-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-update-gateway
+    module: core
+    template: core/domains/gateways/update-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-update-use-case-interface
+    module: core
+    template: core/domains/use-cases/update-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-update-use-case
+    module: core
+    template: core/domains/use-cases/update-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-patch-command
+    module: core
+    template: core/domains/commands/patch-command.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-patch-command-validator
+    module: core
+    template: core/domains/commands/patch-command-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-patch-use-case-interface
+    module: core
+    template: core/domains/use-cases/patch-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-patch-use-case
+    module: core
+    template: core/domains/use-cases/patch-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-delete-command
+    module: core
+    template: core/domains/commands/delete-command.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-delete-command-validator
+    module: core
+    template: core/domains/commands/delete-command-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-delete-gateway
+    module: core
+    template: core/domains/gateways/delete-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-delete-use-case-interface
+    module: core
+    template: core/domains/use-cases/delete-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-delete-use-case
+    module: core
+    template: core/domains/use-cases/delete-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: core-unit-test-project
     module: core
     template: core/test/UnitTest.Core.csproj.njk
@@ -153,6 +209,18 @@ templates:
   - id: core-get-page-use-case-test
     module: core
     template: core/test/domains/use-cases/get-page-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-update-use-case-test
+    module: core
+    template: core/test/domains/use-cases/update-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-patch-use-case-test
+    module: core
+    template: core/test/domains/use-cases/patch-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-delete-use-case-test
+    module: core
+    template: core/test/domains/use-cases/delete-use-case-tests.cs.njk
     output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: infra-persistence-project
     module: infra-persistence
@@ -186,6 +254,14 @@ templates:
     module: infra-persistence
     template: infra-persistence/domains/providers/get-page-provider.cs.njk
     output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-update-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/update-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-delete-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/delete-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: infra-persistence-integration-test-project
     module: infra-persistence
     template: infra-persistence/test/IntegrationTest.Infra.Persistence.csproj.njk
@@ -205,6 +281,14 @@ templates:
   - id: infra-persistence-get-page-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/get-page-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-update-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/update-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-delete-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/delete-provider-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: web-api-project
     module: web-api
@@ -253,6 +337,14 @@ templates:
   - id: web-api-create-request
     module: web-api
     template: web-api/domains/models/create-request.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-update-request
+    module: web-api
+    template: web-api/domains/models/update-request.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-patch-request
+    module: web-api
+    template: web-api/domains/models/patch-request.cs.njk
     output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
   - id: web-api-response
     module: web-api
@@ -309,6 +401,22 @@ templates:
   - id: web-api-get-page-endpoint-test
     module: web-api
     template: web-api/test/domains/entrypoints/get-page-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-update-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/update-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-patch-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/patch-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-delete-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/delete-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: web-api-endpoint-gateway-fake
+    module: web-api
+    template: web-api/test/domains/entrypoints/endpoint-gateway-fake.cs.njk
     output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
   - id: web-api-registrations
     module: web-api

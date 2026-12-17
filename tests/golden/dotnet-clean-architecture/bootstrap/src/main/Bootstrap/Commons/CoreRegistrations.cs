@@ -11,6 +11,9 @@ public static class CoreRegistrations
         services.AddSingleton<ICreateWalletUseCase, CreateWalletUseCase>();
         services.AddSingleton<IGetWalletByIdUseCase, GetWalletByIdUseCase>();
         services.AddSingleton<IGetWalletPageUseCase, GetWalletPageUseCase>();
+        services.AddSingleton<IUpdateWalletUseCase, UpdateWalletUseCase>();
+        services.AddSingleton<IPatchWalletUseCase, PatchWalletUseCase>();
+        services.AddSingleton<IDeleteWalletUseCase, DeleteWalletUseCase>();
 
         return services;
     }

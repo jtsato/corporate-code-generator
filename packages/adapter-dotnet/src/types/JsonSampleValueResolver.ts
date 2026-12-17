@@ -35,6 +35,33 @@ export class JsonSampleValueResolver {
     }
   }
 
+  /** The JSON text of the second sample value (see CSharpSampleValueResolver.resolveSecond) in a body. */
+  public resolveSecond(type: PrimitiveType): string {
+    switch (type) {
+      case "string":
+        return "\"sample-2\"";
+
+      case "boolean":
+        return "false";
+
+      case "int32":
+      case "int64":
+        return "2";
+
+      case "decimal":
+        return "2.5";
+
+      case "uuid":
+        return "\"00000000-0000-4000-8000-000000000002\"";
+
+      case "date":
+        return "\"2025-01-02\"";
+
+      case "datetime":
+        return "\"2025-01-02T00:00:00+00:00\"";
+    }
+  }
+
   /** The text of a value in a path segment; an offset date time is URI-escaped. */
   public resolveRoute(type: PrimitiveType): string {
     switch (type) {

@@ -27,6 +27,37 @@ public sealed class WalletRepository
         return Task.FromResult(entity);
     }
 
+    public Task<WalletEntity?> ReplaceAsync(WalletEntity entity, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<WalletEntity?>(cancellationToken);
+        }
+
+        var id = entity.Id;
+
+        // The slot keeps its sequence, so an update never moves the entity in the page order.
+        while (slots.TryGetValue(id, out var current))
+        {
+            if (slots.TryUpdate(id, current with { Entity = entity }, current))
+            {
+                return Task.FromResult<WalletEntity?>(entity);
+            }
+        }
+
+        return Task.FromResult<WalletEntity?>(null);
+    }
+
+    public Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<bool>(cancellationToken);
+        }
+
+        return Task.FromResult(slots.TryRemove(id, out _));
+    }
+
     public Task<WalletEntity?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)

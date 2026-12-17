@@ -51,12 +51,29 @@ const CORE_PATHS = [
   "src/main/Core/Domains/Wallets/Gateways/IGetWalletPageGateway.cs",
   "src/main/Core/Domains/Wallets/UseCases/IGetWalletPageUseCase.cs",
   "src/main/Core/Domains/Wallets/UseCases/GetWalletPageUseCase.cs",
+  "src/main/Core/Domains/Wallets/Commands/UpdateWalletCommand.cs",
+  "src/main/Core/Domains/Wallets/Commands/UpdateWalletCommandValidator.cs",
+  "src/main/Core/Domains/Wallets/Gateways/IUpdateWalletGateway.cs",
+  "src/main/Core/Domains/Wallets/UseCases/IUpdateWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/UpdateWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/Commands/PatchWalletCommand.cs",
+  "src/main/Core/Domains/Wallets/Commands/PatchWalletCommandValidator.cs",
+  "src/main/Core/Domains/Wallets/UseCases/IPatchWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/PatchWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/Commands/DeleteWalletCommand.cs",
+  "src/main/Core/Domains/Wallets/Commands/DeleteWalletCommandValidator.cs",
+  "src/main/Core/Domains/Wallets/Gateways/IDeleteWalletGateway.cs",
+  "src/main/Core/Domains/Wallets/UseCases/IDeleteWalletUseCase.cs",
+  "src/main/Core/Domains/Wallets/UseCases/DeleteWalletUseCase.cs",
   "src/test/UnitTest.Core/UnitTest.Core.csproj",
   "src/test/UnitTest.Core/Commons/Paging/PageRequestTests.cs",
   "src/test/UnitTest.Core/Commons/Paging/PageResultTests.cs",
   "src/test/UnitTest.Core/Domains/Wallets/UseCases/CreateWalletUseCaseTests.cs",
   "src/test/UnitTest.Core/Domains/Wallets/UseCases/GetWalletByIdUseCaseTests.cs",
   "src/test/UnitTest.Core/Domains/Wallets/UseCases/GetWalletPageUseCaseTests.cs",
+  "src/test/UnitTest.Core/Domains/Wallets/UseCases/UpdateWalletUseCaseTests.cs",
+  "src/test/UnitTest.Core/Domains/Wallets/UseCases/PatchWalletUseCaseTests.cs",
+  "src/test/UnitTest.Core/Domains/Wallets/UseCases/DeleteWalletUseCaseTests.cs",
 ] as const;
 
 const INFRA_PERSISTENCE_PATHS = [
@@ -68,11 +85,15 @@ const INFRA_PERSISTENCE_PATHS = [
   "src/main/Infra.Persistence/Domains/Wallets/Providers/CreateWalletProvider.cs",
   "src/main/Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProvider.cs",
   "src/main/Infra.Persistence/Domains/Wallets/Providers/GetWalletPageProvider.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Providers/UpdateWalletProvider.cs",
+  "src/main/Infra.Persistence/Domains/Wallets/Providers/DeleteWalletProvider.cs",
   "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
   "src/test/IntegrationTest.Infra.Persistence/Commons/Filters/InMemoryFilterTests.cs",
   "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/CreateWalletProviderTests.cs",
   "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/GetWalletByIdProviderTests.cs",
   "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/GetWalletPageProviderTests.cs",
+  "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/UpdateWalletProviderTests.cs",
+  "src/test/IntegrationTest.Infra.Persistence/Domains/Wallets/Providers/DeleteWalletProviderTests.cs",
 ] as const;
 
 const WEB_API_PATHS = [
@@ -89,6 +110,8 @@ const WEB_API_PATHS = [
   "src/main/EntryPoint.WebApi/Commons/Localization/LocaleNegotiation.cs",
   "src/main/EntryPoint.WebApi/Commons/Localization/MessageCatalog.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Models/CreateWalletRequest.cs",
+  "src/main/EntryPoint.WebApi/Domains/Wallets/Models/UpdateWalletRequest.cs",
+  "src/main/EntryPoint.WebApi/Domains/Wallets/Models/PatchWalletRequest.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Models/WalletResponse.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/Presenters/WalletPresenter.cs",
   "src/main/EntryPoint.WebApi/Domains/Wallets/EntryPoints/WalletEndpoints.cs",
@@ -103,6 +126,10 @@ const WEB_API_PATHS = [
   "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/CreateWalletEndpointTests.cs",
   "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/GetWalletByIdEndpointTests.cs",
   "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/GetWalletPageEndpointTests.cs",
+  "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/UpdateWalletEndpointTests.cs",
+  "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/PatchWalletEndpointTests.cs",
+  "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/DeleteWalletEndpointTests.cs",
+  "src/test/IntegrationTest.EntryPoint.WebApi/Domains/Wallets/EntryPoints/FakeWalletGateway.cs",
 ] as const;
 
 const BOOTSTRAP_PATHS = [

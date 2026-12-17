@@ -1,0 +1,114 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
+using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;
+using Xunit;
+
+namespace Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Domains.Wallets.Providers;
+
+public sealed class UpdateWalletProviderTests
+{
+    [Fact]
+    public async Task ReplacesTheStoredEntity()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        var model = Updated();
+
+        var result = await provider.ExecuteAsync(model, cancellationToken);
+
+        Assert.Equal(model, result);
+        Assert.Equal(StoredUpdated(), await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task ReturnsNullForAnUnknownIdentifier()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var result = await provider.ExecuteAsync(Updated(), cancellationToken);
+
+        Assert.Null(result);
+        Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task KeepsTheInsertionPositionOfTheReplacedEntity()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        await provider.ExecuteAsync(Updated(), cancellationToken);
+
+        var page = await new GetWalletPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+        Assert.Equal([Updated(), OtherModel()], page.Items);
+    }
+
+    [Fact]
+    public async Task StoresNothingWhenCanceled()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(Updated(), new CancellationToken(canceled: true)));
+
+        Assert.Equal(Stored(), await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    private static WalletEntity Stored()
+    {
+        return new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+    }
+
+    private static WalletEntity StoredUpdated()
+    {
+        return new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 2.5m,
+        };
+    }
+
+    private static WalletEntity Other()
+    {
+        return new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 2.5m,
+        };
+    }
+
+    private static Wallet Updated()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 2.5m,
+        };
+    }
+
+    private static Wallet OtherModel()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 2.5m,
+        };
+    }
+}

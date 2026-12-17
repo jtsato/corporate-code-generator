@@ -35,6 +35,27 @@ describe("JsonSampleValueResolver", () => {
     expect(new JsonSampleValueResolver().resolveSecondRoute(type)).toBe(route);
   });
 
+  it.each([
+    ["string", "\"sample-2\""],
+    ["boolean", "false"],
+    ["int32", "2"],
+    ["int64", "2"],
+    ["decimal", "2.5"],
+    ["uuid", "\"00000000-0000-4000-8000-000000000002\""],
+    ["date", "\"2025-01-02\""],
+    ["datetime", "\"2025-01-02T00:00:00+00:00\""],
+  ])("gives %s the second JSON text %s", (type, json) => {
+    expect(new JsonSampleValueResolver().resolveSecond(type)).toBe(json);
+  });
+
+  it("gives every primitive type a second JSON text that differs from the first", () => {
+    const resolver = new JsonSampleValueResolver();
+
+    for (const type of primitiveTypes) {
+      expect(resolver.resolveSecond(type), type).not.toBe(resolver.resolve(type));
+    }
+  });
+
   it("gives every primitive type a second route text that differs from the first", () => {
     const resolver = new JsonSampleValueResolver();
 

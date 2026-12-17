@@ -25,6 +25,14 @@ export interface DotNetPropertyTemplateModel {
   readonly toResponseValue: string;
 }
 
+/** An attribute a client can change: everything but the identifier. */
+export interface DotNetMutablePropertyTemplateModel extends DotNetPropertyTemplateModel {
+  /** The flag of a partial update command that says the client supplied this attribute, for example `BalanceProvided`. */
+  readonly providedName: string;
+  /** What the merged entity takes for this attribute, for example `command.BalanceProvided ? command.Balance!.Value : current.Balance`. */
+  readonly patchValue: string;
+}
+
 export interface DotNetViolationTemplateModel {
   /** C# condition under which the validator reports this violation. */
   readonly condition: string;
@@ -60,6 +68,8 @@ export interface DotNetIdentifierTemplateModel {
   readonly inputType: string;
   /** How the use case reads the identifier from `query`, for example `query.Id!.Value`. */
   readonly queryValue: string;
+  /** How a use case reads the identifier from `command`, for example `command.Id!.Value`. */
+  readonly commandValue: string;
   /** How the repository reads the identifier from a persistence entity, for example `entity.Id`. */
   readonly entityValue: string;
   readonly sampleValue: string;
@@ -101,6 +111,35 @@ export interface DotNetEntityNamesTemplateModel {
   readonly createUseCaseInterface: string;
   readonly createUseCase: string;
   readonly createUseCaseTests: string;
+  readonly updateCommand: string;
+  readonly updateCommandValidator: string;
+  readonly updateGateway: string;
+  readonly updateGatewayFake: string;
+  readonly updateUseCaseInterface: string;
+  readonly updateUseCase: string;
+  readonly updateUseCaseTests: string;
+  readonly patchCommand: string;
+  readonly patchCommandValidator: string;
+  readonly patchUseCaseInterface: string;
+  readonly patchUseCase: string;
+  readonly patchUseCaseTests: string;
+  readonly patchGatewayFake: string;
+  readonly deleteCommand: string;
+  readonly deleteCommandValidator: string;
+  readonly deleteGateway: string;
+  readonly deleteGatewayFake: string;
+  readonly deleteUseCaseInterface: string;
+  readonly deleteUseCase: string;
+  readonly deleteUseCaseTests: string;
+  readonly updateProvider: string;
+  readonly updateProviderTests: string;
+  readonly deleteProvider: string;
+  readonly deleteProviderTests: string;
+  readonly updateRequest: string;
+  readonly patchRequest: string;
+  readonly updateEndpointTests: string;
+  readonly patchEndpointTests: string;
+  readonly deleteEndpointTests: string;
   readonly getByIdQuery: string;
   readonly getByIdQueryValidator: string;
   readonly getPageQuery: string;
@@ -145,6 +184,32 @@ export interface DotNetMalformedIdentifierTestTemplateModel {
   readonly path: string;
 }
 
+/** A request body and the response body it is answered with. */
+export interface DotNetBodyExchangeTemplateModel {
+  readonly requestBody: string;
+  readonly responseBody: string;
+}
+
+/** A request body a field of which is rejected, with the field and the message the response carries. */
+export interface DotNetRejectedBodyTemplateModel {
+  readonly requestBody: string;
+  readonly field: string;
+  readonly message: string;
+}
+
+/** The test inputs of a partial update command: initializers of the command, and of the entity it must produce or the violations it must raise. */
+export interface DotNetPatchTestTemplateModel {
+  readonly methodName: string;
+  readonly commandInitializers: readonly DotNetInitializerTemplateModel[];
+  readonly expectedInitializers: readonly DotNetInitializerTemplateModel[];
+}
+
+export interface DotNetPatchRejectionTestTemplateModel {
+  readonly methodName: string;
+  readonly commandInitializers: readonly DotNetInitializerTemplateModel[];
+  readonly violations: readonly DotNetViolationExpectationTemplateModel[];
+}
+
 export interface DotNetEntityWebTemplateModel {
   /** The collection route, for example `/wallets`. */
   readonly route: string;
@@ -152,6 +217,9 @@ export interface DotNetEntityWebTemplateModel {
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
   readonly getPageOperationName: string;
+  readonly updateOperationName: string;
+  readonly patchOperationName: string;
+  readonly deleteOperationName: string;
   readonly mapMethodName: string;
   /** Namespaces the create request imports besides the JSON serialization one; at most one. */
   readonly requestUsings: readonly string[];
@@ -173,6 +241,22 @@ export interface DotNetEntityWebTemplateModel {
   readonly mistypedBody: string;
   /** The `fields` entries (without brackets) a request with no values is rejected with. */
   readonly missingFields: string;
+  /** The sample entity with the second sample values and the first sample identifier: what a replacement answers. */
+  readonly updatedBody: string;
+  /** The replacement body sent with the second sample identifier, which the path identifier must override. */
+  readonly updateBodyWithOtherIdentifier: string;
+  /** One test when a replacement has a required value besides the identifier: the `fields` entries of `{}`. At most one. */
+  readonly updateMissingValueTests: readonly { readonly fields: string }[];
+  /** One test when an entity has a value besides the identifier: that value with the wrong type. At most one. */
+  readonly updateMistypedTests: readonly { readonly requestBody: string; readonly field: string }[];
+  /** One test when an entity has a value besides the identifier: its first one is supplied. At most one. */
+  readonly patchApplyTests: readonly DotNetBodyExchangeTemplateModel[];
+  /** One test when an entity has an optional value: the first one is supplied as null. At most one. */
+  readonly patchClearTests: readonly DotNetBodyExchangeTemplateModel[];
+  /** One test when an entity has a required value besides the identifier: it is supplied as null. At most one. */
+  readonly patchRejectNullTests: readonly DotNetRejectedBodyTemplateModel[];
+  /** The field and the message an empty partial update is rejected with. */
+  readonly patchEmpty: { readonly field: string; readonly message: string };
   /** One test per non-string identifier: a path no identifier of that type parses from. */
   readonly malformedIdentifierTests: readonly DotNetMalformedIdentifierTestTemplateModel[];
   readonly invalidValueMessageKey: string;
@@ -299,6 +383,26 @@ export interface DotNetEntityTemplateModel {
   readonly createViolations: readonly DotNetViolationTemplateModel[];
   /** The identifier violation of the get-by-id query. */
   readonly getByIdViolations: readonly DotNetViolationTemplateModel[];
+  /** Presence violations of the update command: those of the create command. */
+  readonly updateViolations: readonly DotNetViolationTemplateModel[];
+  /** The identifier violation of the delete command. */
+  readonly deleteViolations: readonly DotNetViolationTemplateModel[];
+  /** Violations of the partial update command: the identifier, a supplied null of a required value, and nothing supplied. */
+  readonly patchViolations: readonly DotNetViolationTemplateModel[];
+  /** Every property but the identifier, in model order. */
+  readonly mutableProperties: readonly DotNetMutablePropertyTemplateModel[];
+  /** Every property with its second sample value except the identifier, which keeps its first: the replacement of the sample entity. */
+  readonly updatedInitializers: readonly DotNetInitializerTemplateModel[];
+  /** One test when an entity has a value besides the identifier: the first one is supplied and the rest are kept. At most one. */
+  readonly patchApplyTests: readonly DotNetPatchTestTemplateModel[];
+  /** One test per optional value: it is supplied as null and cleared. */
+  readonly patchClearTests: readonly DotNetPatchTestTemplateModel[];
+  /** One test per required value besides the identifier: it is supplied as null and rejected. */
+  readonly patchRejectNullTests: readonly DotNetPatchRejectionTestTemplateModel[];
+  /** One test when an entity has a value besides the identifier: a patch of an entity that is not stored. At most one. */
+  readonly patchNotFoundTests: readonly { readonly commandInitializers: readonly DotNetInitializerTemplateModel[] }[];
+  readonly patchEmptyTest: DotNetPatchRejectionTestTemplateModel;
+  readonly patchMissingIdentifierTest: DotNetPatchRejectionTestTemplateModel;
   /** Every property with its sample value: the input of the happy-path create test. */
   readonly sampleInitializers: readonly DotNetInitializerTemplateModel[];
   readonly createMissingValueTests: readonly DotNetMissingValueTestTemplateModel[];
@@ -452,7 +556,13 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
   readonly getPageOperationName: string;
+  readonly updateOperationName: string;
+  readonly patchOperationName: string;
+  readonly deleteOperationName: string;
   readonly pageTestName: string;
+  readonly crudTestName: string;
+  /** What a replacement of the sample entity sends and answers. */
+  readonly updatedBody: string;
   /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
   readonly samplePageBody: string;
 }

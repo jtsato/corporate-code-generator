@@ -30,6 +30,8 @@ const ENTITY_INFRA_FILES: EntityFiles = [
   ["infra-persistence-create-provider", (entity) => entity.names.createProvider],
   ["infra-persistence-get-by-id-provider", (entity) => entity.names.getByIdProvider],
   ["infra-persistence-get-page-provider", (entity) => entity.names.getPageProvider],
+  ["infra-persistence-update-provider", (entity) => entity.names.updateProvider],
+  ["infra-persistence-delete-provider", (entity) => entity.names.deleteProvider],
 ];
 
 /** The IntegrationTest.Infra.Persistence files of one entity, in producer order. */
@@ -37,6 +39,8 @@ const ENTITY_TEST_FILES: EntityFiles = [
   ["infra-persistence-create-provider-test", (entity) => entity.names.createProviderTests],
   ["infra-persistence-get-by-id-provider-test", (entity) => entity.names.getByIdProviderTests],
   ["infra-persistence-get-page-provider-test", (entity) => entity.names.getPageProviderTests],
+  ["infra-persistence-update-provider-test", (entity) => entity.names.updateProviderTests],
+  ["infra-persistence-delete-provider-test", (entity) => entity.names.deleteProviderTests],
 ];
 
 export class DotNetCleanArchitectureInfraPersistenceArtifactProducer

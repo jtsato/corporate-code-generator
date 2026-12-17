@@ -30,14 +30,40 @@ internal static class WalletPresenter
 
     public static GetWalletByIdQuery ToQuery(string id)
     {
-        if (!InvariantText.TryParse(id, out Guid value))
-        {
-            throw new ValidationException([new FieldViolation("id", "common.error.invalid-value", "Invalid value.")]);
-        }
-
         return new GetWalletByIdQuery
         {
-            Id = value,
+            Id = ParseIdentifier(id),
+        };
+    }
+
+    public static UpdateWalletCommand ToUpdateCommand(string id, UpdateWalletRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return new UpdateWalletCommand
+        {
+            Id = ParseIdentifier(id),
+            Balance = request.Balance,
+        };
+    }
+
+    public static PatchWalletCommand ToPatchCommand(string id, PatchWalletRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return new PatchWalletCommand
+        {
+            Id = ParseIdentifier(id),
+            Balance = request.Balance,
+            BalanceProvided = request.BalanceProvided,
+        };
+    }
+
+    public static DeleteWalletCommand ToDeleteCommand(string id)
+    {
+        return new DeleteWalletCommand
+        {
+            Id = ParseIdentifier(id),
         };
     }
 
@@ -91,6 +117,16 @@ internal static class WalletPresenter
         ArgumentNullException.ThrowIfNull(model);
 
         return "/wallets/" + InvariantText.Format(model.Id);
+    }
+
+    private static Guid ParseIdentifier(string id)
+    {
+        if (!InvariantText.TryParse(id, out Guid value))
+        {
+            throw new ValidationException([new FieldViolation("id", "common.error.invalid-value", "Invalid value.")]);
+        }
+
+        return value;
     }
 
     private static int? ParseNumber(string? text, string field, List<FieldViolation> violations)

@@ -1,0 +1,30 @@
+using System.Text.Json.Serialization;
+{%- for namespace in web.requestUsings %}
+using {{ namespace }};
+{%- endfor %}
+
+namespace {{ namespaces.webApiModels }};
+
+/// <summary>
+/// A partial update: a value the client left out stays as it is, and a value it sent, even null, is supplied.
+/// </summary>
+public sealed class {{ names.patchRequest }}
+{
+{%- for property in mutableProperties %}
+    [JsonPropertyName("{{ property.jsonName }}")]
+{%- for attribute in property.requestConverterAttributes %}
+    {{ attribute }}
+{%- endfor %}
+    public {{ property.inputType }} {{ property.name }}
+    {
+        get;
+        init
+        {
+            field = value;
+            {{ property.providedName }} = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool {{ property.providedName }} { get; private set; }
+{% endfor %}}

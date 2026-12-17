@@ -1,0 +1,106 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.deleteProviderTests }}
+{
+    [Fact]
+    public async Task RemovesTheStoredEntity()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.deleteProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
+
+        Assert.True(result);
+        Assert.Null(await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    [Fact]
+    public async Task ReturnsFalseForAnUnknownIdentifier()
+    {
+        var provider = new {{ names.deleteProvider }}(new {{ names.repository }}());
+
+        var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task PlacesAnEntityAddedAgainAfterTheOthers()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.deleteProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        await provider.ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+        Assert.Equal([OtherModel(), StoredModel()], page.Items);
+    }
+
+    [Fact]
+    public async Task RemovesNothingWhenCanceled()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.deleteProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync({{ identifier.sampleValue }}, new CancellationToken(canceled: true)));
+
+        Assert.Equal(Stored(), await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    private static {{ names.persistenceEntity }} Stored()
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ names.persistenceEntity }} Other()
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} StoredModel()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} OtherModel()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+}

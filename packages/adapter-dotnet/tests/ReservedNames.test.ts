@@ -72,8 +72,8 @@ describe("ReservedNames", () => {
     }
   });
 
-  it("lists the 29 framework types the web API code refers to, each with the namespace WebApiTypeNames derives", () => {
-    expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.size).toBe(29);
+  it("lists the 31 framework types the web API code refers to, each with the namespace WebApiTypeNames derives", () => {
+    expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.size).toBe(31);
     for (const [name, namespace] of WEB_API_REFERENCED_FRAMEWORK_TYPES) {
       const declaring = WEB_API_TYPE_NAMES.get(name) ?? WEB_API_TYPE_NAMES.get(`${name}Attribute`);
 
@@ -85,6 +85,8 @@ describe("ReservedNames", () => {
   it.each([
     ["Created", "Microsoft.AspNetCore.Http.HttpResults"],
     ["Ok", "Microsoft.AspNetCore.Http.HttpResults"],
+    ["NoContent", "Microsoft.AspNetCore.Http.HttpResults"],
+    ["JsonIgnore", "System.Text.Json.Serialization"],
     ["TypedResults", "Microsoft.AspNetCore.Http"],
     ["StatusCodes", "Microsoft.AspNetCore.Http"],
     ["JsonPropertyName", "System.Text.Json.Serialization"],

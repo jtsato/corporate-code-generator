@@ -1,0 +1,122 @@
+using {{ namespaces.models }};
+using Xunit;
+
+namespace {{ namespaces.webApiTests }};
+
+public sealed class {{ names.updateEndpointTests }}
+{
+    [Fact]
+    public async Task ReplacesTheEntityAndReturnsIt()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        gateway.Stored.Add(Sample());
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.updatedBody }}""", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal([Updated()], gateway.Stored);
+    }
+
+    [Fact]
+    public async Task TakesTheIdentifierFromThePathAndNotFromTheBody()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        gateway.Stored.Add(Sample());
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.updateBodyWithOtherIdentifier }}""", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal([Updated()], gateway.Stored);
+    }
+
+    [Fact]
+    public async Task ReturnsNotFoundForAnUnknownIdentifier()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.updatedBody }}""", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
+
+        Assert.Equal(404, (int)response.StatusCode);
+        Assert.Equal("""{"code":404,"message":"{{ notFound.defaultMessage }}","fields":[]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.Stored);
+    }
+{% for test in web.updateMissingValueTests %}
+    [Fact]
+    public async Task RejectsMissingValuesWithTheirFields()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        gateway.Stored.Add(Sample());
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("{}", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{{ test.fields }}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal([Sample()], gateway.Stored);
+    }
+{% endfor %}
+{%- for test in web.updateMistypedTests %}
+    [Fact]
+    public async Task RejectsAValueOfTheWrongTypeWithoutEchoingIt()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        gateway.Stored.Add(Sample());
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ test.requestBody }}""", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{"name":"{{ test.field }}","message":"{{ web.invalidValueMessage }}"}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal([Sample()], gateway.Stored);
+    }
+{% endfor %}
+{%- for test in web.malformedIdentifierTests %}
+    [Fact]
+    public async Task RejectsAMalformedIdentifierWithoutEchoingIt()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ web.updatedBody }}""", null, "application/json");
+
+        using var response = await host.Client.PutAsync("{{ test.path }}", content, cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{"name":"{{ web.identifierJsonName }}","message":"{{ web.invalidValueMessage }}"}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+{% endfor %}
+    private static {{ typeName }} Sample()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} Updated()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in updatedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+}

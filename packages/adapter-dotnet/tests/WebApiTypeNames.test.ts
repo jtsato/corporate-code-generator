@@ -118,7 +118,7 @@ describe("the web API templates", () => {
     expect([...imported].sort()).toEqual([...WEB_API_NAMESPACES].sort());
   });
 
-  it("refer to exactly the 29 framework types the validator guards", () => {
+  it("refer to exactly the 31 framework types the validator guards", () => {
     const referenced = new Set<string>();
 
     for (const template of templates) {

@@ -31,3 +31,11 @@ export function notFoundMessageKey(typeName: string): string {
 export function notFoundDefaultMessage(typeName: string): string {
   return `${typeName} was not found.`;
 }
+
+/** What an empty partial update is rejected with: no attribute was supplied (ADR-110). */
+export const PATCH_EMPTY_MESSAGE_KEY = "common.patch.field.required";
+
+export const PATCH_EMPTY_DEFAULT_MESSAGE = "At least one field must be provided.";
+
+/** The field an empty partial update is reported under, as the Java Golden Path does. */
+export const PATCH_EMPTY_FIELD = "command";

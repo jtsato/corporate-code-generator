@@ -1,11 +1,6 @@
 using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
-using {{ namespaces.gateways }};
 using {{ namespaces.models }};
-using {{ namespaces.useCases }};
-using {{ namespaces.webApiEntryPoints }};
-using {{ namespaces.webApiTestCommons }};
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace {{ namespaces.webApiTests }};
@@ -17,7 +12,7 @@ public sealed class {{ names.getPageEndpointTests }}
     {
         var gateway = new {{ names.endpointGatewayFake }}();
         gateway.Stored.Add(Sample());
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}", cancellationToken);
@@ -30,7 +25,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task PassesTheDefaultPagingAndNoFilterToTheGateway()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}", cancellationToken);
@@ -44,7 +39,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task PassesTheRequestedPageAndSizeToTheGateway()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?page=2&size=5", cancellationToken);
@@ -57,7 +52,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter={{ test.field }}:eq:{{ test.text }}", cancellationToken);
@@ -73,7 +68,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task CombinesRepeatedFiltersAndSplitsAnInFilterAtItsCommas()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter={{ page.sample.field }}:eq:{{ page.sample.text }}&filter={{ page.sample.field }}:in:{{ page.sample.text }},{{ page.sample.secondText }}", cancellationToken);
@@ -91,7 +86,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsAnInvalidPageWithoutEchoingIt()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?page=rejected-value", cancellationToken);
@@ -105,7 +100,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsASizeAboveTheMaximum()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync($"{{ web.route }}?size={PageRequest.MaxSize + 1}", cancellationToken);
@@ -119,7 +114,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsASizeAboveTheMaximumInTheRequestedLocale()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
         host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "{{ web.localized.tag }}");
 
@@ -139,7 +134,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsAMalformedFilterWithoutEchoingIt()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter=rejected-value", cancellationToken);
@@ -153,7 +148,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsAFilterOnAnUnsupportedField()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter=rejected-field:eq:1", cancellationToken);
@@ -167,7 +162,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsAnOperatorTheFieldDoesNotAllow()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter={{ page.disallowedOperator.field }}:{{ page.disallowedOperator.alias }}:{{ page.disallowedOperator.text }}", cancellationToken);
@@ -181,7 +176,7 @@ public sealed class {{ names.getPageEndpointTests }}
     public async Task RejectsAValueOfTheWrongTypeWithoutEchoingIt()
     {
         var gateway = new {{ names.endpointGatewayFake }}();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("{{ web.route }}?filter={{ test.field }}:eq:rejected-value", cancellationToken);
@@ -199,44 +194,5 @@ public sealed class {{ names.getPageEndpointTests }}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };
-    }
-
-    private static Task<WebApiTestHost> StartAsync({{ names.endpointGatewayFake }} gateway) =>
-        WebApiTestHost.StartAsync(
-            services =>
-            {
-                services.AddSingleton<{{ names.createUseCaseInterface }}>(new {{ names.createUseCase }}(gateway));
-                services.AddSingleton<{{ names.getByIdUseCaseInterface }}>(new {{ names.getByIdUseCase }}(gateway));
-                services.AddSingleton<{{ names.getPageUseCaseInterface }}>(new {{ names.getPageUseCase }}(gateway));
-            },
-            endpoints => endpoints.{{ web.mapMethodName }}());
-
-    private sealed class {{ names.endpointGatewayFake }} : {{ names.createGateway }}, {{ names.getByIdGateway }}, {{ names.getPageGateway }}
-    {
-        public List<{{ typeName }}> Stored { get; } = [];
-
-        public List<PageRequest> ReceivedPages { get; } = [];
-
-        public List<FilterExpression> ReceivedFilters { get; } = [];
-
-        public Task<{{ typeName }}> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
-        {
-            Stored.Add(entity);
-
-            return Task.FromResult(entity);
-        }
-
-        public Task<{{ typeName }}?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(Stored.Find(entity => entity.{{ identifier.name }} == id));
-        }
-
-        public Task<PageResult<{{ typeName }}>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
-        {
-            ReceivedPages.Add(page);
-            ReceivedFilters.Add(filter);
-
-            return Task.FromResult(new PageResult<{{ typeName }}>([.. Stored], page.Page, page.Size, Stored.Count));
-        }
     }
 }

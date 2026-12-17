@@ -1,0 +1,74 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.useCases }};
+using {{ namespaces.webApiEntryPoints }};
+using {{ namespaces.webApiTestCommons }};
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{ namespaces.webApiTests }};
+
+/// <summary>
+/// Stands in for every gateway of the entity, over a list, and starts a host that serves all of its endpoints.
+/// </summary>
+internal sealed class {{ names.endpointGatewayFake }} : {{ names.createGateway }}, {{ names.getByIdGateway }}, {{ names.getPageGateway }}, {{ names.updateGateway }}, {{ names.deleteGateway }}
+{
+    public List<{{ typeName }}> Stored { get; } = [];
+
+    public List<PageRequest> ReceivedPages { get; } = [];
+
+    public List<FilterExpression> ReceivedFilters { get; } = [];
+
+    public Task<WebApiTestHost> StartAsync() =>
+        WebApiTestHost.StartAsync(
+            services =>
+            {
+                services.AddSingleton<{{ names.createUseCaseInterface }}>(new {{ names.createUseCase }}(this));
+                services.AddSingleton<{{ names.getByIdUseCaseInterface }}>(new {{ names.getByIdUseCase }}(this));
+                services.AddSingleton<{{ names.getPageUseCaseInterface }}>(new {{ names.getPageUseCase }}(this));
+                services.AddSingleton<{{ names.updateUseCaseInterface }}>(new {{ names.updateUseCase }}(this));
+                services.AddSingleton<{{ names.patchUseCaseInterface }}>(new {{ names.patchUseCase }}(this, this));
+                services.AddSingleton<{{ names.deleteUseCaseInterface }}>(new {{ names.deleteUseCase }}(this));
+            },
+            endpoints => endpoints.{{ web.mapMethodName }}());
+
+    Task<{{ typeName }}> {{ names.createGateway }}.ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+    {
+        Stored.Add(entity);
+
+        return Task.FromResult(entity);
+    }
+
+    Task<{{ typeName }}?> {{ names.getByIdGateway }}.ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Stored.Find(entity => entity.{{ identifier.name }} == id));
+    }
+
+    Task<PageResult<{{ typeName }}>> {{ names.getPageGateway }}.ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        ReceivedPages.Add(page);
+        ReceivedFilters.Add(filter);
+
+        return Task.FromResult(new PageResult<{{ typeName }}>([.. Stored], page.Page, page.Size, Stored.Count));
+    }
+
+    Task<{{ typeName }}?> {{ names.updateGateway }}.ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+    {
+        var index = Stored.FindIndex(stored => stored.{{ identifier.name }} == entity.{{ identifier.name }});
+
+        if (index < 0)
+        {
+            return Task.FromResult<{{ typeName }}?>(null);
+        }
+
+        Stored[index] = entity;
+
+        return Task.FromResult<{{ typeName }}?>(entity);
+    }
+
+    Task<bool> {{ names.deleteGateway }}.ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Stored.RemoveAll(stored => stored.{{ identifier.name }} == id) > 0);
+    }
+}

@@ -4,11 +4,14 @@ import {
   collectionPath,
   collectionSegment,
   createEndpointName,
+  deleteEndpointName,
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
   getPageEndpointName,
   mapEndpointsMethodName,
+  patchEndpointName,
+  updateEndpointName,
   HEALTH_LIVE_PATH,
   HEALTH_READY_PATH,
   OPEN_API_DOCUMENT_PATH,
@@ -45,6 +48,9 @@ describe("RestNames", () => {
     expect(createEndpointName("Wallet")).toBe("CreateWallet");
     expect(getByIdEndpointName("Wallet")).toBe("GetWalletById");
     expect(getPageEndpointName("Wallet")).toBe("GetWalletPage");
+    expect(updateEndpointName("Wallet")).toBe("UpdateWallet");
+    expect(patchEndpointName("Wallet")).toBe("PatchWallet");
+    expect(deleteEndpointName("Wallet")).toBe("DeleteWallet");
     expect(mapEndpointsMethodName("Wallet")).toBe("MapWalletEndpoints");
   });
 });

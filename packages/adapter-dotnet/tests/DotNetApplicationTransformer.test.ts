@@ -197,6 +197,35 @@ describe("DotNetApplicationTransformer", () => {
       createUseCaseInterface: "ICreateWalletUseCase",
       createUseCase: "CreateWalletUseCase",
       createUseCaseTests: "CreateWalletUseCaseTests",
+      updateCommand: "UpdateWalletCommand",
+      updateCommandValidator: "UpdateWalletCommandValidator",
+      updateGateway: "IUpdateWalletGateway",
+      updateGatewayFake: "FakeUpdateWalletGateway",
+      updateUseCaseInterface: "IUpdateWalletUseCase",
+      updateUseCase: "UpdateWalletUseCase",
+      updateUseCaseTests: "UpdateWalletUseCaseTests",
+      patchCommand: "PatchWalletCommand",
+      patchCommandValidator: "PatchWalletCommandValidator",
+      patchUseCaseInterface: "IPatchWalletUseCase",
+      patchUseCase: "PatchWalletUseCase",
+      patchUseCaseTests: "PatchWalletUseCaseTests",
+      patchGatewayFake: "FakePatchWalletGateways",
+      deleteCommand: "DeleteWalletCommand",
+      deleteCommandValidator: "DeleteWalletCommandValidator",
+      deleteGateway: "IDeleteWalletGateway",
+      deleteGatewayFake: "FakeDeleteWalletGateway",
+      deleteUseCaseInterface: "IDeleteWalletUseCase",
+      deleteUseCase: "DeleteWalletUseCase",
+      deleteUseCaseTests: "DeleteWalletUseCaseTests",
+      updateProvider: "UpdateWalletProvider",
+      updateProviderTests: "UpdateWalletProviderTests",
+      deleteProvider: "DeleteWalletProvider",
+      deleteProviderTests: "DeleteWalletProviderTests",
+      updateRequest: "UpdateWalletRequest",
+      patchRequest: "PatchWalletRequest",
+      updateEndpointTests: "UpdateWalletEndpointTests",
+      patchEndpointTests: "PatchWalletEndpointTests",
+      deleteEndpointTests: "DeleteWalletEndpointTests",
       getByIdQuery: "GetWalletByIdQuery",
       getByIdQueryValidator: "GetWalletByIdQueryValidator",
       getPageQuery: "GetWalletPageQuery",
@@ -240,6 +269,7 @@ describe("DotNetApplicationTransformer", () => {
       type: "Guid",
       inputType: "Guid?",
       queryValue: "query.Id!.Value",
+      commandValue: "command.Id!.Value",
       entityValue: "entity.Id",
       sampleValue: "new Guid(\"00000000-0000-4000-8000-000000000001\")",
     });
@@ -556,6 +586,9 @@ describe("DotNetApplicationTransformer", () => {
       createOperationName: "CreateLedgerEntry",
       getByIdOperationName: "GetLedgerEntryById",
       getPageOperationName: "GetLedgerEntryPage",
+      updateOperationName: "UpdateLedgerEntry",
+      patchOperationName: "PatchLedgerEntry",
+      deleteOperationName: "DeleteLedgerEntry",
       mapMethodName: "MapLedgerEntryEndpoints",
       requestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters"],
       identifierParsers: [{ type: "Guid" }],
@@ -571,6 +604,34 @@ describe("DotNetApplicationTransformer", () => {
         "{\"id\":\"rejected-value\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
       missingFields:
         "{\"name\":\"id\",\"message\":\"Identifier is required.\"},{\"name\":\"amount\",\"message\":\"Amount is required.\"},{\"name\":\"postedAt\",\"message\":\"PostedAt is required.\"}",
+      updatedBody:
+        "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":2.5,\"note\":\"sample-2\",\"postedAt\":\"2025-01-02T00:00:00+00:00\"}",
+      updateBodyWithOtherIdentifier:
+        "{\"id\":\"00000000-0000-4000-8000-000000000002\",\"amount\":2.5,\"note\":\"sample-2\",\"postedAt\":\"2025-01-02T00:00:00+00:00\"}",
+      updateMissingValueTests: [{
+        fields: "{\"name\":\"amount\",\"message\":\"Amount is required.\"},{\"name\":\"postedAt\",\"message\":\"PostedAt is required.\"}",
+      }],
+      updateMistypedTests: [{
+        requestBody:
+          "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":\"rejected-value\",\"note\":\"sample-2\",\"postedAt\":\"2025-01-02T00:00:00+00:00\"}",
+        field: "amount",
+      }],
+      patchApplyTests: [{
+        requestBody: "{\"amount\":2.5}",
+        responseBody:
+          "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":2.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
+      }],
+      patchClearTests: [{
+        requestBody: "{\"note\":null}",
+        responseBody:
+          "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":null,\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
+      }],
+      patchRejectNullTests: [{
+        requestBody: "{\"amount\":null}",
+        field: "amount",
+        message: "Amount is required.",
+      }],
+      patchEmpty: { field: "command", message: "At least one field must be provided." },
       malformedIdentifierTests: [{ path: "/ledger-entrys/rejected-value" }],
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
@@ -690,19 +751,29 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       { method: "AddSingleton", typeArguments: "ICreateWalletUseCase, CreateWalletUseCase" },
       { method: "AddSingleton", typeArguments: "IGetWalletByIdUseCase, GetWalletByIdUseCase" },
       { method: "AddSingleton", typeArguments: "IGetWalletPageUseCase, GetWalletPageUseCase" },
+      { method: "AddSingleton", typeArguments: "IUpdateWalletUseCase, UpdateWalletUseCase" },
+      { method: "AddSingleton", typeArguments: "IPatchWalletUseCase, PatchWalletUseCase" },
+      { method: "AddSingleton", typeArguments: "IDeleteWalletUseCase, DeleteWalletUseCase" },
       { method: "AddSingleton", typeArguments: "ICreateAccountUseCase, CreateAccountUseCase" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdUseCase, GetAccountByIdUseCase" },
       { method: "AddSingleton", typeArguments: "IGetAccountPageUseCase, GetAccountPageUseCase" },
+      { method: "AddSingleton", typeArguments: "IUpdateAccountUseCase, UpdateAccountUseCase" },
+      { method: "AddSingleton", typeArguments: "IPatchAccountUseCase, PatchAccountUseCase" },
+      { method: "AddSingleton", typeArguments: "IDeleteAccountUseCase, DeleteAccountUseCase" },
     ]);
     expect(bootstrap.infraPersistenceRegistrations).toEqual([
       { method: "AddSingleton", typeArguments: "WalletRepository" },
       { method: "AddSingleton", typeArguments: "ICreateWalletGateway, CreateWalletProvider" },
       { method: "AddSingleton", typeArguments: "IGetWalletByIdGateway, GetWalletByIdProvider" },
       { method: "AddSingleton", typeArguments: "IGetWalletPageGateway, GetWalletPageProvider" },
+      { method: "AddSingleton", typeArguments: "IUpdateWalletGateway, UpdateWalletProvider" },
+      { method: "AddSingleton", typeArguments: "IDeleteWalletGateway, DeleteWalletProvider" },
       { method: "AddSingleton", typeArguments: "AccountRepository" },
       { method: "AddSingleton", typeArguments: "ICreateAccountGateway, CreateAccountProvider" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdGateway, GetAccountByIdProvider" },
       { method: "AddSingleton", typeArguments: "IGetAccountPageGateway, GetAccountPageProvider" },
+      { method: "AddSingleton", typeArguments: "IUpdateAccountGateway, UpdateAccountProvider" },
+      { method: "AddSingleton", typeArguments: "IDeleteAccountGateway, DeleteAccountProvider" },
     ]);
   });
 
@@ -715,6 +786,11 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       singletonTestName: "RegistersTheWalletServicesAsSingletons",
       roundTripTestName: "CreatesWalletThenReadsItBack",
       pageTestName: "PagesWalletsAfterCreatingOne",
+      crudTestName: "UpdatesWalletThenDeletesIt",
+      updatedBody: "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":2.5}",
+      updateOperationName: "UpdateWallet",
+      patchOperationName: "PatchWallet",
+      deleteOperationName: "DeleteWallet",
       singletonAssertions: [
         { service: "ICreateWalletUseCase", implementation: "CreateWalletUseCase" },
         { service: "IGetWalletByIdUseCase", implementation: "GetWalletByIdUseCase" },
@@ -722,6 +798,11 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
         { service: "IGetWalletByIdGateway", implementation: "GetWalletByIdProvider" },
         { service: "IGetWalletPageUseCase", implementation: "GetWalletPageUseCase" },
         { service: "IGetWalletPageGateway", implementation: "GetWalletPageProvider" },
+        { service: "IUpdateWalletUseCase", implementation: "UpdateWalletUseCase" },
+        { service: "IPatchWalletUseCase", implementation: "PatchWalletUseCase" },
+        { service: "IDeleteWalletUseCase", implementation: "DeleteWalletUseCase" },
+        { service: "IUpdateWalletGateway", implementation: "UpdateWalletProvider" },
+        { service: "IDeleteWalletGateway", implementation: "DeleteWalletProvider" },
         { service: "WalletRepository", implementation: "WalletRepository" },
       ],
       route: "/wallets",
@@ -790,5 +871,162 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
     expect(webApi.localization.catalogs[0]?.entries.map(({ key }) => key).filter((key) => key.startsWith("wallet."))).toEqual([
       "wallet.not-found",
     ]);
+  });
+});
+
+describe("DotNetApplicationTransformer update, partial update and delete", () => {
+  const entry = (attributes: readonly Attribute[], name = "LedgerEntry") =>
+    new DotNetApplicationTransformer().transform({
+      ...applicationWith(),
+      entities: [{ name, attributes: [...attributes] }],
+    }).entities[0] as ReturnType<DotNetApplicationTransformer["transform"]>["entities"][number];
+  const amount: Attribute = { name: "amount", type: "decimal", required: true, identifier: false };
+  const note: Attribute = { name: "note", type: "string", required: false, identifier: false };
+  const postedAt: Attribute = { name: "postedAt", type: "datetime", required: true, identifier: false };
+  const ledger = (): ReturnType<typeof entry> => entry([identifier, amount, note, postedAt]);
+
+  it("validates an update like a create and a delete by its identifier, all on the command", () => {
+    const model = ledger();
+
+    expect(model.updateViolations).toEqual(model.createViolations);
+    expect(model.deleteViolations).toEqual([{
+      condition: "command.Id is null",
+      field: "id",
+      messageKey: "common.identifier.required",
+      defaultMessage: "Identifier is required.",
+    }]);
+  });
+
+  it("validates a partial update by the identifier, a supplied null of a required value and nothing supplied, in that order", () => {
+    expect(ledger().patchViolations).toEqual([
+      {
+        condition: "command.Id is null",
+        field: "id",
+        messageKey: "common.identifier.required",
+        defaultMessage: "Identifier is required.",
+      },
+      {
+        condition: "command.AmountProvided && command.Amount is null",
+        field: "amount",
+        messageKey: "ledgerentry.amount.required",
+        defaultMessage: "Amount is required.",
+      },
+      {
+        condition: "command.PostedAtProvided && command.PostedAt is null",
+        field: "postedAt",
+        messageKey: "ledgerentry.postedAt.required",
+        defaultMessage: "PostedAt is required.",
+      },
+      {
+        condition: "!(command.AmountProvided || command.NoteProvided || command.PostedAtProvided)",
+        field: "command",
+        messageKey: "common.patch.field.required",
+        defaultMessage: "At least one field must be provided.",
+      },
+    ]);
+  });
+
+  it("checks a supplied required string for blank and merges every mutable value over the stored one", () => {
+    const model = entry([
+      { name: "code", type: "string", required: true, identifier: true },
+      { name: "title", type: "string", required: true, identifier: false },
+      { name: "limit", type: "int32", required: false, identifier: false },
+    ], "Ledger");
+
+    expect(model.patchViolations[1]?.condition).toBe("command.TitleProvided && string.IsNullOrWhiteSpace(command.Title)");
+    expect(model.mutableProperties.map(({ name, providedName, patchValue }) => [name, providedName, patchValue])).toEqual([
+      ["Title", "TitleProvided", "command.TitleProvided ? command.Title! : current.Title"],
+      ["Limit", "LimitProvided", "command.LimitProvided ? command.Limit : current.Limit"],
+    ]);
+  });
+
+  it("replaces every value but the identifier with its second sample", () => {
+    expect(ledger().updatedInitializers).toEqual([
+      { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" },
+      { name: "Amount", value: "2.5m" },
+      { name: "Note", value: "\"sample-2\"" },
+      { name: "PostedAt", value: "new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero)" },
+    ]);
+  });
+
+  it("derives one apply test from the first mutable value, one clear test per optional value and one rejection per required value", () => {
+    const model = ledger();
+
+    expect(model.patchApplyTests).toEqual([{
+      methodName: "AppliesTheSuppliedValueAndKeepsTheRest",
+      commandInitializers: [
+        { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" },
+        { name: "Amount", value: "2.5m" },
+        { name: "AmountProvided", value: "true" },
+      ],
+      expectedInitializers: [
+        { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" },
+        { name: "Amount", value: "2.5m" },
+        { name: "Note", value: "\"sample\"" },
+        { name: "PostedAt", value: "new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero)" },
+      ],
+    }]);
+    expect(model.patchClearTests.map((test) => [test.methodName, test.commandInitializers.map(({ name, value }) => `${name}=${value}`)])).toEqual([
+      ["ClearsNoteWhenSuppliedAsNull", ["Id=new Guid(\"00000000-0000-4000-8000-000000000001\")", "Note=null", "NoteProvided=true"]],
+    ]);
+    expect(model.patchClearTests[0]?.expectedInitializers.find(({ name }) => name === "Note")?.value).toBe("null");
+    expect(model.patchRejectNullTests.map((test) => [test.methodName, test.violations.map(({ field }) => field)])).toEqual([
+      ["RejectsAmountSuppliedAsNull", ["amount"]],
+      ["RejectsPostedAtSuppliedAsNull", ["postedAt"]],
+    ]);
+    expect(model.patchNotFoundTests).toHaveLength(1);
+    expect(model.patchEmptyTest).toEqual({
+      methodName: "RejectsAnEmptyPatch",
+      commandInitializers: [{ name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" }],
+      violations: [{ field: "command", messageKey: "common.patch.field.required", defaultMessage: "At least one field must be provided." }],
+    });
+    expect(model.patchMissingIdentifierTest.violations.map(({ field }) => field)).toEqual(["id"]);
+    expect(model.patchMissingIdentifierTest.commandInitializers.map(({ name }) => name)).toEqual(["Amount", "AmountProvided"]);
+  });
+
+  it("describes the web tests of a replacement and a partial update", () => {
+    const { web } = ledger();
+
+    expect(web.updateOperationName).toBe("UpdateLedgerEntry");
+    expect(web.patchOperationName).toBe("PatchLedgerEntry");
+    expect(web.deleteOperationName).toBe("DeleteLedgerEntry");
+    expect(web.updatedBody).toContain("\"note\":\"sample-2\"");
+    expect(web.updatedBody).toContain("\"id\":\"00000000-0000-4000-8000-000000000001\"");
+    expect(web.updateBodyWithOtherIdentifier).toContain("\"id\":\"00000000-0000-4000-8000-000000000002\"");
+    expect(web.patchApplyTests).toHaveLength(1);
+    expect(web.patchClearTests[0]?.requestBody).toBe("{\"note\":null}");
+    expect(web.patchRejectNullTests[0]).toEqual({ requestBody: "{\"amount\":null}", field: "amount", message: "Amount is required." });
+    expect(web.updateMistypedTests[0]?.field).toBe("amount");
+  });
+
+  it("derives no value test for an entity that has only its identifier, and still rejects every partial update as empty", () => {
+    const model = entry([identifier], "Marker");
+
+    expect(model.mutableProperties).toEqual([]);
+    expect(model.patchViolations.map(({ condition }) => condition)).toEqual(["command.Id is null", "true"]);
+    expect(model.patchApplyTests).toEqual([]);
+    expect(model.patchClearTests).toEqual([]);
+    expect(model.patchRejectNullTests).toEqual([]);
+    expect(model.patchNotFoundTests).toEqual([]);
+    expect(model.patchMissingIdentifierTest.commandInitializers).toEqual([]);
+    expect(model.patchMissingIdentifierTest.violations.map(({ field }) => field)).toEqual(["id", "command"]);
+    expect(model.web).toMatchObject({
+      patchApplyTests: [],
+      patchClearTests: [],
+      patchRejectNullTests: [],
+      updateMissingValueTests: [],
+      updateMistypedTests: [],
+    });
+  });
+
+  it("offers a clear test only for optional values and a missing-value test only for required ones", () => {
+    const optionalOnly = entry([identifier, note]);
+    const requiredOnly = entry([identifier, amount]);
+
+    expect(optionalOnly.web.updateMissingValueTests).toEqual([]);
+    expect(optionalOnly.web.patchRejectNullTests).toEqual([]);
+    expect(optionalOnly.web.patchClearTests).toHaveLength(1);
+    expect(requiredOnly.web.patchClearTests).toEqual([]);
+    expect(requiredOnly.web.updateMissingValueTests).toHaveLength(1);
   });
 });

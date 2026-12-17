@@ -1,0 +1,119 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.updateProviderTests }}
+{
+    [Fact]
+    public async Task ReplacesTheStoredEntity()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        var model = Updated();
+
+        var result = await provider.ExecuteAsync(model, cancellationToken);
+
+        Assert.Equal(model, result);
+        Assert.Equal(StoredUpdated(), await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    [Fact]
+    public async Task ReturnsNullForAnUnknownIdentifier()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var result = await provider.ExecuteAsync(Updated(), cancellationToken);
+
+        Assert.Null(result);
+        Assert.Null(await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    [Fact]
+    public async Task KeepsTheInsertionPositionOfTheReplacedEntity()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        await provider.ExecuteAsync(Updated(), cancellationToken);
+
+        var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+        Assert.Equal([Updated(), OtherModel()], page.Items);
+    }
+
+    [Fact]
+    public async Task StoresNothingWhenCanceled()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(Updated(), new CancellationToken(canceled: true)));
+
+        Assert.Equal(Stored(), await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+    }
+
+    private static {{ names.persistenceEntity }} Stored()
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ names.persistenceEntity }} StoredUpdated()
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for initializer in updatedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ names.persistenceEntity }} Other()
+    {
+        return new {{ names.persistenceEntity }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} Updated()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in updatedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+    private static {{ typeName }} OtherModel()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+}

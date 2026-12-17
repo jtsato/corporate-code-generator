@@ -27,6 +27,37 @@ public sealed class {{ names.repository }}
         return Task.FromResult(entity);
     }
 
+    public Task<{{ names.persistenceEntity }}?> ReplaceAsync({{ names.persistenceEntity }} entity, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<{{ names.persistenceEntity }}?>(cancellationToken);
+        }
+
+        var id = {{ identifier.entityValue }};
+
+        // The slot keeps its sequence, so an update never moves the entity in the page order.
+        while (slots.TryGetValue(id, out var current))
+        {
+            if (slots.TryUpdate(id, current with { Entity = entity }, current))
+            {
+                return Task.FromResult<{{ names.persistenceEntity }}?>(entity);
+            }
+        }
+
+        return Task.FromResult<{{ names.persistenceEntity }}?>(null);
+    }
+
+    public Task<bool> RemoveAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<bool>(cancellationToken);
+        }
+
+        return Task.FromResult(slots.TryRemove(id, out _));
+    }
+
     public Task<{{ names.persistenceEntity }}?> FindByIdAsync({{ identifier.type }} id, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)

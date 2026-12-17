@@ -1,11 +1,6 @@
 using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
-using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Gateways;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
-using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.UseCases;
-using Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Domains.Wallets.EntryPoints;
-using Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Domains.Wallets.EntryPoints;
@@ -17,7 +12,7 @@ public sealed class GetWalletPageEndpointTests
     {
         var gateway = new FakeWalletGateway();
         gateway.Stored.Add(Sample());
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets", cancellationToken);
@@ -30,7 +25,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task PassesTheDefaultPagingAndNoFilterToTheGateway()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets", cancellationToken);
@@ -44,7 +39,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task PassesTheRequestedPageAndSizeToTheGateway()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?page=2&size=5", cancellationToken);
@@ -57,7 +52,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task FiltersById()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=id:eq:00000000-0000-4000-8000-000000000001", cancellationToken);
@@ -73,7 +68,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task FiltersByBalance()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=balance:eq:1.5", cancellationToken);
@@ -89,7 +84,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task CombinesRepeatedFiltersAndSplitsAnInFilterAtItsCommas()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=id:eq:00000000-0000-4000-8000-000000000001&filter=id:in:00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000002", cancellationToken);
@@ -107,7 +102,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsAnInvalidPageWithoutEchoingIt()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?page=rejected-value", cancellationToken);
@@ -121,7 +116,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsASizeAboveTheMaximum()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync($"/wallets?size={PageRequest.MaxSize + 1}", cancellationToken);
@@ -135,7 +130,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsASizeAboveTheMaximumInTheRequestedLocale()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
         host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
 
@@ -155,7 +150,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsAMalformedFilterWithoutEchoingIt()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=rejected-value", cancellationToken);
@@ -169,7 +164,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsAFilterOnAnUnsupportedField()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=rejected-field:eq:1", cancellationToken);
@@ -183,7 +178,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsAnOperatorTheFieldDoesNotAllow()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=id:gt:00000000-0000-4000-8000-000000000001", cancellationToken);
@@ -197,7 +192,7 @@ public sealed class GetWalletPageEndpointTests
     public async Task RejectsAValueOfTheWrongTypeWithoutEchoingIt()
     {
         var gateway = new FakeWalletGateway();
-        await using var host = await StartAsync(gateway);
+        await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await host.Client.GetAsync("/wallets?filter=id:eq:rejected-value", cancellationToken);
@@ -214,44 +209,5 @@ public sealed class GetWalletPageEndpointTests
             Id = new Guid("00000000-0000-4000-8000-000000000001"),
             Balance = 1.5m,
         };
-    }
-
-    private static Task<WebApiTestHost> StartAsync(FakeWalletGateway gateway) =>
-        WebApiTestHost.StartAsync(
-            services =>
-            {
-                services.AddSingleton<ICreateWalletUseCase>(new CreateWalletUseCase(gateway));
-                services.AddSingleton<IGetWalletByIdUseCase>(new GetWalletByIdUseCase(gateway));
-                services.AddSingleton<IGetWalletPageUseCase>(new GetWalletPageUseCase(gateway));
-            },
-            endpoints => endpoints.MapWalletEndpoints());
-
-    private sealed class FakeWalletGateway : ICreateWalletGateway, IGetWalletByIdGateway, IGetWalletPageGateway
-    {
-        public List<Wallet> Stored { get; } = [];
-
-        public List<PageRequest> ReceivedPages { get; } = [];
-
-        public List<FilterExpression> ReceivedFilters { get; } = [];
-
-        public Task<Wallet> ExecuteAsync(Wallet entity, CancellationToken cancellationToken)
-        {
-            Stored.Add(entity);
-
-            return Task.FromResult(entity);
-        }
-
-        public Task<Wallet?> ExecuteAsync(Guid id, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(Stored.Find(entity => entity.Id == id));
-        }
-
-        public Task<PageResult<Wallet>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
-        {
-            ReceivedPages.Add(page);
-            ReceivedFilters.Add(filter);
-
-            return Task.FromResult(new PageResult<Wallet>([.. Stored], page.Page, page.Size, Stored.Count));
-        }
     }
 }

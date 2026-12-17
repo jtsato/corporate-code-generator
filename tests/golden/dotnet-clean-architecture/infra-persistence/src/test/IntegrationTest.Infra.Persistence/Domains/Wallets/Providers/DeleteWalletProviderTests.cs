@@ -1,0 +1,102 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
+using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;
+using Xunit;
+
+namespace Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Domains.Wallets.Providers;
+
+public sealed class DeleteWalletProviderTests
+{
+    [Fact]
+    public async Task RemovesTheStoredEntity()
+    {
+        var repository = new WalletRepository();
+        var provider = new DeleteWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken);
+
+        Assert.True(result);
+        Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task ReturnsFalseForAnUnknownIdentifier()
+    {
+        var provider = new DeleteWalletProvider(new WalletRepository());
+
+        var result = await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task PlacesAnEntityAddedAgainAfterTheOthers()
+    {
+        var repository = new WalletRepository();
+        var provider = new DeleteWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken);
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var page = await new GetWalletPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+        Assert.Equal([OtherModel(), StoredModel()], page.Items);
+    }
+
+    [Fact]
+    public async Task RemovesNothingWhenCanceled()
+    {
+        var repository = new WalletRepository();
+        var provider = new DeleteWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), new CancellationToken(canceled: true)));
+
+        Assert.Equal(Stored(), await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    private static WalletEntity Stored()
+    {
+        return new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+    }
+
+    private static WalletEntity Other()
+    {
+        return new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 2.5m,
+        };
+    }
+
+    private static Wallet StoredModel()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+    }
+
+    private static Wallet OtherModel()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 2.5m,
+        };
+    }
+}

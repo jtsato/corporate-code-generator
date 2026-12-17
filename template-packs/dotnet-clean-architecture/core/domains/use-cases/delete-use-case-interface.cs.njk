@@ -1,0 +1,8 @@
+using {{ namespaces.commands }};
+
+namespace {{ namespaces.useCases }};
+
+public interface {{ names.deleteUseCaseInterface }}
+{
+    Task ExecuteAsync({{ names.deleteCommand }} command, CancellationToken cancellationToken);
+}

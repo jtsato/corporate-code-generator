@@ -1,0 +1,27 @@
+using {{ namespaces.commands }};
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.deleteUseCase }} : {{ names.deleteUseCaseInterface }}
+{
+    private readonly {{ names.deleteGateway }} gateway;
+
+    public {{ names.deleteUseCase }}({{ names.deleteGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task ExecuteAsync({{ names.deleteCommand }} command, CancellationToken cancellationToken)
+    {
+        {{ names.deleteCommandValidator }}.Validate(command);
+
+        var deleted = await gateway.ExecuteAsync({{ identifier.commandValue }}, cancellationToken);
+
+        if (!deleted)
+        {
+            throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+        }
+    }
+}

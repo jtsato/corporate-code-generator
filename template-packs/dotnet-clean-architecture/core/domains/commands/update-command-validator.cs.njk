@@ -1,0 +1,23 @@
+using {{ namespaces.commons }};
+
+namespace {{ namespaces.commands }};
+
+internal static class {{ names.updateCommandValidator }}
+{
+    public static void Validate({{ names.updateCommand }} command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var violations = new List<FieldViolation>();
+{% for violation in updateViolations %}
+        if ({{ violation.condition }})
+        {
+            violations.Add(new FieldViolation("{{ violation.field }}", "{{ violation.messageKey }}", "{{ violation.defaultMessage }}"));
+        }
+{% endfor %}
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+    }
+}
