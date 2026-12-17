@@ -797,6 +797,13 @@ export interface DotNetReadmeContainerTemplateModel {
   readonly composeCommand: string;
 }
 
+export interface DotNetReadmeCiTemplateModel {
+  readonly workflowPath: string;
+  readonly auditMode: string;
+  readonly auditLevel: string;
+  readonly blockingAuditCodes: readonly string[];
+}
+
 /** Render-ready documentation for the selected .NET modules only. */
 export interface DotNetReadmeTemplateModel {
   readonly applicationName: string;
@@ -817,6 +824,7 @@ export interface DotNetReadmeTemplateModel {
   readonly api?: DotNetReadmeApiTemplateModel;
   readonly host?: DotNetReadmeHostTemplateModel;
   readonly container?: DotNetReadmeContainerTemplateModel;
+  readonly ci?: DotNetReadmeCiTemplateModel;
   readonly regeneration: string;
 }
 
@@ -828,4 +836,25 @@ export interface DotNetSolutionFolderTemplateModel {
 
 export interface DotNetSolutionTemplateModel {
   readonly folders: readonly DotNetSolutionFolderTemplateModel[];
+}
+
+export interface DotNetNuGetAuditTemplateModel {
+  readonly enabled: boolean;
+  readonly mode: string;
+  readonly level: string;
+  readonly pipelineProperty: string;
+  readonly warningCodes: readonly string[];
+  readonly errorCodes: readonly string[];
+}
+
+export interface DotNetBuildTemplateModel extends DotNetSolutionTemplateModel {
+  readonly sdkVersion: string;
+  readonly sdkRollForward: string;
+  readonly sdkAllowPrerelease: boolean;
+  readonly targetFramework: string;
+  readonly languageVersion: string;
+  readonly testRunner: string;
+  readonly nugetSource: { readonly key: string; readonly url: string };
+  readonly nugetAudit: DotNetNuGetAuditTemplateModel;
+  readonly packageVersions: readonly { readonly id: string; readonly version: string }[];
 }

@@ -102,6 +102,15 @@ The generated image is `{{ container.imageReference }}` and listens on port `{{ 
 
 The container readiness probe is `{{ container.healthPath }}`.
 {% endif -%}
+{% if ci -%}
+## Continuous integration
+
+`{{ ci.workflowPath }}` restores the generated solution with NuGet Audit mode
+`{{ ci.auditMode }}` at level `{{ ci.auditLevel }}`, builds it, runs the Microsoft
+Testing Platform tests, and builds and probes the container image. Audit codes
+`{{ ci.blockingAuditCodes | join('`, `') }}` fail the generated CI; lower-severity
+advisories remain visible as warnings.
+{% endif -%}
 {% endif -%}
 
 ## Regenerating

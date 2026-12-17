@@ -116,6 +116,14 @@ describe("dotnet clean architecture artifact producers", () => {
       languageVersion: "14",
       testRunner: "Microsoft.Testing.Platform",
       nugetSource: { key: "nuget.org", url: "https://api.nuget.org/v3/index.json" },
+      nugetAudit: {
+        enabled: true,
+        mode: "all",
+        level: "low",
+        pipelineProperty: "AuditPipeline",
+        warningCodes: ["NU1900", "NU1901", "NU1902", "NU1903", "NU1904", "NU1905"],
+        errorCodes: ["NU1900", "NU1903", "NU1904", "NU1905"],
+      },
       packageVersions: [
         { id: "Microsoft.AspNetCore.Mvc.Testing", version: "10.0.16" },
         { id: "Microsoft.AspNetCore.OpenApi", version: "10.0.16" },
@@ -150,7 +158,7 @@ describe("dotnet clean architecture artifact producers", () => {
         { source: "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj", destination: "src/main/EntryPoint.WebApi/" },
         { source: "src/main/Infra.Persistence/Infra.Persistence.csproj", destination: "src/main/Infra.Persistence/" },
       ],
-      restoreCommand: "dotnet restore src/main/Bootstrap/Bootstrap.csproj",
+      restoreCommand: "dotnet restore src/main/Bootstrap/Bootstrap.csproj -p:AuditPipeline=true",
       publishCommand: "dotnet publish src/main/Bootstrap/Bootstrap.csproj --configuration Release --no-restore --output /app/publish",
       runtimeUserSetupCommand: "addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app",
       runtimeUserId: 10001,
@@ -171,6 +179,40 @@ describe("dotnet clean architecture artifact producers", () => {
       containerPort: 8080,
       restartPolicy: "unless-stopped",
     });
+  });
+
+  it("prepares the pinned CI workflow only for an executable build and bootstrap selection", () => {
+    const invocations = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"]),
+    );
+    const workflow = invocations.find((invocation) => invocation.templateId === "build-github-actions-dotnet-ci");
+
+    expect(workflow?.model).toEqual({
+      checkoutActionRef: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0",
+      setupDotnetActionRef: "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0",
+      globalJsonFile: "global.json",
+      solutionFile: "wallet-service.slnx",
+      restoreCommand: "dotnet restore wallet-service.slnx -p:AuditPipeline=true",
+      buildCommand: "dotnet build wallet-service.slnx --no-restore --configuration Release -p:AuditPipeline=true",
+      testCommand: "dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi",
+      containerBuildCommand: "docker build -t wallet-service:ci .",
+      containerRunCommand: "docker run --rm -d --name wallet-service-ci -p 127.0.0.1:8080:8080 wallet-service:ci",
+      containerName: "wallet-service-ci",
+      containerPort: 8080,
+      readinessUrl: "http://127.0.0.1:8080/health-check/ready",
+      pollAttempts: 30,
+      pollDelaySeconds: 2,
+      environment: [
+        { name: "DOTNET_CLI_TELEMETRY_OPTOUT", value: "1" },
+        { name: "DOTNET_CLI_UI_LANGUAGE", value: "en" },
+        { name: "DOTNET_NOLOGO", value: "1" },
+        { name: "MSBUILDDISABLENODEREUSE", value: "1" },
+        { name: "TESTINGPLATFORM_TELEMETRY_OPTOUT", value: "1" },
+      ],
+    });
+    expect(invocations.map((invocation) => invocation.templateId)).toContain("build-github-actions-dotnet-ci");
+    expect(new DotNetCleanArchitectureBuildArtifactProducer().produce(requestWith(["bootstrap"])))
+      .not.toEqual(expect.arrayContaining([expect.objectContaining({ templateId: "build-github-actions-dotnet-ci" })]));
   });
 
   it("does not document the container for partial selections", () => {

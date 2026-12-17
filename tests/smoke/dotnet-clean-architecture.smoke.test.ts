@@ -28,6 +28,8 @@ const BUILD_PATHS = [
   "README.md",
 ] as const;
 
+const CI_PATHS = [".github/workflows/dotnet-ci.yml"] as const;
+
 const CORE_PATHS = [
   "src/main/Core/Core.csproj",
   "src/main/Core/Commons/Exceptions/CoreException.cs",
@@ -157,6 +159,7 @@ const BOOTSTRAP_PATHS = [
 
 const GENERATED_PATHS = [
   ...BUILD_PATHS,
+  ...CI_PATHS,
   ...CORE_PATHS,
   ...INFRA_PERSISTENCE_PATHS,
   ...WEB_API_PATHS,
@@ -263,7 +266,10 @@ describe("dotnet clean architecture smoke test", () => {
       expect(readme).toContain("Cors:AllowedOrigins");
       expect(readme).toContain("en and pt-BR");
       expect(readme).toContain("HTTP 409");
-      for (const forbidden of ["CI", ".env", "relational"]) {
+      expect(readme).toContain("Continuous integration");
+      expect(readme).toContain(".github/workflows/dotnet-ci.yml");
+      expect(readme).toContain("NU1903");
+      for (const forbidden of [".env", "relational"]) {
         expect(readme.toLowerCase(), `README contains ${forbidden}`).not.toContain(forbidden.toLowerCase());
       }
 
@@ -285,6 +291,7 @@ describe("dotnet clean architecture smoke test", () => {
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "build", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
       expect(await listFiles(outputRoot)).toEqual([...BUILD_PATHS].sort());
+      await expect(access(join(outputRoot, ".github/workflows/dotnet-ci.yml"))).rejects.toThrow();
       await expect(readFile(join(outputRoot, "wallet-service.slnx"), "utf8")).resolves.toBe("<Solution>\n</Solution>\n");
       const readme = await readFile(join(outputRoot, "README.md"), "utf8");
       expect(readme).toContain("only the modules selected");
@@ -292,6 +299,7 @@ describe("dotnet clean architecture smoke test", () => {
       expect(readme).not.toContain("## HTTP API");
       expect(readme).not.toContain("## Host capabilities");
       expect(readme).not.toContain("dotnet run");
+      expect(readme).not.toContain("Continuous integration");
     } finally {
       await rm(outputRoot, { recursive: true, force: true });
     }

@@ -75,7 +75,7 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 125 CREATE |
+| `dotnet-clean-architecture` full profile | 126 CREATE |
 | `dotnet-clean-architecture --module build` | 10 CREATE |
 | `dotnet-clean-architecture --module core` | 53 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 72 CREATE |
@@ -83,7 +83,7 @@ NestJS dependencies:
 | `dotnet-clean-architecture --module bootstrap` | 115 CREATE |
 | `dotnet-clean-architecture --module build --module infra-persistence` | 82 CREATE |
 | `dotnet-clean-architecture --module build --module web-api` | 97 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 125 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 126 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -528,6 +528,16 @@ Milestone 8.15 closes container-packaging gap X9 under [ADR-118](../adr/ADR-118-
 - `smoke:container:dotnet` is structural and runs in the default unit project. It validates full, build-only, build+core and build+bootstrap selections, production `.csproj` copies, the real `<rootNamespace>.Bootstrap.dll` entrypoint, `8080`, `/health-check/ready`, non-root ownership, Compose, `.dockerignore` descriptors and the partial-selection distinction. The existing .NET workflow runs this smoke; no new workflow was created.
 - The final gates passed: `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check`, `npm test` (`109` files, `1328` tests), `npm run smoke:dotnet` (`14/14`), `npm run smoke:container:dotnet` (`1/1`), `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet` (`5/5`) and `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` (`22/22`).
 - Docker client/server metadata was detected (`docker version` 26.1.2), but `docker info` fails with `E_ACCESSDENIED` while creating the WSL instance. No `docker build`, `docker compose` or container run was executed or claimed. Real image verification remains pending for CI / milestone 8.16. Maven was not run because this milestone changes only the .NET Golden Path.
+
+## Milestone 8.16 Validation
+
+Milestone 8.16 closes generated-CI gap X10 and ADR-101 open decision 15 under [ADR-119](../adr/ADR-119-dotnet-generated-continuous-integration.md). Complete .NET selections now emit `.github/workflows/dotnet-ci.yml`; it installs the SDK from `global.json`, restores/builds/tests the solution, applies the explicit NuGet Audit policy, builds the container and polls `/health-check/ready`. The workflow is omitted from partial selections without both `build` and `bootstrap`.
+
+- Measured CLI counts for `examples/wallet-service/model.yaml`: full profile `126` CREATE; `--module build` `10`; `--module core` `53`; `--module infra-persistence` `72`; `--module web-api` `87`; `--module bootstrap` `115`; `--module build --module core` `63`; `--module build --module infra-persistence` `82`; `--module build --module web-api` `97`; and `--module build --module bootstrap` `126`. The .NET pack contains `126` templates and the build precompiled `433` templates across four packs.
+- The new generated artifact is `.github/workflows/dotnet-ci.yml`; the existing build artifacts now also carry explicit NuGet audit sources and properties. Full generated output and goldens contain `126/126` files with no duplicate targets, and two full generations are byte-identical.
+- The generated workflow uses SHA-pinned `actions/checkout` and `actions/setup-dotnet`, `global-json-file: global.json`, `dotnet test --solution --no-build --no-restore --no-ansi`, `AuditPipeline=true` on restore/build, loopback-only Docker publishing, bounded readiness polling and guaranteed container cleanup. It blocks `NU1900`, `NU1903`, `NU1904` and `NU1905`; `NU1901` and `NU1902` remain visible warnings.
+- `smoke:container:dotnet` now validates the workflow YAML, action pins, solution commands, Audit properties, partial-selection omission and the real image gate when `CODEGEN_REQUIRE_DOCKER_SMOKE=true`. The repository `.NET Golden Path` workflow sets that flag, so CI is the first real Docker build/run verification after the local WSL daemon limitation.
+- Coordinator gates passed locally: `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check`, `npm test` (`109` files, `1329` passed, `1` skipped), `npm run smoke:dotnet` (`14/14`), structural `npm run smoke:container:dotnet` (`1/1`, Docker case skipped), `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet` (`5/5`) and `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` (`22/22`). The real Docker case is intentionally delegated to the repository workflow because local `docker info` fails with WSL `E_ACCESSDENIED`. Maven is not applicable because this milestone changes only the .NET Golden Path.
 
 ## Milestone 7.7 Validation
 

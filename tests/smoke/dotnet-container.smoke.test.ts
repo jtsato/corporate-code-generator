@@ -6,13 +6,15 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { detectDocker } from "./support/MavenSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
 const modelPath = join(repoRoot, "examples", "wallet-service", "model.yaml");
 const profileId = "dotnet-clean-architecture";
-const fullExpectedCount = 125;
+const fullExpectedCount = 126;
 const buildExpectedCount = 10;
 const buildCoreExpectedCount = 63;
 
@@ -80,6 +82,22 @@ describe(".NET container packaging smoke", () => {
       for (const [path, content] of full.files) expect(secondFull.files.get(path), path).toBe(content);
 
       const dockerfile = full.files.get("Dockerfile") as string;
+      const workflow = full.files.get(".github/workflows/dotnet-ci.yml") as string;
+      expect(parse(workflow)).toMatchObject({ jobs: { build: { steps: expect.any(Array) } } });
+      expect(workflow).toContain("actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0");
+      expect(workflow).toContain("actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0");
+      for (const [, reference = "", trailing = ""] of workflow.matchAll(/uses:\s*(\S+)(.*)$/gm)) {
+        expect(reference).toMatch(/@[0-9a-f]{40}$/);
+        expect(trailing).toMatch(/#\s*v\d/);
+      }
+      expect(workflow).toContain("dotnet restore wallet-service.slnx -p:AuditPipeline=true");
+      expect(workflow).toContain("dotnet build wallet-service.slnx --no-restore --configuration Release -p:AuditPipeline=true");
+      expect(workflow).toContain("dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi");
+      expect(workflow).toContain("docker run --rm -d --name wallet-service-ci -p 127.0.0.1:8080:8080 wallet-service:ci");
+      expect(workflow).toContain("http://127.0.0.1:8080/health-check/ready");
+      expect(workflow).toContain("trap cleanup EXIT");
+      expect(workflow).toContain("seq 1 30");
+      expect(workflow).toContain("docker rm -f wallet-service-ci");
       expect(dockerfile).toContain("FROM mcr.microsoft.com/dotnet/sdk:10.0.115-alpine AS build");
       expect(dockerfile).toContain("FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime");
       expect(dockerfile).toContain("WORKDIR /src");
@@ -98,7 +116,7 @@ describe(".NET container packaging smoke", () => {
         expect(dockerfile).toContain(`COPY ${project} ${project.slice(0, project.lastIndexOf("/") + 1)}`);
       }
       expect(dockerfile).not.toMatch(/COPY src\/test\//);
-      expect(dockerfile).toContain("RUN dotnet restore src/main/Bootstrap/Bootstrap.csproj");
+      expect(dockerfile).toContain("RUN dotnet restore src/main/Bootstrap/Bootstrap.csproj -p:AuditPipeline=true");
       expect(dockerfile).toContain("COPY src/main src/main");
       expect(dockerfile).toContain("RUN dotnet publish src/main/Bootstrap/Bootstrap.csproj --configuration Release --no-restore --output /app/publish");
       expect(dockerfile).toContain("addgroup -S -g 10001 app");
@@ -131,6 +149,19 @@ describe(".NET container packaging smoke", () => {
       expect(compose).not.toMatch(/^version:/m);
       expect(compose).not.toMatch(/postgres|mysql|password|secret/i);
 
+      const props = full.files.get("Directory.Build.props") as string;
+      expect(props).toContain("<NuGetAudit>true</NuGetAudit>");
+      expect(props).toContain("<NuGetAuditMode>all</NuGetAuditMode>");
+      expect(props).toContain("<NuGetAuditLevel>low</NuGetAuditLevel>");
+      expect(props).not.toContain("'$(AuditPipeline)' == 'AuditPipeline'");
+      expect(props).toContain("'$(AuditPipeline)' == 'true'");
+      expect(props).toContain("NU1900;NU1903;NU1904;NU1905");
+      expect(props).toContain("NU1900;NU1901;NU1902;NU1903;NU1904;NU1905");
+
+      const nugetConfig = full.files.get("nuget.config") as string;
+      expect(nugetConfig).toContain("<auditSources>");
+      expect(nugetConfig).toContain('<add key="nuget.org" value="https://api.nuget.org/v3/index.json" />');
+
       const healthRegistrations = full.files.get("src/main/EntryPoint.WebApi/Commons/WebApiRegistrations.cs") as string;
       expect(healthRegistrations).toContain("/health-check/ready");
 
@@ -149,6 +180,9 @@ describe(".NET container packaging smoke", () => {
       expect(build.files.get("README.md")).not.toContain("Container packaging");
       expect(buildCore.files.get("README.md")).not.toContain("Container packaging");
       expect(buildBootstrap.files.get("README.md")).toContain("Container packaging");
+      expect(build.files.has(".github/workflows/dotnet-ci.yml")).toBe(false);
+      expect(buildCore.files.has(".github/workflows/dotnet-ci.yml")).toBe(false);
+      expect(buildBootstrap.files.has(".github/workflows/dotnet-ci.yml")).toBe(true);
     } finally {
       await removeProject(full);
       await removeProject(secondFull);
@@ -157,4 +191,55 @@ describe(".NET container packaging smoke", () => {
       await removeProject(buildBootstrap);
     }
   }, 120_000);
+
+  it("builds and verifies the generated image when the Docker gate is required", async ({ skip }) => {
+    if (process.env.CODEGEN_REQUIRE_DOCKER_SMOKE !== "true") {
+      skip();
+      return;
+    }
+
+    const docker = await detectDocker();
+    if (!docker.available) throw new Error(`.NET Docker smoke requires Docker, but ${docker.reason}`);
+
+    let project: GeneratedProject | undefined;
+    const image = "ccg-dotnet-wallet-service-ci:smoke";
+    const container = "ccg-dotnet-wallet-service-ci-smoke";
+    try {
+      project = await generateProject();
+      await execFileAsync("docker", ["build", "-t", image, project.root], {
+        cwd: repoRoot,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      await execFileAsync("docker", [
+        "run",
+        "--rm",
+        "-d",
+        "--name",
+        container,
+        "-p",
+        "127.0.0.1:8080:8080",
+        image,
+      ], { cwd: repoRoot, maxBuffer: 4 * 1024 * 1024 });
+
+      let ready = false;
+      for (let attempt = 1; attempt <= 30; attempt += 1) {
+        try {
+          const response = await fetch("http://127.0.0.1:8080/health-check/ready");
+          if (response.ok) { ready = true; break; }
+        } catch {
+          // The application may still be starting.
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+      }
+      if (!ready) {
+        let logs = "";
+        try { logs = (await execFileAsync("docker", ["logs", container], { cwd: repoRoot })).stdout; } catch { /* cleanup reports the final state */ }
+        throw new Error(`Container did not become ready within 60 seconds.\n${logs}`);
+      }
+    } finally {
+      try { await execFileAsync("docker", ["rm", "-f", container], { cwd: repoRoot }); } catch { /* already removed */ }
+      try { await execFileAsync("docker", ["image", "rm", "-f", image], { cwd: repoRoot }); } catch { /* image cleanup is best effort */ }
+      await removeProject(project);
+    }
+  }, 300_000);
 });

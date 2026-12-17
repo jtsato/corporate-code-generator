@@ -23,6 +23,7 @@ import type {
   DotNetPropertyTemplateModel,
   DotNetReadmeTemplateModel,
   DotNetReadmeContainerTemplateModel,
+  DotNetReadmeCiTemplateModel,
   DotNetSortMessagesTemplateModel,
   DotNetUniquenessScenarioTemplateModel,
   DotNetUniquenessTemplateModel,
@@ -225,6 +226,7 @@ export class DotNetApplicationTransformer {
       readonly languageVersion: string;
       readonly moduleIds: readonly string[];
       readonly container?: DotNetReadmeContainerTemplateModel;
+      readonly ci?: DotNetReadmeCiTemplateModel;
     },
   ): DotNetReadmeTemplateModel {
     const model = this.transform(application);
@@ -341,6 +343,7 @@ export class DotNetApplicationTransformer {
       ...(api === undefined ? {} : { api }),
       ...(host === undefined ? {} : { host }),
       ...(hasBootstrap && context.container !== undefined ? { container: context.container } : {}),
+      ...(selected.has("build") && selected.has("bootstrap") && context.ci !== undefined ? { ci: context.ci } : {}),
     };
   }
 

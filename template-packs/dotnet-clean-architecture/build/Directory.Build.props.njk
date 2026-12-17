@@ -5,6 +5,11 @@
     <LangVersion>{{ languageVersion }}</LangVersion>
     <Nullable>enable</Nullable>
     <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+    <NuGetAudit>{{ nugetAudit.enabled }}</NuGetAudit>
+    <NuGetAuditMode>{{ nugetAudit.mode }}</NuGetAuditMode>
+    <NuGetAuditLevel>{{ nugetAudit.level }}</NuGetAuditLevel>
+    <WarningsAsErrors Condition="'$(AuditPipeline)' == 'true'">$(WarningsAsErrors);{{ nugetAudit.errorCodes | join(';') }}</WarningsAsErrors>
+    <WarningsNotAsErrors Condition="'$(AuditPipeline)' != 'true'">$(WarningsNotAsErrors);{{ nugetAudit.warningCodes | join(';') }}</WarningsNotAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 

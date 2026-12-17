@@ -6,6 +6,11 @@
     <add key="{{ nugetSource.key }}" value="{{ nugetSource.url }}" protocolVersion="3" />
   </packageSources>
 
+  <auditSources>
+    <clear />
+    <add key="{{ nugetSource.key }}" value="{{ nugetSource.url }}" />
+  </auditSources>
+
   <packageSourceMapping>
     <packageSource key="{{ nugetSource.key }}">
       <package pattern="*" />

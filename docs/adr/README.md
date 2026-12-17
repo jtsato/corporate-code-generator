@@ -116,3 +116,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [116](ADR-116-dotnet-generated-repository-hygiene.md) | .NET Generated Repository Hygiene (`.gitignore` and `README.md`) | Accepted — Milestone 8.13 | Milestone 8.13 | Not recorded | Not recorded |
 | [117](ADR-117-dotnet-environment-configuration-and-cors.md) | .NET Environment Configuration, CORS and Conditional OpenAPI | Accepted — Milestone 8.14 | Milestone 8.14 | 026, 087 (in part) | 105, 106 |
 | [118](ADR-118-dotnet-container-packaging.md) | .NET Container Packaging | Accepted - Milestone 8.15 | Milestone 8.15 | Not recorded | Not recorded |
+| [119](ADR-119-dotnet-generated-continuous-integration.md) | .NET Generated Continuous Integration | Accepted - Milestone 8.16 | Milestone 8.16 | 101 (in part), 118 (in part) | Not recorded |

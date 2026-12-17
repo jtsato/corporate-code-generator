@@ -1,0 +1,62 @@
+name: .NET CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+{% for variable in environment %}
+      {{ variable.name }}: '{{ variable.value }}'
+{% endfor %}
+
+    steps:
+      - name: Checkout
+        uses: {{ checkoutActionRef }}
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: {{ setupDotnetActionRef }}
+        with:
+          global-json-file: {{ globalJsonFile }}
+
+      - name: Restore with NuGet Audit
+        run: {{ restoreCommand }}
+
+      - name: Build
+        run: {{ buildCommand }}
+
+      - name: Test
+        run: {{ testCommand }}
+
+      - name: Build container image
+        run: {{ containerBuildCommand }}
+
+      - name: Verify the container serves its readiness endpoint
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker rm -f {{ containerName }} >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          {{ containerRunCommand }}
+          for attempt in $(seq 1 {{ pollAttempts }}); do
+            if curl --fail --silent --show-error {{ readinessUrl }} >/dev/null; then
+              echo "Container ready after ${attempt} attempt(s)."
+              exit 0
+            fi
+            sleep {{ pollDelaySeconds }}
+          done
+          echo "Container did not become ready within {{ pollAttempts * pollDelaySeconds }} seconds."
+          docker logs {{ containerName }} || true
+          exit 1

@@ -18,6 +18,25 @@ export const DOTNET_SDK_ALLOW_PRERELEASE = false;
 
 export const DOTNET_TARGET_FRAMEWORK = "net10.0";
 
+export const DOTNET_GITHUB_ACTIONS_CHECKOUT_REF =
+  "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0";
+export const DOTNET_GITHUB_ACTIONS_SETUP_DOTNET_REF =
+  "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0";
+
+export const DOTNET_NUGET_AUDIT_ENABLED = true;
+export const DOTNET_NUGET_AUDIT_MODE = "all";
+export const DOTNET_NUGET_AUDIT_LEVEL = "low";
+export const DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY = "AuditPipeline";
+export const DOTNET_NUGET_AUDIT_WARNING_CODES = [
+  "NU1900",
+  "NU1901",
+  "NU1902",
+  "NU1903",
+  "NU1904",
+  "NU1905",
+] as const;
+export const DOTNET_NUGET_AUDIT_ERROR_CODES = ["NU1900", "NU1903", "NU1904", "NU1905"] as const;
+
 export const DOTNET_CONTAINER_BUILDER_IMAGE = `mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}-alpine`;
 export const DOTNET_CONTAINER_RUNTIME_IMAGE = "mcr.microsoft.com/dotnet/aspnet:10.0-alpine";
 export const DOTNET_CONTAINER_PORT = 8080;

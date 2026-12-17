@@ -23,6 +23,14 @@ export {
   DOTNET_CONTAINER_USER_ID,
   DOTNET_CONTAINER_USER_NAME,
   DOTNET_CONTAINER_WGET_COMMAND,
+  DOTNET_GITHUB_ACTIONS_CHECKOUT_REF,
+  DOTNET_GITHUB_ACTIONS_SETUP_DOTNET_REF,
+  DOTNET_NUGET_AUDIT_ENABLED,
+  DOTNET_NUGET_AUDIT_ERROR_CODES,
+  DOTNET_NUGET_AUDIT_LEVEL,
+  DOTNET_NUGET_AUDIT_MODE,
+  DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY,
+  DOTNET_NUGET_AUDIT_WARNING_CODES,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_SDK_ALLOW_PRERELEASE,
   DOTNET_SDK_ROLL_FORWARD,
@@ -147,6 +155,7 @@ export type {
 
 export type {
   DotNetApplicationTemplateModel,
+  DotNetBuildTemplateModel,
   DotNetBootstrapEntityTemplateModel,
   DotNetBootstrapTemplateModel,
   DotNetEntityNamesTemplateModel,
@@ -167,6 +176,7 @@ export type {
   DotNetPropertyTemplateModel,
   DotNetReadmeApiTemplateModel,
   DotNetReadmeContainerTemplateModel,
+  DotNetReadmeCiTemplateModel,
   DotNetReadmeEndpointTemplateModel,
   DotNetReadmeEntityTemplateModel,
   DotNetReadmeHostTemplateModel,
@@ -185,6 +195,7 @@ export type {
   DotNetWebApiNamespacesTemplateModel,
   DotNetWebApiTemplateModel,
 } from "./model/DotNetTemplateModels.js";
+export type { GithubActionsDotNetCiTemplateModel } from "./model/GithubActionsDotNetCiTemplateModel.js";
 
 export {
   DotNetApplicationTransformer,

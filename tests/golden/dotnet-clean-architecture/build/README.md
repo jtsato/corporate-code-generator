@@ -90,6 +90,13 @@ docker compose up --build
 ```
 
 The container readiness probe is `/health-check/ready`.
+## Continuous integration
+
+`.github/workflows/dotnet-ci.yml` restores the generated solution with NuGet Audit mode
+`all` at level `low`, builds it, runs the Microsoft
+Testing Platform tests, and builds and probes the container image. Audit codes
+`NU1900`, `NU1903`, `NU1904`, `NU1905` fail the generated CI; lower-severity
+advisories remain visible as warnings.
 ## Regenerating
 
 This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.

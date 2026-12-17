@@ -26,6 +26,14 @@ import {
   DOTNET_CONTAINER_USER_ID,
   DOTNET_CONTAINER_USER_NAME,
   DOTNET_CONTAINER_WGET_COMMAND,
+  DOTNET_GITHUB_ACTIONS_CHECKOUT_REF,
+  DOTNET_GITHUB_ACTIONS_SETUP_DOTNET_REF,
+  DOTNET_NUGET_AUDIT_ENABLED,
+  DOTNET_NUGET_AUDIT_ERROR_CODES,
+  DOTNET_NUGET_AUDIT_LEVEL,
+  DOTNET_NUGET_AUDIT_MODE,
+  DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY,
+  DOTNET_NUGET_AUDIT_WARNING_CODES,
   DOTNET_NUGET_SOURCE,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_SDK_ALLOW_PRERELEASE,
@@ -38,6 +46,8 @@ import { HEALTH_READY_PATH } from "../naming/RestNames.js";
 import { normalizeDockerImageName } from "../naming/DockerImageName.js";
 import type { DockerComposeTemplateModel } from "../model/DockerComposeTemplateModel.js";
 import type { DockerfileTemplateModel } from "../model/DockerfileTemplateModel.js";
+import type { DotNetBuildTemplateModel } from "../model/DotNetTemplateModels.js";
+import type { GithubActionsDotNetCiTemplateModel } from "../model/GithubActionsDotNetCiTemplateModel.js";
 import { PROJECTS_BY_MODULE } from "../transformers/DotNetSolutionTransformer.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
 import { DotNetSolutionTransformer } from "../transformers/DotNetSolutionTransformer.js";
@@ -112,7 +122,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       buildFileCopies: BUILD_FILE_COPIES,
       projectCopies: productionProjects.map((source) => ({ source, destination: projectDestination(source) })),
       restoreProject: bootstrapProject,
-      restoreCommand: `dotnet restore ${bootstrapProject}`,
+      restoreCommand: `dotnet restore ${bootstrapProject} -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
       publishProject: bootstrapProject,
       publishCommand: `dotnet publish ${bootstrapProject} --configuration Release --no-restore --output ${DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH}`,
       publishOutputPath: DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH,
@@ -161,9 +171,19 @@ export class DotNetCleanArchitectureBuildArtifactProducer
           },
         }
         : {}),
+      ...(moduleIds.includes("build") && moduleIds.includes("bootstrap")
+        ? {
+          ci: {
+            workflowPath: ".github/workflows/dotnet-ci.yml",
+            auditMode: DOTNET_NUGET_AUDIT_MODE,
+            auditLevel: DOTNET_NUGET_AUDIT_LEVEL,
+            blockingAuditCodes: DOTNET_NUGET_AUDIT_ERROR_CODES,
+          },
+        }
+        : {}),
     });
 
-    const model = {
+    const model: DotNetBuildTemplateModel = {
       sdkVersion: DOTNET_SDK_VERSION,
       sdkRollForward: DOTNET_SDK_ROLL_FORWARD,
       sdkAllowPrerelease: DOTNET_SDK_ALLOW_PRERELEASE,
@@ -171,11 +191,19 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       languageVersion: request.profile.technology.languageVersion,
       testRunner: DOTNET_TEST_RUNNER,
       nugetSource: DOTNET_NUGET_SOURCE,
+      nugetAudit: {
+        enabled: DOTNET_NUGET_AUDIT_ENABLED,
+        mode: DOTNET_NUGET_AUDIT_MODE,
+        level: DOTNET_NUGET_AUDIT_LEVEL,
+        pipelineProperty: DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY,
+        warningCodes: DOTNET_NUGET_AUDIT_WARNING_CODES,
+        errorCodes: DOTNET_NUGET_AUDIT_ERROR_CODES,
+      },
       packageVersions: DOTNET_PACKAGE_VERSIONS,
       ...this.solutionTransformer.transform(request.modules.map((module) => module.id)),
     };
 
-    return [
+    const invocations: TemplateInvocation[] = [
       { templateId: "build-global-json", model, outputVariables: {} },
       { templateId: "build-directory-build-props", model, outputVariables: {} },
       { templateId: "build-directory-packages-props", model, outputVariables: {} },
@@ -191,5 +219,34 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       { templateId: "build-dockerignore", model: {}, outputVariables: {} },
       { templateId: "build-docker-compose", model: dockerCompose, outputVariables: {} },
     ];
+
+    if (moduleIds.includes("build") && moduleIds.includes("bootstrap")) {
+      const ciModel: GithubActionsDotNetCiTemplateModel = {
+        checkoutActionRef: DOTNET_GITHUB_ACTIONS_CHECKOUT_REF,
+        setupDotnetActionRef: DOTNET_GITHUB_ACTIONS_SETUP_DOTNET_REF,
+        globalJsonFile: "global.json",
+        solutionFile: `${request.application.name}.slnx`,
+        restoreCommand: `dotnet restore ${request.application.name}.slnx -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
+        buildCommand: `dotnet build ${request.application.name}.slnx --no-restore --configuration Release -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
+        testCommand: `dotnet test --solution ${request.application.name}.slnx --no-build --no-restore --no-ansi`,
+        containerBuildCommand: `docker build -t ${imageName}:ci .`,
+        containerRunCommand: `docker run --rm -d --name ${imageName}-ci -p 127.0.0.1:${DOTNET_CONTAINER_PORT}:${DOTNET_CONTAINER_PORT} ${imageName}:ci`,
+        containerName: `${imageName}-ci`,
+        containerPort: DOTNET_CONTAINER_PORT,
+        readinessUrl: `http://127.0.0.1:${DOTNET_CONTAINER_PORT}${HEALTH_READY_PATH}`,
+        pollAttempts: 30,
+        pollDelaySeconds: 2,
+        environment: [
+          { name: "DOTNET_CLI_TELEMETRY_OPTOUT", value: "1" },
+          { name: "DOTNET_CLI_UI_LANGUAGE", value: "en" },
+          { name: "DOTNET_NOLOGO", value: "1" },
+          { name: "MSBUILDDISABLENODEREUSE", value: "1" },
+          { name: "TESTINGPLATFORM_TELEMETRY_OPTOUT", value: "1" },
+        ],
+      };
+      invocations.push({ templateId: "build-github-actions-dotnet-ci", model: ciModel, outputVariables: {} });
+    }
+
+    return invocations;
   }
 }

@@ -96,6 +96,8 @@ jobs:
 
       - name: Smoke .NET container packaging
         run: npm run smoke:container:dotnet
+        env:
+          CODEGEN_REQUIRE_DOCKER_SMOKE: 'true'
 
       - name: .NET solution build smoke
         run: npm run smoke:build:dotnet

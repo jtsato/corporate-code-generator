@@ -42,6 +42,10 @@ templates:
     module: build
     template: build/docker-compose.yml.njk
     output: docker-compose.yml
+  - id: build-github-actions-dotnet-ci
+    module: build
+    template: build/github-actions-dotnet-ci.yml.njk
+    output: .github/workflows/dotnet-ci.yml
   - id: core-project
     module: core
     template: core/Core.csproj.njk
