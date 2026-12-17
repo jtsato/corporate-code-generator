@@ -112,3 +112,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [112](ADR-112-input-and-output-path-hardening.md) | Input and Output-Path Hardening | Accepted — Hardening Package 1 | Not recorded | Not recorded | Not recorded |
 | [113](ADR-113-java-unexpected-error-logging.md) | Unexpected-Error Logging in the Generated Java Service | Accepted — Hardening Package 2 | Not recorded | Not recorded | Not recorded |
 | [114](ADR-114-dotnet-uniqueness.md) | .NET Uniqueness and the Identifier Conflict | Accepted — Milestone 8.12 | Milestone 8.12 | Not recorded | Not recorded |
+| [115](ADR-115-dependency-vulnerability-mitigation.md) | Dependency Vulnerability Mitigation | Accepted - temporary dependency mitigation; final closure pending | Not a milestone | Not recorded | Not recorded |
