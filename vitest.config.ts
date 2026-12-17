@@ -3,9 +3,10 @@ import { configDefaults, defineConfig } from "vitest/config";
 // Smoke suites excluded from the default `unit` project because they require an
 // external toolchain (Maven, Docker, the .NET SDK, or the npm registry for
 // generated NestJS projects). They run through their own `npm run smoke:*` scripts. This is the
-// list that used to be repeated as --exclude flags in package.json. The
-// rest-filter and querydsl-filter smokes also use Maven when it is installed
-// but skip without it, so they stay in `unit`.
+// list that used to be repeated as --exclude flags in package.json. Every smoke
+// that can invoke Maven belongs here, including the rest-filter and
+// querydsl-filter smokes that skip without it: hosted CI runners ship Maven, so
+// leaving them in `unit` made the generator pipeline depend on Maven Central.
 const toolchainSmokes = [
   "tests/smoke/maven-compile.smoke.test.ts",
   "tests/smoke/java-multimodule-maven-compile.smoke.test.ts",
@@ -17,6 +18,8 @@ const toolchainSmokes = [
   "tests/smoke/java-multimodule-paging-runtime.smoke.test.ts",
   "tests/smoke/java-multimodule-querydsl-filter-paging-runtime.smoke.test.ts",
   "tests/smoke/java-multimodule-filter.smoke.test.ts",
+  "tests/smoke/java-multimodule-rest-filter.smoke.test.ts",
+  "tests/smoke/java-multimodule-querydsl-filter.smoke.test.ts",
   "tests/smoke/java-multimodule-jpa-paging.smoke.test.ts",
   "tests/smoke/java-multimodule-querydsl.smoke.test.ts",
   "tests/smoke/java-multimodule-querydsl-filter-runtime.smoke.test.ts",

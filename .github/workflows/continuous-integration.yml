@@ -65,9 +65,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # No Maven here: the rest-filter and querydsl-filter smokes skip their
-      # Maven part without it, and java-golden-paths.yml runs them with
-      # CODEGEN_REQUIRE_MAVEN_SMOKE=true.
+      # npm test runs the Vitest `unit` project only; every smoke that can
+      # invoke Maven is in the `toolchain` project and runs in
+      # java-golden-paths.yml with CODEGEN_REQUIRE_MAVEN_SMOKE=true.
       - name: Test
         run: npm test
 
