@@ -262,6 +262,15 @@ jobs:
         env:
           CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
 
+      # Authenticated pulls avoid the anonymous Docker Hub pull limit that the
+      # shared runner IPs hit (postgres:18-alpine, 2026-12-16). The token is a
+      # read-only Docker Hub access token.
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       # Last, so an external registry failure (for example a Docker Hub pull
       # limit) cannot hide the Maven smokes above.
       - name: Testcontainers smoke Java multi-module
