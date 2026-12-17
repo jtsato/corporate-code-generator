@@ -1,0 +1,82 @@
+# wallet-service
+
+C#/.NET Clean Architecture service generated from an application model.
+
+## Scope
+
+This selection includes the generated host and its complete application composition.
+
+## Runtime
+
+- .NET SDK 10.0.115
+- Target framework net10.0
+- C# language version 14
+
+## Selected modules
+
+| Module | Responsibility | Depends on |
+| --- | --- | --- |
+| `build` | SDK, package configuration and the solution file. | nothing |
+| `core` | Framework-free domain models, use cases, validation and gateway ports. | nothing |
+| `infra-persistence` | In-memory persistence models, repositories, mappers and gateway providers. | `core` |
+| `web-api` | Minimal API endpoints, request/response models, presenters and the error contract. | `core` |
+| `bootstrap` | ASP.NET Core host and composition root. | `core`, `infra-persistence`, `web-api` |
+
+
+## Requirements
+
+- .NET SDK 10.0.115
+- target framework net10.0
+
+## Build and test
+
+```bash
+dotnet restore wallet-service.slnx
+dotnet build wallet-service.slnx
+dotnet test --solution wallet-service.slnx --no-build
+```
+
+## Run
+
+```bash
+dotnet run --project src/main/Bootstrap/Bootstrap.csproj
+```
+## Persistence
+
+The generated persistence adapter is in memory and needs no external service.
+## HTTP API
+
+### Wallet
+
+| Operation | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `GetWalletPage` | `GET` | `/wallets` | List, filter, sort and page records |
+| `GetWalletById` | `GET` | `/wallets/{id}` | Read one record |
+| `CreateWallet` | `POST` | `/wallets` | Create a record |
+| `UpdateWallet` | `PUT` | `/wallets/{id}` | Replace a record |
+| `PatchWallet` | `PATCH` | `/wallets/{id}` | Partially update a record |
+| `DeleteWallet` | `DELETE` | `/wallets/{id}` | Delete a record |
+
+### Collection contract
+
+Collection reads accept zero-based page and size values, repeatable filters, and repeatable sort terms in request order.
+
+### Errors and language
+
+Handled errors use {code, message, fields}; rejected values are not echoed. Messages are generated for en and pt-BR.
+
+The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only.
+## Host capabilities
+
+The generated host exposes these process-level health checks:
+
+| Path | Purpose |
+| --- | --- |
+| `/health-check/live` | Liveness |
+| `/health-check/ready` | Readiness |
+
+
+The OpenAPI document is served at `/openapi/v1.json`.
+## Regenerating
+
+This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.

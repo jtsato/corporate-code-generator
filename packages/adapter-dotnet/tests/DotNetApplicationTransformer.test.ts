@@ -56,6 +56,32 @@ function applicationWith(...attributes: Attribute[]): ApplicationModel {
 }
 
 describe("DotNetApplicationTransformer", () => {
+  it("derives a scoped README model without documenting unselected capabilities", () => {
+    const model = new DotNetApplicationTransformer().transformReadme(applicationWith(
+      { name: "balance", type: "decimal", required: true, identifier: false },
+    ), {
+      sdkVersion: "10.0.115",
+      targetFramework: "net10.0",
+      languageVersion: "14",
+      moduleIds: ["build", "core"],
+    });
+
+    expect(model).toMatchObject({
+      applicationName: "wallet-service",
+      solutionFile: "wallet-service.slnx",
+      scope: "This README documents only the modules selected for this generation; no host is included in this selection.",
+      modules: [{ id: "build" }, { id: "core" }],
+      commands: {
+        restore: "dotnet restore wallet-service.slnx",
+        build: "dotnet build wallet-service.slnx",
+        test: "dotnet test --solution wallet-service.slnx --no-build",
+      },
+    });
+    expect(model).not.toHaveProperty("api");
+    expect(model).not.toHaveProperty("host");
+    expect(model).not.toHaveProperty("persistence");
+  });
+
   it("derives the root namespace, names and namespace of an entity", () => {
     const model = new DotNetApplicationTransformer().transform(applicationWith());
 

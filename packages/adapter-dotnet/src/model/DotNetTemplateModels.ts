@@ -754,6 +754,59 @@ export interface DotNetApplicationTemplateModel {
   readonly entities: readonly DotNetEntityTemplateModel[];
 }
 
+export interface DotNetReadmeModuleTemplateModel {
+  readonly id: string;
+  readonly responsibility: string;
+  readonly dependsOn: readonly string[];
+}
+
+export interface DotNetReadmeEndpointTemplateModel {
+  readonly operationName: string;
+  readonly method: string;
+  readonly path: string;
+  readonly purpose: string;
+}
+
+export interface DotNetReadmeEntityTemplateModel {
+  readonly name: string;
+  readonly endpoints: readonly DotNetReadmeEndpointTemplateModel[];
+}
+
+export interface DotNetReadmeApiTemplateModel {
+  readonly entities: readonly DotNetReadmeEntityTemplateModel[];
+  readonly collectionContract: string;
+  readonly errorContract: string;
+  readonly locales: readonly string[];
+  readonly conflictContract?: string;
+}
+
+export interface DotNetReadmeHostTemplateModel {
+  readonly healthChecks: readonly { readonly path: string; readonly purpose: string }[];
+  readonly openApiPath: string;
+}
+
+/** Render-ready documentation for the selected .NET modules only. */
+export interface DotNetReadmeTemplateModel {
+  readonly applicationName: string;
+  readonly solutionFile: string;
+  readonly sdkVersion: string;
+  readonly targetFramework: string;
+  readonly languageVersion: string;
+  readonly scope: string;
+  readonly modules: readonly DotNetReadmeModuleTemplateModel[];
+  readonly requirements: readonly string[];
+  readonly commands?: {
+    readonly restore: string;
+    readonly build: string;
+    readonly test: string;
+    readonly run?: string;
+  };
+  readonly persistence?: string;
+  readonly api?: DotNetReadmeApiTemplateModel;
+  readonly host?: DotNetReadmeHostTemplateModel;
+  readonly regeneration: string;
+}
+
 export interface DotNetSolutionFolderTemplateModel {
   /** Solution folder path with leading and trailing slash, for example `/src/main/`. */
   readonly name: string;

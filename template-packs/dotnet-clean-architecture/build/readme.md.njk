@@ -1,0 +1,94 @@
+# {{ applicationName }}
+
+C#/.NET Clean Architecture service generated from an application model.
+
+## Scope
+
+{{ scope }}
+
+## Runtime
+
+- .NET SDK {{ sdkVersion }}
+- Target framework {{ targetFramework }}
+- C# language version {{ languageVersion }}
+
+## Selected modules
+
+| Module | Responsibility | Depends on |
+| --- | --- | --- |
+{% for module in modules -%}
+| `{{ module.id }}` | {{ module.responsibility }} | {% if module.dependsOn.length == 0 %}nothing{% else %}`{{ module.dependsOn | join('`, `') }}`{% endif %} |
+{% endfor %}
+
+{% if requirements.length > 0 -%}
+## Requirements
+
+{% for requirement in requirements -%}
+- {{ requirement }}
+{% endfor %}
+{% endif -%}
+
+{% if commands -%}
+## Build and test
+
+```bash
+{{ commands.restore }}
+{{ commands.build }}
+{{ commands.test }}
+```
+{% if commands.run %}
+## Run
+
+```bash
+{{ commands.run }}
+```
+{% endif -%}
+{% endif -%}
+
+{% if persistence -%}
+## Persistence
+
+{{ persistence }}
+{% endif -%}
+
+{% if api -%}
+## HTTP API
+
+{% for entity in api.entities -%}
+### {{ entity.name }}
+
+| Operation | Method | Path | Purpose |
+| --- | --- | --- | --- |
+{% for endpoint in entity.endpoints -%}
+| `{{ endpoint.operationName }}` | `{{ endpoint.method }}` | `{{ endpoint.path }}` | {{ endpoint.purpose }} |
+{% endfor %}
+{% endfor -%}
+### Collection contract
+
+{{ api.collectionContract }}
+
+### Errors and language
+
+{{ api.errorContract }} Messages are generated for {{ api.locales | join(' and ') }}.
+{% if api.conflictContract %}
+{{ api.conflictContract }}
+{% endif -%}
+{% endif -%}
+
+{% if host -%}
+## Host capabilities
+
+The generated host exposes these process-level health checks:
+
+| Path | Purpose |
+| --- | --- |
+{% for healthCheck in host.healthChecks -%}
+| `{{ healthCheck.path }}` | {{ healthCheck.purpose }} |
+{% endfor %}
+
+The OpenAPI document is served at `{{ host.openApiPath }}`.
+{% endif -%}
+
+## Regenerating
+
+{{ regeneration }}

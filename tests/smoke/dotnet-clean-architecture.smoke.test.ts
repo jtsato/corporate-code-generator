@@ -22,6 +22,7 @@ const BUILD_PATHS = [
   "nuget.config",
   "wallet-service.slnx",
   ".gitignore",
+  "README.md",
 ] as const;
 
 const CORE_PATHS = [
@@ -244,6 +245,25 @@ describe("dotnet clean architecture smoke test", () => {
         );
         expect(generated, targetPath).toBe(golden);
       }
+
+      const readme = await readFile(join(outputRoot, "README.md"), "utf8");
+      expect(readme).toContain("`GetWalletPage`");
+      expect(readme).toContain("`/wallets/{id}`");
+      expect(readme).toContain("`/health-check/live`");
+      expect(readme).toContain("`/health-check/ready`");
+      expect(readme).toContain("`/openapi/v1.json`");
+      expect(readme).toContain("en and pt-BR");
+      expect(readme).toContain("HTTP 409");
+      for (const forbidden of ["Docker", "CORS", "CI", ".env", "relational"]) {
+        expect(readme.toLowerCase(), `README contains ${forbidden}`).not.toContain(forbidden.toLowerCase());
+      }
+
+      const gitignore = await readFile(join(outputRoot, ".gitignore"), "utf8");
+      for (const rule of ["bin/", "obj/", "TestResults/", "*.trx", "*.coverage", "*.coveragexml", "coverage/", "*.nupkg", "*.snupkg", ".vs/", ".idea/", ".vscode/", ".DS_Store", "Thumbs.db"]) {
+        expect(gitignore, `missing .gitignore rule ${rule}`).toContain(rule);
+      }
+      expect(gitignore).not.toMatch(/^\*\.csproj$/m);
+      expect(gitignore).not.toContain("appsettings.json");
     } finally {
       await rm(dryRunRoot, { recursive: true, force: true });
       await rm(outputRoot, { recursive: true, force: true });
@@ -257,6 +277,12 @@ describe("dotnet clean architecture smoke test", () => {
       expect(generation.code, generation.stderr).toBe(0);
       expect(await listFiles(outputRoot)).toEqual([...BUILD_PATHS].sort());
       await expect(readFile(join(outputRoot, "wallet-service.slnx"), "utf8")).resolves.toBe("<Solution>\n</Solution>\n");
+      const readme = await readFile(join(outputRoot, "README.md"), "utf8");
+      expect(readme).toContain("only the modules selected");
+      expect(readme).not.toContain("## Persistence");
+      expect(readme).not.toContain("## HTTP API");
+      expect(readme).not.toContain("## Host capabilities");
+      expect(readme).not.toContain("dotnet run");
     } finally {
       await rm(outputRoot, { recursive: true, force: true });
     }

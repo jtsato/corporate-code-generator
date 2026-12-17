@@ -34,7 +34,12 @@ export class DotNetCleanArchitectureBuildArtifactProducer
   ): readonly TemplateInvocation[] {
     // Transforming the application validates it: a model the Core module would
     // reject must not produce a build skeleton either.
-    this.applicationTransformer.transform(request.application);
+    const readme = this.applicationTransformer.transformReadme(request.application, {
+      sdkVersion: DOTNET_SDK_VERSION,
+      targetFramework: DOTNET_TARGET_FRAMEWORK,
+      languageVersion: request.profile.technology.languageVersion,
+      moduleIds: request.modules.map((module) => module.id),
+    });
 
     const model = {
       sdkVersion: DOTNET_SDK_VERSION,
@@ -59,6 +64,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
         outputVariables: { solutionName: request.application.name },
       },
       { templateId: "build-gitignore", model, outputVariables: {} },
+      { templateId: "build-readme", model: readme, outputVariables: {} },
     ];
   }
 }

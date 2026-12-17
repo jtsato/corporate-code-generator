@@ -21,6 +21,7 @@ import type {
   DotNetPageTemplateModel,
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
+  DotNetReadmeTemplateModel,
   DotNetSortMessagesTemplateModel,
   DotNetUniquenessScenarioTemplateModel,
   DotNetUniquenessTemplateModel,
@@ -130,6 +131,26 @@ import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
 import { JsonSampleValueResolver } from "../types/JsonSampleValueResolver.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
 
+const README_MODULES: Readonly<Record<string, {
+  readonly responsibility: string;
+  readonly dependsOn: readonly string[];
+}>> = {
+  build: { responsibility: "SDK, package configuration and the solution file.", dependsOn: [] },
+  core: { responsibility: "Framework-free domain models, use cases, validation and gateway ports.", dependsOn: [] },
+  "infra-persistence": {
+    responsibility: "In-memory persistence models, repositories, mappers and gateway providers.",
+    dependsOn: ["core"],
+  },
+  "web-api": {
+    responsibility: "Minimal API endpoints, request/response models, presenters and the error contract.",
+    dependsOn: ["core"],
+  },
+  bootstrap: {
+    responsibility: "ASP.NET Core host and composition root.",
+    dependsOn: ["core", "infra-persistence", "web-api"],
+  },
+};
+
 /** An attribute with the facts every derived value needs, computed once. */
 interface ResolvedAttribute {
   readonly attribute: Attribute;
@@ -190,6 +211,129 @@ export class DotNetApplicationTransformer {
       ),
       bootstrap: this.bootstrapOf(rootNamespace, entities),
       entities,
+    };
+  }
+
+  public transformReadme(
+    application: ApplicationModel,
+    context: {
+      readonly sdkVersion: string;
+      readonly targetFramework: string;
+      readonly languageVersion: string;
+      readonly moduleIds: readonly string[];
+    },
+  ): DotNetReadmeTemplateModel {
+    const model = this.transform(application);
+    const selected = new Set(context.moduleIds);
+    const modules = context.moduleIds.map((id) => {
+      const definition = README_MODULES[id];
+
+      if (definition === undefined) {
+        throw new Error(`Module '${id}' has no .NET README documentation definition.`);
+      }
+
+      return { id, ...definition };
+    });
+    const solutionFile = `${application.name}.slnx`;
+    const hasWebApi = selected.has("web-api");
+    const hasInfraPersistence = selected.has("infra-persistence");
+    const hasBootstrap = selected.has("bootstrap");
+    const hasProject = ["core", "infra-persistence", "web-api", "bootstrap"].some((id) => selected.has(id));
+    const endpoints = model.entities.map((entity) => {
+      const byIdPath = getByIdPath(entity.typeName);
+
+      return {
+        name: entity.name,
+        endpoints: [
+          {
+            operationName: entity.web.getPageOperationName,
+            method: "GET",
+            path: entity.web.route,
+            purpose: "List, filter, sort and page records",
+          },
+          {
+            operationName: entity.web.getByIdOperationName,
+            method: "GET",
+            path: byIdPath,
+            purpose: "Read one record",
+          },
+          {
+            operationName: entity.web.createOperationName,
+            method: "POST",
+            path: entity.web.route,
+            purpose: "Create a record",
+          },
+          {
+            operationName: entity.web.updateOperationName,
+            method: "PUT",
+            path: byIdPath,
+            purpose: "Replace a record",
+          },
+          {
+            operationName: entity.web.patchOperationName,
+            method: "PATCH",
+            path: byIdPath,
+            purpose: "Partially update a record",
+          },
+          {
+            operationName: entity.web.deleteOperationName,
+            method: "DELETE",
+            path: byIdPath,
+            purpose: "Delete a record",
+          },
+        ],
+      };
+    });
+    const commands = hasProject
+      ? {
+        restore: `dotnet restore ${solutionFile}`,
+        build: `dotnet build ${solutionFile}`,
+        test: `dotnet test --solution ${solutionFile} --no-build`,
+        ...(hasBootstrap
+          ? { run: "dotnet run --project src/main/Bootstrap/Bootstrap.csproj" }
+          : {}),
+      }
+      : undefined;
+    const persistence = hasInfraPersistence
+      ? "The generated persistence adapter is in memory and needs no external service."
+      : undefined;
+    const api = hasWebApi
+      ? {
+        entities: endpoints,
+        collectionContract: "Collection reads accept zero-based page and size values, repeatable filters, and repeatable sort terms in request order.",
+        errorContract: "Handled errors use {code, message, fields}; rejected values are not echoed.",
+        locales: ["en", "pt-BR"],
+        ...(hasInfraPersistence
+          ? { conflictContract: "The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only." }
+          : {}),
+      }
+      : undefined;
+    const host = hasBootstrap
+      ? {
+        healthChecks: [
+          { path: HEALTH_LIVE_PATH, purpose: "Liveness" },
+          { path: HEALTH_READY_PATH, purpose: "Readiness" },
+        ],
+        openApiPath: OPEN_API_DOCUMENT_PATH,
+      }
+      : undefined;
+
+    return {
+      applicationName: application.name,
+      solutionFile,
+      sdkVersion: context.sdkVersion,
+      targetFramework: context.targetFramework,
+      languageVersion: context.languageVersion,
+      scope: hasBootstrap
+        ? "This selection includes the generated host and its complete application composition."
+        : "This README documents only the modules selected for this generation; no host is included in this selection.",
+      modules,
+      requirements: [`.NET SDK ${context.sdkVersion}`, `target framework ${context.targetFramework}`],
+      regeneration: "This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.",
+      ...(commands === undefined ? {} : { commands }),
+      ...(persistence === undefined ? {} : { persistence }),
+      ...(api === undefined ? {} : { api }),
+      ...(host === undefined ? {} : { host }),
     };
   }
 

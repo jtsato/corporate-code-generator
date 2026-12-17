@@ -75,15 +75,15 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 120 CREATE |
-| `dotnet-clean-architecture --module build` | 6 CREATE |
+| `dotnet-clean-architecture` full profile | 121 CREATE |
+| `dotnet-clean-architecture --module build` | 7 CREATE |
 | `dotnet-clean-architecture --module core` | 53 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 72 CREATE |
 | `dotnet-clean-architecture --module web-api` | 87 CREATE |
 | `dotnet-clean-architecture --module bootstrap` | 114 CREATE |
-| `dotnet-clean-architecture --module build --module infra-persistence` | 78 CREATE |
-| `dotnet-clean-architecture --module build --module web-api` | 93 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 120 CREATE |
+| `dotnet-clean-architecture --module build --module infra-persistence` | 79 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 94 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 121 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -500,6 +500,15 @@ The implementation closes parity gap X6 and finding F1 from the [.NET Parity Gap
 - The two new generated paths are `src/main/Core/Commons/Exceptions/ConflictException.cs` and `src/test/UnitTest.Core/Commons/Exceptions/ConflictExceptionTests.cs`. Goldens currently contain two added artifacts and the expected generated changes; no golden was edited as part of the smoke-count correction.
 - Evidence already measured before this entry: `npm run typecheck` passed; the focused adapter/rule/transformer tests passed 73/73 in the independent run (the coordinator also recorded 102 focused tests passing); and the CLI dry-run produced the counts above. The full unit suite before the smoke-list correction had 105 files passing and 2 failing, with 1,312 tests passing and 6 failing; all failures were the two stale fixed path lists.
 - After the correction, all applicable gates passed: `npm run lint`; `npm run typecheck`; `npm run build` (120 .NET templates and 427 templates across four packs); `git diff --check`; `npm test` (107 files, 1,318 tests); `npm run smoke:dotnet` (14/14); `npm run smoke:build:dotnet` (5/5, 90.70 seconds); and `npm run smoke:generated-project:dotnet` (21/21, 38.56 seconds). The native gates used the installed .NET SDK 10.0.400 and reached the generated-project assertions for the 167-test wallet and the 174-test composite project. Vitest and smoke commands required escalated execution because the sandbox rejected worker creation with `spawn EPERM`; no gate was skipped. Maven was not run because this milestone changes only the .NET Golden Path.
+
+## Milestone 8.13 Validation
+
+Milestone 8.13 closes repository-hygiene gap X7 under [ADR-116](../adr/ADR-116-dotnet-generated-repository-hygiene.md). The `build` module now emits a selection-scoped, model-derived `README.md` beside the tightened static `.gitignore`. The README derives endpoint operation names and paths from the transformed entity web model, and documents health checks/OpenAPI only for selections containing the generated host.
+
+- Measured dry-run counts for `examples/wallet-service/model.yaml`: full profile 121 CREATE (120 before); `--module build` 7 (6 before); `--module core` 53; `--module infra-persistence` 72; `--module web-api` 87; `--module bootstrap` 114; `--module build --module infra-persistence` 79; `--module build --module web-api` 94; and `--module build --module bootstrap` 121. The .NET pack contains 121 templates and the build precompiled 428 templates across four packs.
+- The new generated artifact is `README.md`; the existing golden `.gitignore` remains stored as `gitignore` to avoid activating ignore rules over the golden tree. The wallet and primitives generated test targets remain 167 and 436.
+- The README documents only the selected modules and current capabilities: SDK/TFM, in-memory persistence, `en`/`pt-BR`, paging/filtering/sorting, CRUD and HTTP 409 conflicts. It contains no Docker, CORS, CI, `.env` or relational-persistence claims. The `.gitignore` covers build/test/coverage/NuGet/IDE/OS artifacts without ignoring project configuration files.
+- Goldens were regenerated from the built CLI; two generations were byte-identical. `npm run typecheck`, `npm run lint`, `npm run build`, `npm test`, `npm run smoke:dotnet`, `npm run smoke:build:dotnet` and `git diff --check` are the required evidence for this milestone. Maven was not run because Java artifacts are unchanged.
 
 ## Milestone 7.7 Validation
 

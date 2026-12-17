@@ -26,6 +26,10 @@ templates:
     module: build
     template: build/gitignore.njk
     output: .gitignore
+  - id: build-readme
+    module: build
+    template: build/readme.md.njk
+    output: README.md
   - id: core-project
     module: core
     template: core/Core.csproj.njk

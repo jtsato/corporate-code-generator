@@ -325,6 +325,7 @@ describe("GenerateCommand", () => {
       "nuget.config",
       "wallet-service.slnx",
       ".gitignore",
+      "README.md",
       "src/main/Core/Core.csproj",
       "src/main/Core/Commons/Exceptions/CoreException.cs",
       "src/main/Core/Commons/Exceptions/FieldViolation.cs",

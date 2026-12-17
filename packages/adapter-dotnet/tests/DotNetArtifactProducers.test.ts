@@ -64,7 +64,38 @@ describe("dotnet clean architecture artifact producers", () => {
       ["build-nuget-config", {}],
       ["build-solution", { solutionName: "wallet-service" }],
       ["build-gitignore", {}],
+      ["build-readme", {}],
     ]);
+  });
+
+  it("derives the README from the selected modules and transformed HTTP names", () => {
+    const invocations = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "web-api"]),
+    );
+    const readme = invocations.find((invocation) => invocation.templateId === "build-readme");
+
+    expect(readme?.model).toMatchObject({
+      applicationName: "wallet-service",
+      solutionFile: "wallet-service.slnx",
+      sdkVersion: "10.0.115",
+      targetFramework: "net10.0",
+      modules: [
+        { id: "build" },
+        { id: "core" },
+        { id: "web-api", dependsOn: ["core"] },
+      ],
+      api: {
+        entities: expect.arrayContaining([expect.objectContaining({
+          name: "Wallet",
+          endpoints: expect.arrayContaining([
+            expect.objectContaining({ operationName: "GetWalletPage", method: "GET", path: "/wallets" }),
+            expect.objectContaining({ operationName: "GetWalletById", method: "GET", path: "/wallets/{id}" }),
+          ]),
+        })]),
+      },
+    });
+    expect(readme?.model).not.toHaveProperty("persistence");
+    expect(readme?.model).not.toHaveProperty("host");
   });
 
   it("gives the build templates the platform values, the profile's language version and the solution", () => {
