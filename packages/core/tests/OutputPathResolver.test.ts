@@ -58,4 +58,35 @@ describe("SimpleOutputPathResolver", () => {
       packagePath: "../../outside",
     })).toThrow("Output path must not contain traversal segments.");
   });
+
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "should not read the inherited property %s as an output variable",
+    (identifier) => {
+      expect(() => new SimpleOutputPathResolver().resolve(`src/{{ ${identifier} }}.java`, {}))
+        .toThrow(`Missing output variable '${identifier}'.`);
+    },
+  );
+
+  it("should read an own property named like an inherited one", () => {
+    expect(new SimpleOutputPathResolver().resolve("src/{{ constructor }}.java", { constructor: "Wallet" }))
+      .toBe("src/Wallet.java");
+  });
+
+  it.each([
+    ["a//b", "Output path must not contain empty segments."],
+    ["a<b", "Output path must not contain characters that are invalid on Windows (< > : \" | ? *)."],
+    ["src/aux/x", "Output path must not contain the reserved Windows device name 'aux'."],
+  ])("should reject the unportable resolved path %j", (resolved, message) => {
+    expect(() => new SimpleOutputPathResolver().resolve("{{ value }}", { value: resolved })).toThrow(message);
+  });
+
+  it("should reject an unportable output pattern before resolving it", () => {
+    expect(() => new SimpleOutputPathResolver().resolve("src/{{ x }}/con.txt", { x: "a" }))
+      .toThrow("reserved Windows device name 'con'");
+  });
+
+  it("should reject an empty variable that leaves an empty segment", () => {
+    expect(() => new SimpleOutputPathResolver().resolve("src/{{ x }}/Wallet.java", { x: "" }))
+      .toThrow("Output path must not contain empty segments.");
+  });
 });

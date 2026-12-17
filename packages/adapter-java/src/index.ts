@@ -226,3 +226,16 @@ export {
 export {
   JavaSpringCleanApiRestArtifactProducer,
 } from "./generation/JavaSpringCleanApiRestArtifactProducer.js";
+
+export {
+  JavaModelValidator,
+  validateJavaApplication,
+} from "./validation/JavaModelValidator.js";
+
+export {
+  JavaModelValidationError,
+} from "./validation/JavaModelValidationError.js";
+
+export type {
+  JavaModelValidationIssue,
+} from "./validation/JavaModelValidationError.js";

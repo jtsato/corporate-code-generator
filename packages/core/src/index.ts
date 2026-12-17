@@ -56,6 +56,9 @@ export type {
 } from "./templates/TemplateEngine.js";
 
 export { FilePlan } from "./file-plan/FilePlan.js";
+export { validatePortableRelativePath } from "./paths/PortableRelativePath.js";
+export { isSafeResourceId } from "./paths/SafeResourceId.js";
+export { displayValue } from "./validation/DisplayValue.js";
 export { validateFilePlanTargetPath } from "./file-plan/FilePlanTargetPath.js";
 
 export type {

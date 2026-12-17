@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,4 +110,41 @@ describe("CLI smoke test", () => {
       await rm(restRoot, { recursive: true, force: true });
     }
   }, 15_000);
+});
+
+describe("CLI input hardening smoke test (ADR-112)", () => {
+  const entity = "entities:\n  - name: Wallet\n    attributes:\n      - name: id\n        type: uuid\n        identifier: true\n        required: true\n";
+  const model = (name: string, namespace: string): string =>
+    `schemaVersion: "1.0"\napplication:\n  name: ${JSON.stringify(name)}\n  namespace: ${JSON.stringify(namespace)}\n${entity}`;
+
+  it.each([
+    ["java-spring-clean", model("wallet-service", "io.x</groupId><evil>1</evil><groupId>y"), "JAVA002"],
+    ["java-spring-clean-multimodule", model("wallet-service", "io.x</groupId><evil>1</evil><groupId>y"), "JAVA002"],
+    ["java-spring-clean", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
+    ["nestjs-clean-architecture", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "NESTJS001"],
+    ["java-spring-clean", `${model("wallet-service", "io.github.jtsato.walletservice")}  - name: wallet\n    attributes:\n      - name: id\n        type: uuid\n        identifier: true\n`, "FILEPLAN002"],
+  ])("rejects the unsafe %s model with %s before writing any file", async (profile, content, code) => {
+    const root = await mkdtemp(join(tmpdir(), "ccg-smoke-hardening-"));
+    try {
+      const modelPath = join(root, "model.yaml");
+      const outputPath = join(root, "out");
+      await writeFile(modelPath, content, "utf8");
+
+      const result = await runCli(["generate", modelPath, "--profile", profile, "--output", outputPath]);
+
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(code);
+      await expect(access(outputPath)).rejects.toThrow();
+      await expect(readdir(root)).resolves.toEqual(["model.yaml"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an unsafe profile id before reading any path", async () => {
+    const result = await runCli(["generate", "examples/wallet-service/model.yaml", "--profile", "../profiles/java-spring-clean", "--dry-run"]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("PROFILE001");
+  });
 });

@@ -133,4 +133,34 @@ describe("FilePlan", () => {
       );
     },
   );
+
+  it("should reject targets that differ only in letter case", () => {
+    const create = (targetPath: string) => ({ kind: "CREATE" as const, targetPath, content: "" });
+
+    try {
+      FilePlan.create([create("src/Wallet.java"), create("src/other.java"), create("src/wallet.JAVA")]);
+      expect.fail("Expected file plan validation to fail.");
+    } catch (error) {
+      expect((error as FilePlanValidationError).issues).toEqual([{
+        code: "FILEPLAN002",
+        message: "File operation target 'src/wallet.JAVA' differs only in letter case from operation 0.",
+        operationIndex: 2,
+      }]);
+    }
+  });
+
+  it.each([
+    ["src/a<b.java", "FILEPLAN003"],
+    ["src/a//b.java", "FILEPLAN003"],
+    ["src/con/b.java", "FILEPLAN003"],
+    ["", "FILEPLAN001"],
+    ["  ", "FILEPLAN001"],
+  ])("should report %j as %s", (targetPath, code) => {
+    try {
+      FilePlan.create([{ kind: "CREATE", targetPath, content: "" }]);
+      expect.fail("Expected file plan validation to fail.");
+    } catch (error) {
+      expect((error as FilePlanValidationError).issues.map((issue) => issue.code)).toEqual([code]);
+    }
+  });
 });

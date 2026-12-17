@@ -255,4 +255,6 @@ Trigger policy. The generator pipeline runs on every push to `main` except docum
 | Profile option (`--option`) | Typecheck, build, `npm run smoke:persistence:nestjs`, `npm run smoke:nestjs`, `npm run smoke:boundaries:nestjs`, `npm run smoke:container:nestjs` | `npm run smoke:generated-project-typeorm:nestjs` with `CODEGEN_REQUIRE_NPM_SMOKE=true` when the non-default variant's build or runtime behavior changes. The default variant's goldens must come out byte-identical, which is what shows the option did not disturb it. |
 | CI workflow | Syntax review, `git diff --check`, relevant local equivalent commands where practical | Remote CI result after push/PR. |
 
+Hardening Package 1 ([ADR-112](../adr/ADR-112-input-and-output-path-hardening.md)) changes no generated output, so no toolchain smoke is required for it. `npm test` is now 108 files and 1305 tests. The CLI smoke (`npm run smoke`, 7 tests) generates unsafe Java and NestJS models into a temporary directory and asserts that each is rejected with `JAVA00x`, `NESTJS00x` or `FILEPLAN002` and that the output directory is never created; the adapters' tests enumerate every Java producer to assert each runs the validator.
+
 Do not run all Maven smoke suites for documentation-only work unless executable files, generated expectations, CI behavior, or validation policy changes require it.

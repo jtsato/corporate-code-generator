@@ -720,6 +720,17 @@ Run context: branch `chore/maintenance-sweep`; date: 2026-12-13. Windows, Node.j
 - Two consecutive generations were byte-identical for the NestJS multi-module and Java multi-module profiles (303 files) and, in independent QA, for nestjs-clean-architecture, java-spring-clean, nestjs-clean-architecture-multimodule and java-spring-clean-multimodule. The golden smokes in `npm test` pass unchanged.
 - Independent QA ran `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven` and `CODEGEN_REQUIRE_MAVEN_SMOKE=true npm run smoke:maven-reactor:java-multimodule` with Maven 3.9.9; both passed. `npm test` also drives Maven through the `rest-filter` and `querydsl-filter` smokes when Maven is installed, as before the sweep. The other Docker- and Maven-dependent smokes and the three npm-registry NestJS generated-project smokes were not run. Generated output did not change.
 
+## Hardening Package 1 Validation
+
+Measured on branch `feat/input-output-hardening` ([ADR-112](../adr/ADR-112-input-and-output-path-hardening.md)). No generated output changes.
+
+- Dry-run matrix, 4 profiles x 6 examples plus the NestJS TypeORM option, before and after: byte-identical listings (java-spring-clean 7; java-spring-clean-multimodule 169 or 172; nestjs-clean-architecture 128 or 131; dotnet-clean-architecture 119; the existing `java-spring-clean-multimodule` x `nestjs-identifier-only` PATCH failure is unchanged). 1015 unique generated paths and 282 template-pack output patterns pass the new portable path rule; `git status tests/golden` is clean (455 golden files).
+- Coded errors added: `JAVA001` to `JAVA007`, `NESTJS001` to `NESTJS003`. `FILEPLAN002` now also reports case-only duplicates; `FILEPLAN003` and `TEMPLATE008` cover control characters, Windows-invalid characters, empty segments, trailing dot or space and device names; `PROFILE001` and `TEMPLATE001` cover unsafe ids.
+- `npm run lint`, `npm run typecheck` and `npm run build` exit 0. `npm test`: 108 Vitest files and 1305 tests passing (104 and 1070 before). `npm run test:coverage`: statements 98.24%, branches 93.05%, functions 99.88%, lines 98.79% (98.17, 92.77, 99.88 and 98.72 before; ratchet 97/90/99/98).
+- Scoped mutation run over the new and changed Core and adapter files: 97.87% (352 killed, 16 timed out, 8 survived); after two added assertions the only survivors are string literals of pre-existing code in `OutputPathResolver.ts` (error `name` and `code`) and `TemplatePackResolver.ts` (messages and code of the not-found, mismatch and version errors). No survivor remains in `PortableRelativePath.ts`, `SafeResourceId.ts`, `DisplayValue.ts`, `FilePlan.ts`, `ProfileResolver.ts` or either adapter validator.
+- `smoke` 7 tests (6 new: five unsafe models rejected with no output directory created, one unsafe profile id), `smoke:java-multimodule` 1, `smoke:nestjs` 3 and `smoke:dotnet` 14 passed, goldens unchanged.
+- Out of scope, recorded in the ADR: entity and attribute name grammar for Java and NestJS, path length limits, `CONIN$`/`CONOUT$`.
+
 ## Documented facts
 
 The following facts are documented in ADRs and target-architecture docs and are treated as current unless superseded by measured facts:

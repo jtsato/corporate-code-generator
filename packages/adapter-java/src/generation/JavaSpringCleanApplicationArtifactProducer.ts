@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaApplicationServiceTemplateModel } from "../model/JavaApplicationServiceTemplateModel.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
@@ -13,6 +14,7 @@ export class JavaSpringCleanApplicationArtifactProducer
   public readonly moduleId = "application";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     return request.application.entities.map((entity) => {
       const namespace = request.application.namespace;
       if (namespace === undefined) {

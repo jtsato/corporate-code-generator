@@ -549,3 +549,92 @@ describe("GenerateCommand", () => {
     }
   });
 });
+
+describe("GenerateCommand input hardening (ADR-112)", () => {
+  const entity = [
+    "entities:",
+    "  - name: Wallet",
+    "    attributes:",
+    "      - name: id",
+    "        type: uuid",
+    "        identifier: true",
+    "        required: true",
+  ];
+  const model = (name: string, namespace: string): string => [
+    "schemaVersion: \"1.0\"",
+    "application:",
+    `  name: ${JSON.stringify(name)}`,
+    `  namespace: ${JSON.stringify(namespace)}`,
+    ...entity,
+  ].join("\n");
+  const caseModel = [
+    "schemaVersion: \"1.0\"",
+    "application:",
+    "  name: wallet-service",
+    "  namespace: io.github.jtsato.walletservice",
+    ...entity,
+    "  - name: wallet",
+    "    attributes:",
+    "      - name: id",
+    "        type: uuid",
+    "        identifier: true",
+    "        required: true",
+  ].join("\n");
+
+  it.each([
+    ["java-spring-clean", model("wallet-service", "io.x</groupId><evil>1</evil><groupId>y"), "JAVA002"],
+    ["java-spring-clean-multimodule", model("wallet-service", "io.x</groupId><evil>1</evil><groupId>y"), "JAVA002"],
+    ["java-spring-clean", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
+    ["java-spring-clean-multimodule", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
+    ["nestjs-clean-architecture", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "NESTJS001"],
+    ["java-spring-clean", caseModel, "FILEPLAN002"],
+  ])("rejects the unsafe %s model with %s and writes nothing", async (profileId, content, code) => {
+    const directory = await mkdtemp(join(tmpdir(), "ccg-hardening-"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const writer = vi.fn(async () => undefined);
+
+    try {
+      const modelPath = join(directory, "model.yaml");
+      await writeFile(modelPath, content, "utf8");
+
+      const exitCode = await new GenerateCommand(writer).execute({
+        modelPath,
+        profileId,
+        moduleIds: [],
+        optionAssignments: new Map(),
+        outputDirectory: join(directory, "out"),
+        dryRun: false,
+      });
+
+      expect(exitCode).toBe(1);
+      expect(error.mock.calls.flat().join("\n")).toContain(code);
+      expect(writer).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["../profiles/java-spring-clean", "a/b", "java-spring-clean."])(
+    "rejects the unsafe profile id %s with PROFILE001",
+    async (profileId) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      try {
+        const exitCode = await new GenerateCommand(vi.fn(async () => undefined)).execute({
+          modelPath: "examples/wallet-service/model.yaml",
+          profileId,
+          moduleIds: [],
+          optionAssignments: new Map(),
+          outputDirectory: undefined,
+          dryRun: true,
+        });
+
+        expect(exitCode).toBe(1);
+        expect(error.mock.calls.flat().join("\n")).toContain("PROFILE001");
+      } finally {
+        error.mockRestore();
+      }
+    },
+  );
+});

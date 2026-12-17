@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import {
@@ -35,4 +36,18 @@ describe("ProfileResolver", () => {
     await expect(resolver.resolve("mismatch"))
       .rejects.toBeInstanceOf(ProfileIdentifierMismatchError);
   });
+
+  it.each(["..", "../mismatch", "a/b", "a\\b", "mismatch.", "", "a\u0000b", `${"a".repeat(5000)}`.concat("/")])(
+    "should reject the unsafe identifier %j before touching the file system",
+    async (id) => {
+      const exists = vi.fn(async () => true);
+      const resolver = new ProfileResolver(profileRoot, { ...reader, exists, read: vi.fn() } as never);
+
+      const error = await resolver.resolve(id).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ProfileNotFoundError);
+      expect(exists).not.toHaveBeenCalled();
+      expect((error as Error).message.length).toBeLessThan(120);
+    },
+  );
 });

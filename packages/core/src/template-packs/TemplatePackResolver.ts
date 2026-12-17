@@ -1,6 +1,8 @@
 import { join } from "node:path";
 
+import { isSafeResourceId } from "../paths/SafeResourceId.js";
 import type { FileSystemReader } from "../io/FileSystemReader.js";
+import { displayValue } from "../validation/DisplayValue.js";
 import { TemplatePackLoader } from "./TemplatePackLoader.js";
 import type { ResolvedTemplatePack } from "./ResolvedTemplatePack.js";
 import {
@@ -18,6 +20,13 @@ export class TemplatePackResolver {
     reference: { readonly id: string; readonly version: string },
   ): Promise<ResolvedTemplatePack> {
     const { id, version } = reference;
+
+    if (!isSafeResourceId(id)) {
+      throw new TemplatePackResolutionError(
+        "TEMPLATE001",
+        `Template pack ${displayValue(id)} was not found.`,
+      );
+    }
 
     const manifestPath = join(this.templatePacksDirectory, id, "manifest.yaml");
 

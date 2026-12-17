@@ -4,6 +4,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import {
@@ -60,6 +61,31 @@ describe("TemplatePackResolver", () => {
       expect(error).toBeInstanceOf(TemplatePackResolutionError);
       expect((error as TemplatePackResolutionError).code).toBe("TEMPLATE003");
     }
+  });
+
+  it.each(["..", "../java-spring-clean", "a/b", "a\\b", "java-spring-clean.", "", "a\u0000b"])(
+    "should reject the unsafe pack id %j with TEMPLATE001 before touching the file system",
+    async (id) => {
+      const exists = vi.fn(async () => true);
+      const resolver = new TemplatePackResolver(
+        fixturePath("template-pack-root"),
+        { exists, read: vi.fn() } as never,
+      );
+
+      const error = await resolver.resolve({ id, version: "0.1.0" }).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(TemplatePackResolutionError);
+      expect((error as TemplatePackResolutionError).code).toBe("TEMPLATE001");
+      expect(exists).not.toHaveBeenCalled();
+    },
+  );
+
+  it("should name an unsafe pack id without echoing control characters or its full length", async () => {
+    const resolver = new TemplatePackResolver(fixturePath("template-pack-root"), readerFor("template-pack-root"));
+
+    await expect(resolver.resolve({ id: `../${"x".repeat(100)}\u001b`, version: "0.1.0" })).rejects.toThrow(
+      `Template pack '../${"x".repeat(45)}...' was not found.`,
+    );
   });
 });
 

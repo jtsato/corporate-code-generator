@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JavaSpringCleanMultimoduleCoreArtifactProducer } from "../src/index.js";
+import { JavaModelValidationError, JavaSpringCleanMultimoduleCoreArtifactProducer } from "../src/index.js";
 
 function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) {
   return {
@@ -482,7 +482,7 @@ describe("JavaSpringCleanMultimoduleCoreArtifactProducer", () => {
     const request = buildRequest();
 
     expect(() => producer.produce({ ...request, application: { ...request.application, namespace: undefined } }))
-      .toThrow("Java generation requires an application namespace.");
+      .toThrow(JavaModelValidationError);
   });
 
   it("rejects an entity without exactly one identifier attribute", () => {

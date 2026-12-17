@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaGatewayProviderTemplateModel } from "../model/JavaGatewayProviderTemplateModel.js";
 import type { JavaPersistenceEntityTemplateModel } from "../model/JavaPersistenceEntityTemplateModel.js";
@@ -37,6 +38,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
   public readonly moduleId = "infra-database";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Infrastructure generation requires an application namespace.");

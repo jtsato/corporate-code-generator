@@ -43,3 +43,9 @@ export {
 export {
   NestJsCleanArchitectureBootstrapArtifactProducer,
 } from "./generation/NestJsCleanArchitectureBootstrapArtifactProducer.js";
+
+export { NestJsModelValidator } from "./validation/NestJsModelValidator.js";
+
+export { NestJsModelValidationError } from "./validation/NestJsModelValidationError.js";
+
+export type { NestJsModelValidationIssue } from "./validation/NestJsModelValidationError.js";

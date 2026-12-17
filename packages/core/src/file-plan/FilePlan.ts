@@ -33,7 +33,7 @@ function validate(
   operations: readonly FileOperation[],
 ): readonly FilePlanValidationIssue[] {
   const issues: FilePlanValidationIssue[] = [];
-  const targetPaths = new Set<string>();
+  const targetPaths = new Map<string, number>();
 
   operations.forEach((operation, index) => {
     const pathIssue = validateFilePlanTargetPath(operation.targetPath);
@@ -45,16 +45,20 @@ function validate(
       });
     }
 
-    if (targetPaths.has(operation.targetPath)) {
+    const key = operation.targetPath.toLowerCase();
+    const first = targetPaths.get(key);
+
+    if (first === undefined) {
+      targetPaths.set(key, index);
+    } else {
       issues.push({
         code: "FILEPLAN002",
-        message:
-          `Multiple file operations target '${operation.targetPath}'.`,
+        message: operation.targetPath === (operations[first] as FileOperation).targetPath
+          ? `Multiple file operations target '${operation.targetPath}'.`
+          : `File operation target '${operation.targetPath}' differs only in letter case from operation ${first}.`,
         operationIndex: index,
       });
     }
-
-    targetPaths.add(operation.targetPath);
   });
 
   return issues;
