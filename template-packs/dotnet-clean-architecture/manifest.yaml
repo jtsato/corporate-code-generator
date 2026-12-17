@@ -466,6 +466,10 @@ templates:
     module: bootstrap
     template: bootstrap/appsettings.json.njk
     output: src/main/Bootstrap/appsettings.json
+  - id: bootstrap-appsettings-development
+    module: bootstrap
+    template: bootstrap/appsettings.Development.json.njk
+    output: src/main/Bootstrap/appsettings.Development.json
   - id: bootstrap-core-registrations
     module: bootstrap
     template: bootstrap/commons/core-registrations.cs.njk

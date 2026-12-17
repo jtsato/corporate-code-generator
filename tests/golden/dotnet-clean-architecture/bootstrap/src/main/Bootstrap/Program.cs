@@ -15,13 +15,16 @@ public sealed class Program
 
         builder.Services.AddCore();
         builder.Services.AddInfraPersistence();
-        builder.Services.AddWebApi();
+        builder.Services.AddWebApi(builder.Configuration);
         builder.Services.AddOpenApi();
 
         var application = builder.Build();
 
-        application.UseWebApi();
-        application.MapOpenApi();
+        application.UseWebApi(builder.Configuration);
+        if (application.Environment.IsDevelopment())
+        {
+            application.MapOpenApi();
+        }
         application.MapWebApi();
 
         await application.RunAsync();

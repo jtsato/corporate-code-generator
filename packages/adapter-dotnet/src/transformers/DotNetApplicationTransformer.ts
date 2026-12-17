@@ -151,6 +151,8 @@ const README_MODULES: Readonly<Record<string, {
   },
 };
 
+const CORS_ALLOWED_ORIGINS_CONFIGURATION_KEY = "Cors:AllowedOrigins";
+
 /** An attribute with the facts every derived value needs, computed once. */
 interface ResolvedAttribute {
   readonly attribute: Attribute;
@@ -315,6 +317,8 @@ export class DotNetApplicationTransformer {
           { path: HEALTH_READY_PATH, purpose: "Readiness" },
         ],
         openApiPath: OPEN_API_DOCUMENT_PATH,
+        openApiEnvironment: "Development",
+        corsPolicy: "CORS is closed when Cors:AllowedOrigins is empty; configured origins are exact matches and do not use credentials.",
       }
       : undefined;
 
@@ -442,7 +446,13 @@ export class DotNetApplicationTransformer {
         "Microsoft.Extensions.DependencyInjection",
         "Xunit",
       ]),
-      openApiDocumentTestUsings: orderUsings(["System.Text.Json", bootstrap, "Microsoft.AspNetCore.Mvc.Testing", "Xunit"]),
+      openApiDocumentTestUsings: orderUsings([
+        "System.Text.Json",
+        bootstrap,
+        "Microsoft.AspNetCore.Hosting",
+        "Microsoft.AspNetCore.Mvc.Testing",
+        "Xunit",
+      ]),
       coreRegistrations: entities.flatMap(({ names }) => [
         registration(names.createUseCaseInterface, names.createUseCase),
         registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
@@ -539,6 +549,7 @@ export class DotNetApplicationTransformer {
       invalidValueMessage: INVALID_VALUE_DEFAULT_MESSAGE,
       internalServerErrorMessage: INTERNAL_SERVER_ERROR_MESSAGE,
       unhandledExceptionLogMessage: UNHANDLED_EXCEPTION_LOG_MESSAGE,
+      corsAllowedOriginsConfigurationKey: CORS_ALLOWED_ORIGINS_CONFIGURATION_KEY,
       registrationsUsings: orderUsings([
         "System.Text.Json.Serialization",
         `${webApi}.Exceptions`,
@@ -546,6 +557,7 @@ export class DotNetApplicationTransformer {
         "Microsoft.AspNetCore.Builder",
         "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration",
         "Microsoft.Extensions.DependencyInjection",
       ]),
       endpointMapMethods: entities.map((entity) => entity.web.mapMethodName),

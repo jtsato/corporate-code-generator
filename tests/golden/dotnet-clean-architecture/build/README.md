@@ -76,7 +76,9 @@ The generated host exposes these process-level health checks:
 | `/health-check/ready` | Readiness |
 
 
-The OpenAPI document is served at `/openapi/v1.json`.
+The OpenAPI document is served at `/openapi/v1.json` in the `Development` environment.
+
+CORS is closed when Cors:AllowedOrigins is empty; configured origins are exact matches and do not use credentials.
 ## Regenerating
 
 This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.

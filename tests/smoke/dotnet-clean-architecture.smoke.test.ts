@@ -144,6 +144,7 @@ const BOOTSTRAP_PATHS = [
   "src/main/Bootstrap/Bootstrap.csproj",
   "src/main/Bootstrap/Program.cs",
   "src/main/Bootstrap/appsettings.json",
+  "src/main/Bootstrap/appsettings.Development.json",
   "src/main/Bootstrap/Commons/CoreRegistrations.cs",
   "src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs",
   "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
@@ -252,9 +253,11 @@ describe("dotnet clean architecture smoke test", () => {
       expect(readme).toContain("`/health-check/live`");
       expect(readme).toContain("`/health-check/ready`");
       expect(readme).toContain("`/openapi/v1.json`");
+      expect(readme).toContain("Development");
+      expect(readme).toContain("Cors:AllowedOrigins");
       expect(readme).toContain("en and pt-BR");
       expect(readme).toContain("HTTP 409");
-      for (const forbidden of ["Docker", "CORS", "CI", ".env", "relational"]) {
+      for (const forbidden of ["Docker", "CI", ".env", "relational"]) {
         expect(readme.toLowerCase(), `README contains ${forbidden}`).not.toContain(forbidden.toLowerCase());
       }
 
@@ -358,7 +361,7 @@ describe("dotnet clean architecture smoke test", () => {
       const generation = await runCli(["generate", modelPath, "--profile", profileId, "--module", "web-api", "--output", outputRoot]);
       expect(generation.code, generation.stderr).toBe(0);
 
-      const allowedUsing = /^using (System(\.[A-Za-z]+)*|Microsoft\.AspNetCore(\.[A-Za-z]+)*|Microsoft\.Extensions\.(DependencyInjection|Logging)|Io\.Github\.Jtsato\.Walletservice\.(Core|EntryPoint\.WebApi)(\.[A-Za-z]+)+);$/;
+      const allowedUsing = /^using (System(\.[A-Za-z]+)*|Microsoft\.AspNetCore(\.[A-Za-z]+)*|Microsoft\.Extensions\.(Configuration|DependencyInjection|Logging)|Io\.Github\.Jtsato\.Walletservice\.(Core|EntryPoint\.WebApi)(\.[A-Za-z]+)+);$/;
       for (const targetPath of WEB_API_PATHS.filter((path) => path.startsWith("src/main/EntryPoint.WebApi/"))) {
         const content = await readFile(join(outputRoot, targetPath), "utf8");
         expect(content, `${targetPath} references Infra`).not.toContain("Infra");
@@ -446,6 +449,11 @@ describe("dotnet clean architecture smoke test", () => {
       const settings = await readFile(join(outputRoot, "src/main/Bootstrap/appsettings.json"), "utf8");
       expect(settings).not.toContain("Urls");
       expect(settings).not.toContain("Kestrel");
+      expect(settings).toContain('"AllowedHosts": "*"');
+      expect(settings).toContain('"AllowedOrigins": []');
+      await expect(readFile(join(outputRoot, "src/main/Bootstrap/appsettings.Development.json"), "utf8")).resolves.toContain(
+        '"AllowedOrigins": []',
+      );
       expect(await listFiles(outputRoot)).not.toContain("src/main/Bootstrap/Properties/launchSettings.json");
       expect((await listFiles(outputRoot)).some((path) => path.endsWith("launchSettings.json"))).toBe(false);
     } finally {

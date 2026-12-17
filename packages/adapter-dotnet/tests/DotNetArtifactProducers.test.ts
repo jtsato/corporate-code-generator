@@ -510,6 +510,7 @@ describe("dotnet clean architecture artifact producers", () => {
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
       unhandledExceptionLogMessage: "Unhandled exception.",
+      corsAllowedOriginsConfigurationKey: "Cors:AllowedOrigins",
       registrationsUsings: [
         "System.Text.Json.Serialization",
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
@@ -518,6 +519,7 @@ describe("dotnet clean architecture artifact producers", () => {
         "Microsoft.AspNetCore.Builder",
         "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration",
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints", "MapAccountEndpoints"],
@@ -593,6 +595,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ["bootstrap-project", {}],
       ["bootstrap-program", {}],
       ["bootstrap-appsettings", {}],
+      ["bootstrap-appsettings-development", {}],
       ["bootstrap-core-registrations", {}],
       ["bootstrap-infra-persistence-registrations", {}],
       ["bootstrap-integration-test-project", {}],
@@ -630,6 +633,7 @@ describe("dotnet clean architecture artifact producers", () => {
     });
     for (const templateId of [
       "bootstrap-appsettings",
+      "bootstrap-appsettings-development",
       "bootstrap-core-registrations",
       "bootstrap-infra-persistence-registrations",
       "bootstrap-composition-root-test",

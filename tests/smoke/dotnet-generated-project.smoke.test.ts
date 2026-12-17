@@ -72,6 +72,7 @@ const PAIR_FILTER = "filter=balance:in:7001.25,7002.5";
 
 let projectRoot: string | undefined;
 let server: GeneratedServer | undefined;
+let developmentServer: GeneratedServer | undefined;
 let skipReason: string | undefined;
 let pair: Promise<readonly [string, string]> | undefined;
 
@@ -225,6 +226,7 @@ describe(".NET generated project smoke test", () => {
 
   afterAll(async () => {
     await stopGeneratedNodeServer(server);
+    await stopGeneratedNodeServer(developmentServer);
     await removeGeneratedProject(projectRoot);
   }, 120_000);
 
@@ -720,8 +722,18 @@ describe(".NET generated project smoke test", () => {
     const running = server as GeneratedServer;
 
     const response = await fetch(`${running.baseUrl}/openapi/v1.json`);
-    expect(response.status, running.output()).toBe(200);
-    const document = (await response.json()) as {
+    expect(response.status, running.output()).toBe(404);
+    await response.text();
+
+    const developmentPort = await reserveEphemeralPort();
+    developmentServer = spawnGeneratedDotNetServer(bootstrapAssembly, join(projectRoot as string, bootstrapDirectory), developmentPort, {
+      environment: "Development",
+    });
+    await awaitServerReadiness(developmentServer);
+
+    const developmentResponse = await fetch(`${developmentServer.baseUrl}/openapi/v1.json`);
+    expect(developmentResponse.status, developmentServer.output()).toBe(200);
+    const document = (await developmentResponse.json()) as {
       readonly openapi: string;
       readonly paths: Record<string, Record<string, {
         readonly operationId: string;
@@ -745,6 +757,68 @@ describe(".NET generated project smoke test", () => {
       { name: "sort", in: "query", schema: { type: "array", items: { type: "string" } } },
     ]);
   }, 30_000);
+
+  it("keeps CORS closed by default, allows exact origins, supports the lone wildcard and rejects a mixed list", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const root = projectRoot as string;
+    const directory = join(root, bootstrapDirectory);
+    const origin = "https://client.example";
+    const configuredPort = await reserveEphemeralPort();
+    const configured = spawnGeneratedDotNetServer(bootstrapAssembly, directory, configuredPort, {
+      variables: { Cors__AllowedOrigins__0: origin },
+    });
+
+    try {
+      await awaitServerReadiness(configured);
+      const allowed = await fetch(`${configured.baseUrl}/wallets`, {
+        method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
+      });
+      expect(allowed.status, configured.output()).toBe(204);
+      expect(allowed.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(allowed.headers.get("access-control-allow-credentials")).toBeNull();
+
+      const rejected = await fetch(`${configured.baseUrl}/wallets`, {
+        method: "OPTIONS",
+        headers: { Origin: "https://other.example", "Access-Control-Request-Method": "GET" },
+      });
+      expect(rejected.headers.get("access-control-allow-origin")).toBeNull();
+    } finally {
+      await stopGeneratedNodeServer(configured);
+    }
+
+    const wildcardPort = await reserveEphemeralPort();
+    const wildcard = spawnGeneratedDotNetServer(bootstrapAssembly, directory, wildcardPort, {
+      variables: { Cors__AllowedOrigins__0: "*" },
+    });
+    try {
+      await awaitServerReadiness(wildcard);
+      const response = await fetch(`${wildcard.baseUrl}/wallets`, {
+        method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "GET" },
+      });
+      expect(response.status, wildcard.output()).toBe(204);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+    } finally {
+      await stopGeneratedNodeServer(wildcard);
+    }
+
+    const mixedPort = await reserveEphemeralPort();
+    const mixed = spawnGeneratedDotNetServer(bootstrapAssembly, directory, mixedPort, {
+      variables: {
+        Cors__AllowedOrigins__0: "*",
+        Cors__AllowedOrigins__1: origin,
+      },
+    });
+    try {
+      await expect(awaitServerReadiness(mixed, { timeoutMs: 10_000 })).rejects.toThrow(
+        "Cors:AllowedOrigins cannot combine '*' with explicit origins.",
+      );
+    } finally {
+      await stopGeneratedNodeServer(mixed);
+    }
+  }, 60_000);
 
   it("serves the liveness and readiness probes", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }

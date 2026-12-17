@@ -429,6 +429,7 @@ describe("DotNetApplicationTransformer", () => {
       invalidValueMessage: "Invalid value.",
       internalServerErrorMessage: "Internal server error.",
       unhandledExceptionLogMessage: "Unhandled exception.",
+      corsAllowedOriginsConfigurationKey: "Cors:AllowedOrigins",
       registrationsUsings: [
         "System.Text.Json.Serialization",
         "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Exceptions",
@@ -436,6 +437,7 @@ describe("DotNetApplicationTransformer", () => {
         "Microsoft.AspNetCore.Builder",
         "Microsoft.AspNetCore.Http",
         "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration",
         "Microsoft.Extensions.DependencyInjection",
       ],
       endpointMapMethods: ["MapWalletEndpoints"],
@@ -830,6 +832,7 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
     expect(bootstrap.openApiDocumentTestUsings).toEqual([
       "System.Text.Json",
       `${root}.Bootstrap`,
+      "Microsoft.AspNetCore.Hosting",
       "Microsoft.AspNetCore.Mvc.Testing",
       "Xunit",
     ]);

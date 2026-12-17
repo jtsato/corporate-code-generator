@@ -24,6 +24,7 @@ const BOOTSTRAP_TEST_PROJECT_REFERENCES: readonly string[] = ["../../main/Bootst
 const BOOTSTRAP_TEMPLATE_IDS: readonly string[] = [
   "bootstrap-program",
   "bootstrap-appsettings",
+  "bootstrap-appsettings-development",
   "bootstrap-core-registrations",
   "bootstrap-infra-persistence-registrations",
 ];

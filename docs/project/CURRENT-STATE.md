@@ -510,6 +510,15 @@ Milestone 8.13 closes repository-hygiene gap X7 under [ADR-116](../adr/ADR-116-d
 - The README documents only the selected modules and current capabilities: SDK/TFM, in-memory persistence, `en`/`pt-BR`, paging/filtering/sorting, CRUD and HTTP 409 conflicts. It contains no Docker, CORS, CI, `.env` or relational-persistence claims. The `.gitignore` covers build/test/coverage/NuGet/IDE/OS artifacts without ignoring project configuration files.
 - Goldens were regenerated from the built CLI; two generations were byte-identical. `npm run typecheck`, `npm run lint`, `npm run build`, `npm test`, `npm run smoke:dotnet`, `npm run smoke:build:dotnet` and `git diff --check` are the required evidence for this milestone. Maven was not run because Java artifacts are unchanged.
 
+## Milestone 8.14 Validation
+
+Milestone 8.14 closes environment-configuration gap X8 and the K1 OpenAPI exposure finding under [ADR-117](../adr/ADR-117-dotnet-environment-configuration-and-cors.md). The .NET Bootstrap now emits base and Development settings, the Web API owns configuration-driven CORS, and OpenAPI mapping is restricted to Development while service registration remains unconditional.
+
+- Measured dry-run counts for `examples/wallet-service/model.yaml`: full profile `122` CREATE; `--module build` `7`; `--module core` `53`; `--module infra-persistence` `72`; `--module web-api` `87`; `--module bootstrap` `115`; `--module build --module infra-persistence` `79`; `--module build --module web-api` `94`; and `--module build --module bootstrap` `122`. The .NET pack contains `122` templates and the build precompiled `429` templates across four packs.
+- The only new artifact is `src/main/Bootstrap/appsettings.Development.json`; both generated settings files keep `AllowedHosts: "*"` and `Cors:AllowedOrigins: []`. The six affected existing goldens and the new golden were regenerated from the built CLI; the generated inventory is `122/122` with zero missing or duplicate targets.
+- CORS is absent from the service and pipeline when the list is empty, uses exact `WithOrigins` matches for explicit origins, accepts only the lone `"*"` through `AllowAnyOrigin`, never enables credentials, and rejects a wildcard mixed with an explicit origin. `AddOpenApi` is unconditional; `MapOpenApi` is Development-only, producing 200 in Development and 404 in Production.
+- Generated wallet/native test targets remain `167` and `436` for wallet/primitives. `npm test` passed with `107` files and `1320` tests; `smoke:dotnet` passed `14/14`, `smoke:build:dotnet` passed `5/5`, and `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` passed `22/22`. The latter exercised exact-origin, lone-wildcard and mixed-list CORS behavior plus Development/Production OpenAPI behavior. Lint, typecheck, build and `git diff --check` passed; no dependency installation or commit was performed.
+
 ## Milestone 7.7 Validation
 
 Run context: main workspace, NestJS generated-project quality gate; date: 2026-08-10. Windows, Node.js 26.5.1, npm 11.18.0.

@@ -631,6 +631,8 @@ export interface DotNetWebApiTemplateModel {
   readonly invalidValueMessage: string;
   readonly internalServerErrorMessage: string;
   readonly unhandledExceptionLogMessage: string;
+  /** Configuration key containing the runtime CORS allowlist. */
+  readonly corsAllowedOriginsConfigurationKey: string;
   /** What `WebApiRegistrations` imports, `System` first, then ordinal, without duplicates. */
   readonly registrationsUsings: readonly string[];
   /** The `Map<Entity>Endpoints` method of every entity, in model order. */
@@ -783,6 +785,8 @@ export interface DotNetReadmeApiTemplateModel {
 export interface DotNetReadmeHostTemplateModel {
   readonly healthChecks: readonly { readonly path: string; readonly purpose: string }[];
   readonly openApiPath: string;
+  readonly openApiEnvironment: string;
+  readonly corsPolicy: string;
 }
 
 /** Render-ready documentation for the selected .NET modules only. */

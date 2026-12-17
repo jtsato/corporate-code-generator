@@ -30,11 +30,11 @@ public sealed class WebApiTestHost : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Services.AddWebApi();
+        builder.Services.AddWebApi(builder.Configuration);
         configureServices(builder.Services);
 
         var application = builder.Build();
-        application.UseWebApi();
+        application.UseWebApi(builder.Configuration);
         mapEndpoints(application);
         await application.StartAsync();
 

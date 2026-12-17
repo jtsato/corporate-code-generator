@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Io.Github.Jtsato.Walletservice.Bootstrap;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -10,11 +11,12 @@ public sealed class OpenApiDocumentTests
     [Fact]
     public async Task DescribesEveryOperation()
     {
-        await using var factory = new WebApplicationFactory<Program>();
-        using var client = factory.CreateClient();
+        await using var developmentFactory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var developmentClient = developmentFactory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        using var response = await client.GetAsync("/openapi/v1.json", cancellationToken);
+        using var response = await developmentClient.GetAsync("/openapi/v1.json", cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
@@ -29,5 +31,12 @@ public sealed class OpenApiDocumentTests
         Assert.Contains("409", paths.GetProperty("/wallets").GetProperty("post").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("put").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("patch").GetProperty("responses").EnumerateObject().Select(response => response.Name));
+
+        await using var productionFactory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var productionClient = productionFactory.CreateClient();
+        using var productionResponse = await productionClient.GetAsync("/openapi/v1.json", cancellationToken);
+
+        Assert.Equal(404, (int)productionResponse.StatusCode);
     }
 }

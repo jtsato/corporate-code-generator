@@ -8,6 +8,10 @@ builds, passes its tests and boots. Release 3 stays open (see D10). Amends
 [ADR-105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md) D7 and D11 and part of its rejected
 alternatives, and refines ADR-101 D2 and D3 (see Discrepancies).
 
+ADR-117 amends the environment-specific parts of D3: `appsettings.Development.json` is now generated,
+the default CORS policy is closed, and the OpenAPI document is mapped only in `Development` while its
+services remain registered in every environment.
+
 ## Context
 
 Milestone 8.4 generates the web API as a class library with a documented hosting contract (ADR-105 D7) and no
@@ -192,8 +196,8 @@ score of at least 95 with the existing break at 85; new code is fully killed exc
 ## Discrepancies with earlier ADRs
 
 * ADR-101 D3 assigned dependency-injection registration to the host; the registrations are hybrid (D1).
-* ADR-101 D2 listed `appsettings*.json`; only `appsettings.json` is generated, `appsettings.Development.json`
-  waits for milestone 8.14.
+* ADR-101 D2 listed `appsettings*.json`; milestone 8.14 and [ADR-117](ADR-117-dotnet-environment-configuration-and-cors.md)
+  now generate both `appsettings.json` and `appsettings.Development.json`.
 * ADR-105 D7's "the repetition between `WebApiTestHost` and the bootstrap is the cost" no longer applies (D2), and
   its rejection of generated DI extensions in the web project is amended: `WebApiRegistrations` is generated there.
 * ADR-105 D11 rejected `Microsoft.AspNetCore.Mvc.Testing`; it is adopted, for `IntegrationTest.Bootstrap` only.
@@ -208,7 +212,8 @@ score of at least 95 with the existing break at 85; new code is fully killed exc
 * The packages are 10.0.16 and the local runtime 10.0.15; this works, and CI installs SDK 10.0.116.
 * `reserveEphemeralPort` releases the port before the server binds it, so a race is possible.
 * The gate adds minutes to the CI job.
-* The OpenAPI document and `AllowedHosts` `*` are exposed in every environment until milestone 8.14.
+* The OpenAPI document is mapped only in `Development` after milestone 8.14; `AllowedHosts` remains `*`
+  by the explicit scope decision in ADR-117.
 * Deriving the type list now needs the `IntegrationTest.Bootstrap` restore.
 * The inert `DOTNET020` bootstrap namespace lists have equivalent mutants.
 * The explicit `Program` diverges from the Microsoft template (intended).

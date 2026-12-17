@@ -435,6 +435,7 @@ describe("GenerateCommand", () => {
       "src/main/Bootstrap/Bootstrap.csproj",
       "src/main/Bootstrap/Program.cs",
       "src/main/Bootstrap/appsettings.json",
+      "src/main/Bootstrap/appsettings.Development.json",
       "src/main/Bootstrap/Commons/CoreRegistrations.cs",
       "src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs",
       "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",

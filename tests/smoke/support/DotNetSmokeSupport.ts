@@ -173,7 +173,15 @@ const capturedOutputLimit = 64 * 1024;
  * timeout fires during startup can still stop it. Teardown is the caller's
  * (`stopGeneratedNodeServer` terminates the process tree).
  */
-export function spawnGeneratedDotNetServer(dllPath: string, cwd: string, port: number): GeneratedServer {
+export function spawnGeneratedDotNetServer(
+  dllPath: string,
+  cwd: string,
+  port: number,
+  options: {
+    readonly environment?: string;
+    readonly variables?: Readonly<Record<string, string>>;
+  } = {},
+): GeneratedServer {
   let captured = "";
   let exitInfo: { readonly code: number | null; readonly signal: NodeJS.Signals | null } | undefined;
 
@@ -182,8 +190,9 @@ export function spawnGeneratedDotNetServer(dllPath: string, cwd: string, port: n
     env: {
       ...dotnetEnvironment,
       ASPNETCORE_URLS: `http://127.0.0.1:${String(port)}`,
-      ASPNETCORE_ENVIRONMENT: "Production",
-      DOTNET_ENVIRONMENT: "Production",
+      ASPNETCORE_ENVIRONMENT: options.environment ?? "Production",
+      DOTNET_ENVIRONMENT: options.environment ?? "Production",
+      ...options.variables,
     },
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",

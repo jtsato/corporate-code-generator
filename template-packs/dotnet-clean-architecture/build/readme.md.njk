@@ -86,7 +86,9 @@ The generated host exposes these process-level health checks:
 | `{{ healthCheck.path }}` | {{ healthCheck.purpose }} |
 {% endfor %}
 
-The OpenAPI document is served at `{{ host.openApiPath }}`.
+The OpenAPI document is served at `{{ host.openApiPath }}` in the `{{ host.openApiEnvironment }}` environment.
+
+{{ host.corsPolicy }}
 {% endif -%}
 
 ## Regenerating
