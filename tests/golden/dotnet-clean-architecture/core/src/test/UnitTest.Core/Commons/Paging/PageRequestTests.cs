@@ -15,10 +15,28 @@ public sealed class PageRequestTests
         Assert.Equal(3, request.Page);
         Assert.Equal(25, request.Size);
         Assert.Equal(75L, request.Offset);
+        Assert.Empty(request.Sort);
         Assert.Equal((long)int.MaxValue * PageRequest.MaxSize, last.Offset);
         Assert.Equal(0, PageRequest.DefaultPage);
         Assert.Equal(20, PageRequest.DefaultSize);
         Assert.Equal(100, PageRequest.MaxSize);
+    }
+
+    [Fact]
+    public void KeepsTheSortInOrderAndCopiesIt()
+    {
+        var orders = new List<SortOrder> { new("balance", SortDirection.Descending), new("id", SortDirection.Ascending) };
+
+        var request = new PageRequest(0, 10, orders);
+        orders.Clear();
+
+        Assert.Equal([new SortOrder("balance", SortDirection.Descending), new SortOrder("id", SortDirection.Ascending)], request.Sort);
+    }
+
+    [Fact]
+    public void RejectsASortWithANullOrder()
+    {
+        Assert.Throws<ArgumentException>(() => new PageRequest(0, 10, [null!]));
     }
 
     [Fact]

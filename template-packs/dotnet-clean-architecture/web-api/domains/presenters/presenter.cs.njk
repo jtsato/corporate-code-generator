@@ -18,6 +18,8 @@ internal static class {{ names.presenter }}
 {%- endfor %}
     ];
 
+    private static readonly IReadOnlyList<string> SortFields = [{{ page.sortFieldNamesLiteral }}];
+
     public static {{ names.createCommand }} ToCommand({{ names.createRequest }} request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -73,12 +75,13 @@ internal static class {{ names.presenter }}
         };
     }
 
-    public static {{ names.getPageQuery }} ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter)
+    public static {{ names.getPageQuery }} ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
         var violations = new List<FieldViolation>();
         var pageNumber = ParseNumber(page, "{{ page.paging.pageInvalid.field }}", violations);
         var pageSize = ParseNumber(size, "{{ page.paging.sizeInvalid.field }}", violations);
         var expression = FilterParser.Parse(filter, FilterFields, violations);
+        var orders = SortParser.Parse(sort, SortFields, violations);
 
         if (violations.Count > 0)
         {
@@ -90,6 +93,7 @@ internal static class {{ names.presenter }}
             Page = pageNumber,
             Size = pageSize,
             Filter = expression,
+            Sort = orders,
         };
     }
 

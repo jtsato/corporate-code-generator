@@ -29,7 +29,9 @@ public sealed class GetWalletPageUseCaseTests
         var result = await useCase.ExecuteAsync(query, cancellationToken);
 
         Assert.Same(expected, result);
-        Assert.Equal([new PageRequest(2, 5)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(2, received.Page);
+        Assert.Equal(5, received.Size);
         Assert.Same(filter, Assert.Single(gateway.ReceivedFilters));
         Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
     }
@@ -42,8 +44,45 @@ public sealed class GetWalletPageUseCaseTests
 
         await useCase.ExecuteAsync(new GetWalletPageQuery(), TestContext.Current.CancellationToken);
 
-        Assert.Equal([new PageRequest(PageRequest.DefaultPage, PageRequest.DefaultSize)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(PageRequest.DefaultPage, received.Page);
+        Assert.Equal(PageRequest.DefaultSize, received.Size);
+        Assert.Empty(received.Sort);
         Assert.Same(FilterExpression.Empty, Assert.Single(gateway.ReceivedFilters));
+    }
+
+    [Fact]
+    public async Task PassesTheSortToTheGatewayInOrder()
+    {
+        var gateway = new FakeGetWalletPageGateway(new PageResult<Wallet>([], 0, 20, 0));
+        var useCase = new GetWalletPageUseCase(gateway);
+        var query = new GetWalletPageQuery
+        {
+            Sort = [new SortOrder("id", SortDirection.Descending), new SortOrder("id", SortDirection.Ascending)],
+        };
+
+        await useCase.ExecuteAsync(query, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [new SortOrder("id", SortDirection.Descending), new SortOrder("id", SortDirection.Ascending)],
+            Assert.Single(gateway.ReceivedPages).Sort);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAFieldTheEntityDoesNotHaveByItsPosition()
+    {
+        var gateway = new FakeGetWalletPageGateway(new PageResult<Wallet>([], 0, 20, 0));
+        var useCase = new GetWalletPageUseCase(gateway);
+        var query = new GetWalletPageQuery
+        {
+            Sort = [new SortOrder("id", SortDirection.Ascending), new SortOrder("rejected-field", SortDirection.Ascending)],
+        };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(query, TestContext.Current.CancellationToken));
+
+        Assert.Equal([new FieldViolation("sort[1]", "common.sort.field.unsupported", "Unsupported sort field.")], exception.Violations);
+        Assert.Empty(gateway.ReceivedPages);
     }
 
     [Fact]

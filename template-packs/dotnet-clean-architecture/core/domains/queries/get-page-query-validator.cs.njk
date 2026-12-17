@@ -8,6 +8,8 @@ internal static class {{ names.getPageQueryValidator }}
 {
     private static readonly HashSet<string> FilterFields = new([{{ page.filterFieldNamesLiteral }}], StringComparer.Ordinal);
 
+    private static readonly HashSet<string> SortFields = new([{{ page.sortFieldNamesLiteral }}], StringComparer.Ordinal);
+
     public static void Validate({{ names.getPageQuery }} query)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -20,6 +22,16 @@ internal static class {{ names.getPageQueryValidator }}
             if (!FilterFields.Contains(conditions[index].Field))
             {
                 violations.Add(new FieldViolation($"filter[{index}]", "{{ page.unsupportedFilterField.key }}", "{{ page.unsupportedFilterField.message }}"));
+            }
+        }
+
+        var orders = query.Sort ?? [];
+
+        for (var index = 0; index < orders.Count; index++)
+        {
+            if (!SortFields.Contains(orders[index].Field))
+            {
+                violations.Add(new FieldViolation($"sort[{index}]", "{{ page.unsupportedSortField.key }}", "{{ page.unsupportedSortField.message }}"));
             }
         }
 

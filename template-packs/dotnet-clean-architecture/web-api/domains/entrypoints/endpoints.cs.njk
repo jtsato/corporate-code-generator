@@ -104,10 +104,11 @@ public static class {{ names.endpoints }}
         string? page,
         string? size,
         string[]? filter,
+        string[]? sort,
         {{ names.getPageUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
-        var result = await useCase.ExecuteAsync({{ names.presenter }}.ToPageQuery(page, size, filter), cancellationToken);
+        var result = await useCase.ExecuteAsync({{ names.presenter }}.ToPageQuery(page, size, filter, sort), cancellationToken);
 
         return TypedResults.Ok({{ names.presenter }}.ToPageResponse(result));
     }

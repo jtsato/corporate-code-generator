@@ -54,8 +54,8 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 30, infra-persistence 30, web-api 68 and Bootstrap 5 tests. */
-const WALLET_TEST_COUNT = 133;
+/** The whole wallet profile: Core 34, infra-persistence 41, web-api 76 and Bootstrap 6 tests. */
+const WALLET_TEST_COUNT = 157;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -449,6 +449,78 @@ describe(".NET generated project smoke test", () => {
     expect(await pageOf(running, `${PAIR_FILTER}&page=2&size=1`)).toEqual({ items: [], page: 2, size: 1, totalItems: 2, totalPages: 2 });
   }, 30_000);
 
+  it("sorts the wallets by balance and identifier, keeps creation order for ties and composes with filtering and paging", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const [low, high, tied] = [randomUUID(), randomUUID(), randomUUID()];
+    // The first and the third wallet have the same balance, so only creation order tells them apart.
+    for (const [id, balance] of [[low, 7101.25], [high, 7103.5], [tied, 7101.25]] as const) {
+      const created = await postWallet(running, JSON.stringify({ id, balance }));
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+    const scope = "filter=balance:in:7101.25,7103.5";
+    const idsOf = async (query: string): Promise<readonly string[]> =>
+      (await pageOf(running, `${scope}&${query}`)).items.map((item) => item.id);
+    const byId = [low, tied].sort();
+
+    expect(await idsOf("")).toEqual([low, high, tied]);
+    expect(await idsOf("sort=balance:asc")).toEqual([low, tied, high]);
+    expect(await idsOf("sort=balance:desc")).toEqual([high, low, tied]);
+    expect(await idsOf("sort=balance:desc&sort=id:asc")).toEqual([high, ...byId]);
+    expect(await idsOf("sort=balance:asc&sort=id:desc")).toEqual([...byId.reverse(), high]);
+    expect(await idsOf("sort=balance:asc&sort=balance:desc")).toEqual([low, tied, high]);
+    expect(await idsOf(`sort=id:asc&filter=id:in:${low},${high}`)).toEqual([low, high].sort());
+
+    const second = await pageOf(running, `${scope}&sort=balance:desc&page=1&size=2`);
+    expect(second).toEqual({ items: [{ id: tied, balance: 7101.25 }], page: 1, size: 2, totalItems: 3, totalPages: 2 });
+    const unsorted = await pageOf(running, scope);
+    const sorted = await pageOf(running, `${scope}&sort=balance:desc`);
+    expect([sorted.totalItems, sorted.totalPages]).toEqual([unsorted.totalItems, unsorted.totalPages]);
+  }, 30_000);
+
+  it("rejects an invalid sort with the field it concerns, never echoes the value and answers in the requested language", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const cases: readonly (readonly [string, string, string, string])[] = [
+      ["sort=balance", "sort[0]", "Sort format is invalid.", "balance"],
+      ["sort=", "sort[0]", "Sort format is invalid.", "="],
+      ["sort=balance:asc:rejected-value", "sort[0]", "Sort format is invalid.", "rejected-value"],
+      ["sort=rejected-field:asc", "sort[0]", "Unsupported sort field.", "rejected-field"],
+      ["sort=Balance:asc", "sort[0]", "Unsupported sort field.", "Balance"],
+      ["sort=balance:rejected-direction", "sort[0]", "Unsupported sort direction.", "rejected-direction"],
+      ["sort=balance:ASC", "sort[0]", "Unsupported sort direction.", "ASC"],
+      ["sort=balance:asc&sort=rejected-field:desc", "sort[1]", "Unsupported sort field.", "rejected-field"],
+    ];
+
+    for (const [query, name, message, echo] of cases) {
+      const { status, text } = await getPage(running, query);
+      expect(status, `${query}\n${running.output()}`).toBe(400);
+      expect(JSON.parse(text) as ErrorBody, query).toEqual({
+        code: 400,
+        message: "Invalid request.",
+        fields: [{ name, message }],
+      });
+      expect(text, query).not.toContain(echo);
+    }
+
+    const together = await getPage(running, "page=abc&filter=rejected-value&sort=rejected-value");
+    expect((JSON.parse(together.text) as ErrorBody).fields).toEqual([
+      { name: "page", message: "Invalid value." },
+      { name: "filter[0]", message: "Filter format is invalid." },
+      { name: "sort[0]", message: "Sort format is invalid." },
+    ]);
+
+    const portuguese = await fetch(`${running.baseUrl}/wallets?sort=rejected-field:asc`, { headers: { "accept-language": "pt-BR" } });
+    expect(portuguese.status, running.output()).toBe(400);
+    expect(portuguese.headers.get("content-language")).toBe("pt-BR");
+    expect((await portuguese.json()) as ErrorBody).toEqual({
+      code: 400,
+      message: "Requisição inválida.",
+      fields: [{ name: "sort[0]", message: "Campo de ordenação não suportado." }],
+    });
+  }, 30_000);
+
   it("filters the wallets by identifier, balance range, membership, presence and inequality", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }
     const running = server as GeneratedServer;
@@ -602,6 +674,7 @@ describe(".NET generated project smoke test", () => {
       { name: "page", in: "query", schema: { type: "string" } },
       { name: "size", in: "query", schema: { type: "string" } },
       { name: "filter", in: "query", schema: { type: "array", items: { type: "string" } } },
+      { name: "sort", in: "query", schema: { type: "array", items: { type: "string" } } },
     ]);
   }, 30_000);
 

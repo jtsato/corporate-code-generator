@@ -104,10 +104,11 @@ public static class WalletEndpoints
         string? page,
         string? size,
         string[]? filter,
+        string[]? sort,
         IGetWalletPageUseCase useCase,
         CancellationToken cancellationToken)
     {
-        var result = await useCase.ExecuteAsync(WalletPresenter.ToPageQuery(page, size, filter), cancellationToken);
+        var result = await useCase.ExecuteAsync(WalletPresenter.ToPageQuery(page, size, filter, sort), cancellationToken);
 
         return TypedResults.Ok(WalletPresenter.ToPageResponse(result));
     }

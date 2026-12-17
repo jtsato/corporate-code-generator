@@ -82,9 +82,111 @@ public sealed class {{ names.getPageProviderTests }}
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => provider.ExecuteAsync(new PageRequest(0, 20), filter, TestContext.Current.CancellationToken));
 
-        Assert.Equal("{{ page.unknownFilterFieldMessage }}", exception.Message);
+        Assert.Equal("{{ page.unknownFieldMessage }}", exception.Message);
     }
 
+    [Fact]
+    public async Task SortsBeforeSlicingWithoutChangingTheTotals()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ascending = new SortOrder("{{ page.sample.field }}", SortDirection.Ascending);
+        var descending = new SortOrder("{{ page.sample.field }}", SortDirection.Descending);
+
+        var all = await provider.ExecuteAsync(new PageRequest(0, 20, [ascending]), FilterExpression.Empty, cancellationToken);
+        var reversed = await provider.ExecuteAsync(new PageRequest(0, 20, [descending]), FilterExpression.Empty, cancellationToken);
+        var firstDescending = await provider.ExecuteAsync(new PageRequest(0, 1, [descending]), FilterExpression.Empty, cancellationToken);
+        var secondDescending = await provider.ExecuteAsync(new PageRequest(1, 1, [descending]), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal([First(), Second()], all.Items);
+        Assert.Equal([Second(), First()], reversed.Items);
+        Assert.Equal([Second()], firstDescending.Items);
+        Assert.Equal([First()], secondDescending.Items);
+        Assert.Equal(2L, firstDescending.TotalItems);
+        Assert.Equal(2L, secondDescending.TotalPages);
+    }
+
+    [Fact]
+    public async Task SortsAfterFiltering()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var filter = new FilterExpression([new FilterCondition("{{ page.sample.field }}", FilterOperator.Equal, [{{ page.sample.value }}])]);
+
+        var result = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ page.sample.field }}", SortDirection.Descending)]), filter, TestContext.Current.CancellationToken);
+
+        Assert.Equal([First()], result.Items);
+        Assert.Equal(1L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAFieldTheEntityDoesNotHave()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var sort = new PageRequest(0, 20, [new SortOrder("rejected-field", SortDirection.Ascending)]);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => provider.ExecuteAsync(sort, FilterExpression.Empty, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ page.unknownFieldMessage }}", exception.Message);
+    }
+{% for test in page.tieSortTests %}
+    [Fact]
+    public async Task KeepsTheInsertionOrderOfEqualValuesInBothDirections()
+    {
+        var repository = new {{ names.repository }}();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The tied entity goes in first: equal sort values keep the insertion order, descending included.
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in test.tiedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        var provider = new {{ names.getPageProvider }}(repository);
+
+        var ascending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Ascending)]), FilterExpression.Empty, cancellationToken);
+        var descending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], ascending.Items.Select(item => item.{{ identifier.name }}));
+        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], descending.Items.Select(item => item.{{ identifier.name }}));
+    }
+{% endfor %}
+{%- for test in page.nullSortTests %}
+    [Fact]
+    public async Task PlacesAnAbsentValueLastInBothDirections()
+    {
+        var repository = new {{ names.repository }}();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in test.absentInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        var provider = new {{ names.getPageProvider }}(repository);
+
+        var ascending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Ascending)]), FilterExpression.Empty, cancellationToken);
+        var descending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken);
+
+        // The entity without a value went in first and still comes last.
+        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], ascending.Items.Select(item => item.{{ identifier.name }}));
+        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], descending.Items.Select(item => item.{{ identifier.name }}));
+    }
+{% endfor %}
     [Fact]
     public async Task ThrowsWhenCanceled()
     {

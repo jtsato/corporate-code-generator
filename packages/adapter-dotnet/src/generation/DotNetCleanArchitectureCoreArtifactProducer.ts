@@ -16,6 +16,8 @@ const CORE_PROJECT_REFERENCE = "../../main/Core/Core.csproj";
 const SHARED_CORE_TEMPLATE_IDS: readonly string[] = [
   "core-page-request",
   "core-page-result",
+  "core-sort-direction",
+  "core-sort-order",
   "core-filter-operator",
   "core-filter-condition",
   "core-filter-expression",

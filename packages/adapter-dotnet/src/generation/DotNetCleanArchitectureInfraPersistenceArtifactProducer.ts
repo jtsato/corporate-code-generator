@@ -15,10 +15,16 @@ const CORE_PROJECT_REFERENCE = "../Core/Core.csproj";
 const INFRA_PERSISTENCE_PROJECT_REFERENCE = "../../main/Infra.Persistence/Infra.Persistence.csproj";
 
 /** The shared Infra.Persistence files, in producer order. */
-const SHARED_INFRA_TEMPLATE_IDS: readonly string[] = ["infra-persistence-in-memory-filter"];
+const SHARED_INFRA_TEMPLATE_IDS: readonly string[] = [
+  "infra-persistence-in-memory-filter",
+  "infra-persistence-in-memory-sort",
+];
 
 /** The shared IntegrationTest.Infra.Persistence files, in producer order. */
-const SHARED_TEST_TEMPLATE_IDS: readonly string[] = ["infra-persistence-in-memory-filter-test"];
+const SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
+  "infra-persistence-in-memory-filter-test",
+  "infra-persistence-in-memory-sort-test",
+];
 
 type EntityFiles = readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[];
 

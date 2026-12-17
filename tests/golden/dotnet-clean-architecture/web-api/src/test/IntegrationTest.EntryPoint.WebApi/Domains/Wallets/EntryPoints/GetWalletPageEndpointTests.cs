@@ -31,7 +31,10 @@ public sealed class GetWalletPageEndpointTests
         using var response = await host.Client.GetAsync("/wallets", cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal([new PageRequest(PageRequest.DefaultPage, PageRequest.DefaultSize)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(PageRequest.DefaultPage, received.Page);
+        Assert.Equal(PageRequest.DefaultSize, received.Size);
+        Assert.Empty(received.Sort);
         Assert.Empty(Assert.Single(gateway.ReceivedFilters).Conditions);
     }
 
@@ -45,7 +48,9 @@ public sealed class GetWalletPageEndpointTests
         using var response = await host.Client.GetAsync("/wallets?page=2&size=5", cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal([new PageRequest(2, 5)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(2, received.Page);
+        Assert.Equal(5, received.Size);
     }
 
     [Fact]
@@ -96,6 +101,122 @@ public sealed class GetWalletPageEndpointTests
         Assert.Equal([new Guid("00000000-0000-4000-8000-000000000001")], conditions[0].Values);
         Assert.Equal(FilterOperator.In, conditions[1].Operator);
         Assert.Equal([new Guid("00000000-0000-4000-8000-000000000001"), new Guid("00000000-0000-4000-8000-000000000002")], conditions[1].Values);
+    }
+
+
+    [Fact]
+    public async Task SortsByIdAscending()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=id:asc", cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal([new SortOrder("id", SortDirection.Ascending)], Assert.Single(gateway.ReceivedPages).Sort);
+    }
+
+    [Fact]
+    public async Task SortsByBalanceAscending()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=balance:asc", cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal([new SortOrder("balance", SortDirection.Ascending)], Assert.Single(gateway.ReceivedPages).Sort);
+    }
+
+    [Fact]
+    public async Task PassesRepeatedSortsToTheGatewayInRequestOrder()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=id:desc&sort=id:asc", cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal(
+            [new SortOrder("id", SortDirection.Descending), new SortOrder("id", SortDirection.Ascending)],
+            Assert.Single(gateway.ReceivedPages).Sort);
+    }
+
+    [Fact]
+    public async Task RejectsAMalformedSortWithoutEchoingIt()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=rejected-value", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"Invalid request.","fields":[{"name":"sort[0]","message":"Sort format is invalid."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAnUnsupportedField()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=id:asc&sort=rejected-field:asc", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"Invalid request.","fields":[{"name":"sort[1]","message":"Unsupported sort field."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task RejectsAnUnsupportedSortDirectionWithoutEchoingIt()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=id:rejected-direction", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"Invalid request.","fields":[{"name":"sort[0]","message":"Unsupported sort direction."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task ReportsPageFilterAndSortFailuresTogetherInThatOrder()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/wallets?sort=rejected-value&filter=rejected-value&page=rejected-value", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"Invalid request.","fields":[{"name":"page","message":"Invalid value."},{"name":"filter[0]","message":"Filter format is invalid."},{"name":"sort[0]","message":"Sort format is invalid."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.ReceivedPages);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAnUnsupportedFieldInTheRequestedLocale()
+    {
+        var gateway = new FakeWalletGateway();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
+
+        using var response = await host.Client.GetAsync("/wallets?sort=rejected-field:asc", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        using var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var field = Assert.Single(body.RootElement.GetProperty("fields").EnumerateArray());
+        Assert.Equal("sort[0]", field.GetProperty("name").GetString());
+        Assert.Equal("Campo de ordenação não suportado.", field.GetProperty("message").GetString());
+        Assert.Empty(gateway.ReceivedPages);
     }
 
     [Fact]

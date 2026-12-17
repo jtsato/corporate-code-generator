@@ -176,6 +176,8 @@ describe("dotnet clean architecture artifact producers", () => {
       ["core-not-found-exception", {}],
       ["core-page-request", {}],
       ["core-page-result", {}],
+      ["core-sort-direction", {}],
+      ["core-sort-order", {}],
       ["core-filter-operator", {}],
       ["core-filter-condition", {}],
       ["core-filter-expression", {}],
@@ -187,7 +189,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...perEntity("Wallets", "Wallet", true),
       ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations).toHaveLength(5 + 5 + 60 + 1 + 2 + 12);
+    expect(invocations).toHaveLength(5 + 7 + 60 + 1 + 2 + 12);
   });
 
   it("gives the Core templates their namespaces, names and values", () => {
@@ -245,11 +247,14 @@ describe("dotnet clean architecture artifact producers", () => {
         "IsNull",
         "IsNotNull",
       ],
+      sortDirections: ["Ascending", "Descending"],
     };
 
     for (const templateId of [
       "core-page-request",
       "core-page-result",
+      "core-sort-direction",
+      "core-sort-order",
       "core-filter-operator",
       "core-filter-condition",
       "core-filter-expression",
@@ -299,14 +304,16 @@ describe("dotnet clean architecture artifact producers", () => {
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
       ["infra-persistence-project", {}],
       ["infra-persistence-in-memory-filter", {}],
+      ["infra-persistence-in-memory-sort", {}],
       ...infraFiles("Wallets", "Wallet"),
       ...infraFiles("Accounts", "Account"),
       ["infra-persistence-integration-test-project", {}],
       ["infra-persistence-in-memory-filter-test", {}],
+      ["infra-persistence-in-memory-sort-test", {}],
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 1 + 16 + 1 + 1 + 10);
+    expect(invocations).toHaveLength(1 + 2 + 16 + 1 + 2 + 10);
   });
 
   it("gives the persistence templates their projects, namespaces, names and values", () => {
@@ -330,11 +337,16 @@ describe("dotnet clean architecture artifact producers", () => {
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
         filters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
         testFilters: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Filters",
+        corePaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+        sorting: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting",
+        testSorting: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Sorting",
       },
     };
 
     expect(model("infra-persistence-in-memory-filter")).toEqual(sharedInfra);
     expect(model("infra-persistence-in-memory-filter-test")).toEqual(sharedInfra);
+    expect(model("infra-persistence-in-memory-sort")).toEqual(sharedInfra);
+    expect(model("infra-persistence-in-memory-sort-test")).toEqual(sharedInfra);
     expect(model("infra-persistence-get-page-provider", 1)).toMatchObject({
       typeName: "Account",
       names: { getPageProvider: "GetAccountPageProvider", getPageGateway: "IGetAccountPageGateway" },
@@ -406,6 +418,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-filter-value-kind", {}],
       ["web-api-filter-field-definition", {}],
       ["web-api-filter-parser", {}],
+      ["web-api-sort-parser", {}],
       ["web-api-locale-negotiation", {}],
       ["web-api-message-catalog", {}],
       ...webApiFiles("Wallets", "Wallet"),
@@ -420,7 +433,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 8 + 3 + 14 + 1 + 6 + 14);
+    expect(invocations).toHaveLength(1 + 9 + 3 + 14 + 1 + 6 + 14);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {
@@ -452,6 +465,7 @@ describe("dotnet clean architecture artifact producers", () => {
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        corePaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
         localization: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Localization",
         testLocalization: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Localization",
       },
@@ -478,6 +492,12 @@ describe("dotnet clean architecture artifact producers", () => {
       filterParser: expect.objectContaining({
         valueKinds: ["String", "Boolean", "Int32", "Int64", "Decimal", "Uuid", "Date", "DateTime"],
       }),
+      sortParser: expect.objectContaining({
+        directions: [
+          { alias: "asc", direction: "Ascending" },
+          { alias: "desc", direction: "Descending" },
+        ],
+      }),
     };
 
     for (const templateId of [
@@ -490,6 +510,7 @@ describe("dotnet clean architecture artifact producers", () => {
       "web-api-filter-value-kind",
       "web-api-filter-field-definition",
       "web-api-filter-parser",
+      "web-api-sort-parser",
       "web-api-test-host",
       "web-api-health-endpoint-test",
       "web-api-exception-handler-test",
@@ -507,6 +528,11 @@ describe("dotnet clean architecture artifact producers", () => {
     expect(parser.messages).toMatchObject({
       formatInvalid: { key: "common.rest.filter.format.invalid", message: "Filter format is invalid." },
       valueInvalid: { key: "common.rest.filter.value.invalid", message: "Filter value is invalid." },
+    });
+    const sortParser = (model("web-api-sort-parser") as { sortParser: { messages: unknown } }).sortParser;
+    expect(sortParser.messages).toMatchObject({
+      formatInvalid: { key: "common.rest.sort.format.invalid", message: "Sort format is invalid." },
+      directionUnsupported: { key: "common.rest.sort.direction.unsupported", message: "Unsupported sort direction." },
     });
     expect(model("web-api-page-response", 1)).toMatchObject({
       typeName: "Account",

@@ -19,7 +19,7 @@ public sealed class GetWalletPageUseCase : IGetWalletPageUseCase
     {
         GetWalletPageQueryValidator.Validate(query);
 
-        var page = new PageRequest(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize);
+        var page = new PageRequest(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize, query.Sort);
 
         return gateway.ExecuteAsync(page, query.Filter ?? FilterExpression.Empty, cancellationToken);
     }

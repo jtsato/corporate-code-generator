@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
 
 namespace Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;
@@ -85,9 +86,38 @@ public sealed class WalletRepository
             .ToList();
         IReadOnlyList<WalletEntity> items = page.Offset >= matches.Count
             ? []
-            : [.. matches.Skip((int)page.Offset).Take(page.Size)];
+            : [.. Sorted(matches, page.Sort).Skip((int)page.Offset).Take(page.Size)];
 
         return Task.FromResult(new PageResult<WalletEntity>(items, page.Page, page.Size, matches.Count));
+    }
+
+    // The matches are already in insertion order and Order is stable, so equal sort keys keep that order.
+    private static IEnumerable<WalletEntity> Sorted(List<WalletEntity> matches, IReadOnlyList<SortOrder> sort)
+    {
+        if (sort.Count == 0)
+        {
+            return matches;
+        }
+
+        return matches
+            .Select(entity => (Entity: entity, Keys: sort.Select(order => ValueOf(entity, order.Field)).ToArray()))
+            .Order(Comparer<(WalletEntity Entity, object?[] Keys)>.Create((left, right) => CompareKeys(left.Keys, right.Keys, sort)))
+            .Select(item => item.Entity);
+    }
+
+    private static int CompareKeys(object?[] left, object?[] right, IReadOnlyList<SortOrder> sort)
+    {
+        for (var index = 0; index < sort.Count; index++)
+        {
+            var result = InMemorySort.Compare(left[index], right[index], sort[index].Direction);
+
+            if (result != 0)
+            {
+                return result;
+            }
+        }
+
+        return 0;
     }
 
     private static object? ValueOf(WalletEntity entity, string field)
@@ -96,7 +126,7 @@ public sealed class WalletRepository
         {
             "id" => entity.Id,
             "balance" => entity.Balance,
-            _ => throw new InvalidOperationException("Unknown filter field."),
+            _ => throw new InvalidOperationException("Unknown field."),
         };
     }
 
