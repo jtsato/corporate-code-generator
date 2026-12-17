@@ -1,0 +1,105 @@
+name: .NET Golden Path
+
+# Runs on every change except documentation and the paths owned by the other
+# language Golden Paths (Java and NestJS). Anything not listed as owned by
+# another language is shared and triggers this pipeline.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!packages/adapter-java/**'
+      - '!profiles/java-*/**'
+      - '!template-packs/java-*/**'
+      - '!tests/golden/java-*/**'
+      - '!tests/smoke/java-*'
+      - '!tests/smoke/maven-compile*'
+      - '!tests/smoke/cli.smoke.test.ts'
+      - '!tests/smoke/support/MavenSmokeSupport.ts'
+      - '!tests/integration/Java*'
+      - '!tests/integration/MultiModule*'
+      - '!packages/adapter-nestjs/**'
+      - '!profiles/nestjs-*/**'
+      - '!template-packs/nestjs-*/**'
+      - '!tests/golden/nestjs-*/**'
+      - '!tests/smoke/nestjs-*'
+      - '!tests/smoke/support/NpmSmokeSupport.ts'
+      - '!examples/nestjs-*/**'
+      - '!.github/workflows/**'
+      - '.github/workflows/dotnet-golden-path.yml'
+
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!packages/adapter-java/**'
+      - '!profiles/java-*/**'
+      - '!template-packs/java-*/**'
+      - '!tests/golden/java-*/**'
+      - '!tests/smoke/java-*'
+      - '!tests/smoke/maven-compile*'
+      - '!tests/smoke/cli.smoke.test.ts'
+      - '!tests/smoke/support/MavenSmokeSupport.ts'
+      - '!tests/integration/Java*'
+      - '!tests/integration/MultiModule*'
+      - '!packages/adapter-nestjs/**'
+      - '!profiles/nestjs-*/**'
+      - '!template-packs/nestjs-*/**'
+      - '!tests/golden/nestjs-*/**'
+      - '!tests/smoke/nestjs-*'
+      - '!tests/smoke/support/NpmSmokeSupport.ts'
+      - '!examples/nestjs-*/**'
+      - '!.github/workflows/**'
+      - '.github/workflows/dotnet-golden-path.yml'
+
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet-clean-architecture:
+    name: dotnet-clean-architecture
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup .NET SDK from the generated global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: tests/golden/dotnet-clean-architecture/build/global.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke .NET golden
+        run: npm run smoke:dotnet
+
+      - name: .NET solution build smoke
+        run: npm run smoke:build:dotnet
+        env:
+          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
+
+      - name: .NET generated project smoke
+        run: npm run smoke:generated-project:dotnet
+        env:
+          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'

@@ -1,0 +1,274 @@
+name: Java Golden Paths
+
+# Runs on every change except documentation and the paths owned by the other
+# language Golden Paths (NestJS and .NET). Anything not listed as owned by
+# another language is shared and triggers this pipeline.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!packages/adapter-nestjs/**'
+      - '!profiles/nestjs-*/**'
+      - '!template-packs/nestjs-*/**'
+      - '!tests/golden/nestjs-*/**'
+      - '!tests/smoke/nestjs-*'
+      - '!tests/smoke/support/NpmSmokeSupport.ts'
+      - '!examples/nestjs-*/**'
+      - '!packages/adapter-dotnet/**'
+      - '!profiles/dotnet-*/**'
+      - '!template-packs/dotnet-*/**'
+      - '!tests/golden/dotnet-*/**'
+      - '!tests/smoke/dotnet-*'
+      - '!tests/smoke/support/DotNetSmokeSupport*'
+      - '!tests/integration/DotNet*'
+      - '!.github/workflows/**'
+      - '.github/workflows/java-golden-paths.yml'
+
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!packages/adapter-nestjs/**'
+      - '!profiles/nestjs-*/**'
+      - '!template-packs/nestjs-*/**'
+      - '!tests/golden/nestjs-*/**'
+      - '!tests/smoke/nestjs-*'
+      - '!tests/smoke/support/NpmSmokeSupport.ts'
+      - '!examples/nestjs-*/**'
+      - '!packages/adapter-dotnet/**'
+      - '!profiles/dotnet-*/**'
+      - '!template-packs/dotnet-*/**'
+      - '!tests/golden/dotnet-*/**'
+      - '!tests/smoke/dotnet-*'
+      - '!tests/smoke/support/DotNetSmokeSupport*'
+      - '!tests/integration/DotNet*'
+      - '!.github/workflows/**'
+      - '.github/workflows/java-golden-paths.yml'
+
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  java-spring-clean:
+    name: java-spring-clean
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 25
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke single-module
+        run: npm run smoke
+
+      - name: Maven smoke single-module
+        run: npm run smoke:maven
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+  java-spring-clean-multimodule:
+    name: java-spring-clean-multimodule
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 25
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke Java multi-module
+        run: npm run smoke:java-multimodule
+
+      - name: Maven smoke Java multi-module
+        run: npm run smoke:maven:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: ArchUnit smoke Java multi-module
+        run: npm run smoke:archunit:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Mutation smoke Java multi-module
+        run: npm run smoke:mutation:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Validation smoke Java multi-module
+        run: npm run smoke:validation:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Paging smoke Java multi-module
+        run: npm run smoke:paging:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Paging runtime smoke Java multi-module
+        run: npm run smoke:paging-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Filter smoke Java multi-module
+        run: npm run smoke:filter:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: REST filter smoke Java multi-module
+        run: npm run smoke:rest-filter:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Querydsl filter smoke Java multi-module
+        run: npm run smoke:querydsl-filter:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Querydsl filter runtime smoke Java multi-module
+        run: npm run smoke:querydsl-filter-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Querydsl filter paging runtime smoke Java multi-module
+        run: npm run smoke:querydsl-filter-paging-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: JPA paging smoke Java multi-module
+        run: npm run smoke:jpa-paging:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Querydsl smoke Java multi-module
+        run: npm run smoke:querydsl:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Error handling smoke Java multi-module
+        run: npm run smoke:error-handling:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: CORS smoke Java multi-module
+        run: npm run smoke:cors:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: OpenAPI smoke Java multi-module
+        run: npm run smoke:openapi:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Spring context smoke Java multi-module
+        run: npm run smoke:spring-context:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP runtime smoke Java multi-module
+        run: npm run smoke:http:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP persistence read smoke Java multi-module
+        run: npm run smoke:http-persistence-read:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP filter smoke Java multi-module
+        run: npm run smoke:http-filter:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Find by ID smoke Java multi-module
+        run: npm run smoke:find-by-id:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Create runtime smoke Java multi-module
+        run: npm run smoke:create-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP create smoke Java multi-module
+        run: npm run smoke:http-create:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Update runtime smoke Java multi-module
+        run: npm run smoke:update-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP update smoke Java multi-module
+        run: npm run smoke:http-update:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Delete runtime smoke Java multi-module
+        run: npm run smoke:delete-runtime:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: HTTP delete smoke Java multi-module
+        run: npm run smoke:http-delete:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      - name: Maven reactor smoke Java multi-module
+        run: npm run smoke:maven-reactor:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
+      # Last, so an external registry failure (for example a Docker Hub pull
+      # limit) cannot hide the Maven smokes above.
+      - name: Testcontainers smoke Java multi-module
+        run: npm run smoke:testcontainers:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+          CODEGEN_REQUIRE_DOCKER_SMOKE: 'true'
+          # The runner is discarded after the job, so the Ryuk reaper adds
+          # nothing here and only costs an extra Docker Hub pull.
+          TESTCONTAINERS_RYUK_DISABLED: 'true'

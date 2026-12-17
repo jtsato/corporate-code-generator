@@ -1,5 +1,10 @@
 name: Continuous Integration
 
+# Generator pipeline: lint, typecheck, build, unit tests with coverage and
+# SonarCloud. The native toolchain smokes of each Golden Path run in their own
+# workflows (java-golden-paths.yml, nestjs-golden-path.yml,
+# dotnet-golden-path.yml), so an external Maven, Docker, npm or NuGet failure
+# in one language cannot turn this pipeline red.
 on:
   push:
     branches:
@@ -8,6 +13,9 @@ on:
       - '**/*.md'
       - 'docs/**'
       - '.github/workflows/mutation-testing.yml'
+      - '.github/workflows/java-golden-paths.yml'
+      - '.github/workflows/nestjs-golden-path.yml'
+      - '.github/workflows/dotnet-golden-path.yml'
 
   pull_request:
     types: [opened, synchronize, reopened]
@@ -45,15 +53,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
-      # npm test drives Maven through the rest-filter and querydsl-filter
-      # smokes whenever mvn is present, and generated projects target Java 25.
-      - name: Setup Java 25
-        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
       - name: Install dependencies
         run: npm ci
 
@@ -66,6 +65,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      # No Maven here: the rest-filter and querydsl-filter smokes skip their
+      # Maven part without it, and java-golden-paths.yml runs them with
+      # CODEGEN_REQUIRE_MAVEN_SMOKE=true.
       - name: Test
         run: npm test
 
@@ -84,18 +86,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Setup Java 25
-        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
-      - name: Setup .NET SDK from the generated global.json
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: tests/golden/dotnet-clean-architecture/build/global.json
 
       - name: Install dependencies
         run: npm ci
@@ -117,194 +107,6 @@ jobs:
           test -f coverage/lcov.info
           ls -lah coverage
           head -20 coverage/lcov.info
-
-      # The .NET smokes run before the Docker-backed steps, so an external
-      # registry failure (for example a Docker Hub pull limit) cannot hide them.
-      - name: Smoke .NET golden
-        run: npm run smoke:dotnet
-
-      - name: .NET solution build smoke
-        run: npm run smoke:build:dotnet
-        env:
-          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
-
-      - name: .NET generated project smoke
-        run: npm run smoke:generated-project:dotnet
-        env:
-          CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
-
-      - name: Smoke single-module
-        run: npm run smoke
-
-      - name: Maven smoke single-module
-        run: npm run smoke:maven
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Smoke Java multi-module
-        run: npm run smoke:java-multimodule
-
-      - name: Maven smoke Java multi-module
-        run: npm run smoke:maven:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: ArchUnit smoke Java multi-module
-        run: npm run smoke:archunit:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Mutation smoke Java multi-module
-        run: npm run smoke:mutation:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Testcontainers smoke Java multi-module
-        run: npm run smoke:testcontainers:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-          CODEGEN_REQUIRE_DOCKER_SMOKE: 'true'
-          # The runner is discarded after the job, so the Ryuk reaper adds
-          # nothing here and only costs an extra anonymous Docker Hub pull.
-          TESTCONTAINERS_RYUK_DISABLED: 'true'
-
-      - name: Validation smoke Java multi-module
-        run: npm run smoke:validation:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Paging smoke Java multi-module
-        run: npm run smoke:paging:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Paging runtime smoke Java multi-module
-        run: npm run smoke:paging-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Filter smoke Java multi-module
-        run: npm run smoke:filter:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: REST filter smoke Java multi-module
-        run: npm run smoke:rest-filter:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Querydsl filter smoke Java multi-module
-        run: npm run smoke:querydsl-filter:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Querydsl filter runtime smoke Java multi-module
-        run: npm run smoke:querydsl-filter-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Querydsl filter paging runtime smoke Java multi-module
-        run: npm run smoke:querydsl-filter-paging-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: JPA paging smoke Java multi-module
-        run: npm run smoke:jpa-paging:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Querydsl smoke Java multi-module
-        run: npm run smoke:querydsl:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Error handling smoke Java multi-module
-        run: npm run smoke:error-handling:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: CORS smoke Java multi-module
-        run: npm run smoke:cors:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: OpenAPI smoke Java multi-module
-        run: npm run smoke:openapi:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Spring context smoke Java multi-module
-        run: npm run smoke:spring-context:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP runtime smoke Java multi-module
-        run: npm run smoke:http:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP persistence read smoke Java multi-module
-        run: npm run smoke:http-persistence-read:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP filter smoke Java multi-module
-        run: npm run smoke:http-filter:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Find by ID smoke Java multi-module
-        run: npm run smoke:find-by-id:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Create runtime smoke Java multi-module
-        run: npm run smoke:create-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP create smoke Java multi-module
-        run: npm run smoke:http-create:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Update runtime smoke Java multi-module
-        run: npm run smoke:update-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP update smoke Java multi-module
-        run: npm run smoke:http-update:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Delete runtime smoke Java multi-module
-        run: npm run smoke:delete-runtime:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: HTTP delete smoke Java multi-module
-        run: npm run smoke:http-delete:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Maven reactor smoke Java multi-module
-        run: npm run smoke:maven-reactor:java-multimodule
-        env:
-          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
-
-      - name: Smoke NestJS golden
-        run: npm run smoke:nestjs
-
-      - name: NestJS generated project smoke
-        run: npm run smoke:generated-project:nestjs
-        env:
-          CODEGEN_REQUIRE_NPM_SMOKE: 'true'
-
-      - name: NestJS TypeORM generated project smoke
-        run: npm run smoke:generated-project-typeorm:nestjs
-        env:
-          CODEGEN_REQUIRE_NPM_SMOKE: 'true'
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@7006c4492b2e0ee0f816d36501671557c97f5995 # v8.1.0
