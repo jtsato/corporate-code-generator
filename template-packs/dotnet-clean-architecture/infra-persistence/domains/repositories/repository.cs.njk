@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
 using {{ namespaces.persistenceCommonsFilters }};
+using {{ namespaces.persistenceCommonsSorting }};
 using {{ namespaces.persistenceModels }};
 
 namespace {{ namespaces.persistenceRepositories }};
@@ -85,9 +86,38 @@ public sealed class {{ names.repository }}
             .ToList();
         IReadOnlyList<{{ names.persistenceEntity }}> items = page.Offset >= matches.Count
             ? []
-            : [.. matches.Skip((int)page.Offset).Take(page.Size)];
+            : [.. Sorted(matches, page.Sort).Skip((int)page.Offset).Take(page.Size)];
 
         return Task.FromResult(new PageResult<{{ names.persistenceEntity }}>(items, page.Page, page.Size, matches.Count));
+    }
+
+    // The matches are already in insertion order and Order is stable, so equal sort keys keep that order.
+    private static IEnumerable<{{ names.persistenceEntity }}> Sorted(List<{{ names.persistenceEntity }}> matches, IReadOnlyList<SortOrder> sort)
+    {
+        if (sort.Count == 0)
+        {
+            return matches;
+        }
+
+        return matches
+            .Select(entity => (Entity: entity, Keys: sort.Select(order => ValueOf(entity, order.Field)).ToArray()))
+            .Order(Comparer<({{ names.persistenceEntity }} Entity, object?[] Keys)>.Create((left, right) => CompareKeys(left.Keys, right.Keys, sort)))
+            .Select(item => item.Entity);
+    }
+
+    private static int CompareKeys(object?[] left, object?[] right, IReadOnlyList<SortOrder> sort)
+    {
+        for (var index = 0; index < sort.Count; index++)
+        {
+            var result = InMemorySort.Compare(left[index], right[index], sort[index].Direction);
+
+            if (result != 0)
+            {
+                return result;
+            }
+        }
+
+        return 0;
     }
 
     private static object? ValueOf({{ names.persistenceEntity }} entity, string field)
@@ -97,7 +127,7 @@ public sealed class {{ names.repository }}
 {%- for filterField in page.filterFields %}
             "{{ filterField.name }}" => entity.{{ filterField.property }},
 {%- endfor %}
-            _ => throw new InvalidOperationException("{{ page.unknownFilterFieldMessage }}"),
+            _ => throw new InvalidOperationException("{{ page.unknownFieldMessage }}"),
         };
     }
 

@@ -21,6 +21,7 @@ import type {
   DotNetPageTemplateModel,
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
+  DotNetSortMessagesTemplateModel,
   DotNetViolationTemplateModel,
   DotNetWebApiTemplateModel,
 } from "../model/DotNetTemplateModels.js";
@@ -74,6 +75,15 @@ import {
   filterValueKind,
 } from "../rules/FilterRules.js";
 import {
+  CORE_SORT_FIELD_UNSUPPORTED,
+  SORT_DIRECTION_ALIASES,
+  SORT_DIRECTION_UNSUPPORTED,
+  SORT_DIRECTIONS,
+  SORT_FIELD_UNSUPPORTED,
+  SORT_FORMAT_INVALID,
+  isSortable,
+} from "../rules/SortRules.js";
+import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   catalogOf,
@@ -95,7 +105,7 @@ import {
   SIZE_TOO_LARGE_DEFAULT_MESSAGE,
   SIZE_TOO_LARGE_MESSAGE_KEY,
 } from "../rules/PagingRules.js";
-import { UNKNOWN_FILTER_FIELD_MESSAGE, alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
+import { UNKNOWN_FIELD_MESSAGE, alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
 import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
   INTERNAL_SERVER_ERROR_MESSAGE,
@@ -182,6 +192,7 @@ export class DotNetApplicationTransformer {
       },
       paging: this.pagingOf(),
       filterOperators: FILTER_OPERATORS,
+      sortDirections: SORT_DIRECTIONS,
     };
   }
 
@@ -191,6 +202,9 @@ export class DotNetApplicationTransformer {
         coreFilters: `${rootNamespace}.Core.Commons.Filters`,
         filters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
         testFilters: `${rootNamespace}.IntegrationTest.Infra.Persistence.Commons.Filters`,
+        corePaging: `${rootNamespace}.Core.Commons.Paging`,
+        sorting: `${rootNamespace}.Infra.Persistence.Commons.Sorting`,
+        testSorting: `${rootNamespace}.IntegrationTest.Infra.Persistence.Commons.Sorting`,
       },
     };
   }
@@ -221,6 +235,14 @@ export class DotNetApplicationTransformer {
       valueRequired: FILTER_VALUE_REQUIRED,
       valueNotAllowed: FILTER_VALUE_NOT_ALLOWED,
       valueInvalid: FILTER_VALUE_INVALID,
+    };
+  }
+
+  private sortMessagesOf(): DotNetSortMessagesTemplateModel {
+    return {
+      formatInvalid: SORT_FORMAT_INVALID,
+      fieldUnsupported: SORT_FIELD_UNSUPPORTED,
+      directionUnsupported: SORT_DIRECTION_UNSUPPORTED,
     };
   }
 
@@ -284,6 +306,8 @@ export class DotNetApplicationTransformer {
         singletonTestName: `RegistersThe${entity.typeName}ServicesAsSingletons`,
         roundTripTestName: `Creates${entity.typeName}ThenReadsItBack`,
         pageTestName: `Pages${entity.typeName}sAfterCreatingOne`,
+        sortTestName: `Sorts${entity.typeName}sAfterCreatingOne`,
+        sortField: entity.web.identifierJsonName,
         singletonAssertions: [
           { service: entity.names.createUseCaseInterface, implementation: entity.names.createUseCase },
           { service: entity.names.getByIdUseCaseInterface, implementation: entity.names.getByIdUseCase },
@@ -338,6 +362,7 @@ export class DotNetApplicationTransformer {
         testExceptions: `${test}.Exceptions`,
         testPresenters: `${test}.Presenters`,
         coreFilters: `${rootNamespace}.Core.Commons.Filters`,
+        corePaging: `${rootNamespace}.Core.Commons.Paging`,
         localization: `${webApi}.Localization`,
         testLocalization: `${test}.Localization`,
       },
@@ -364,6 +389,10 @@ export class DotNetApplicationTransformer {
         aliases: FILTER_OPERATOR_ALIASES,
         valueKinds: FILTER_VALUE_KINDS,
         messages: this.filterMessagesOf(),
+      },
+      sortParser: {
+        directions: SORT_DIRECTION_ALIASES,
+        messages: this.sortMessagesOf(),
       },
     };
   }
@@ -422,6 +451,7 @@ export class DotNetApplicationTransformer {
         })
         .join(", "),
       pageSizeTooLargeMessage: commonText(SIZE_TOO_LARGE_MESSAGE_KEY),
+      sortFieldUnsupportedMessage: commonText(SORT_FIELD_UNSUPPORTED.key),
     };
   }
 
@@ -575,6 +605,9 @@ export class DotNetApplicationTransformer {
     identifier: ResolvedAttribute,
   ): DotNetPageTemplateModel {
     const field = identifier.attribute.name;
+    const sortable = attributes.filter((resolved) => isSortable(resolved.attribute.type));
+    const tied = sortable.find((resolved) => resolved !== identifier);
+    const optional = sortable.find((resolved) => !resolved.required);
 
     return {
       paging: this.pagingOf(),
@@ -583,7 +616,29 @@ export class DotNetApplicationTransformer {
         key: CORE_FILTER_FIELD_UNSUPPORTED_MESSAGE_KEY,
         message: CORE_FILTER_FIELD_UNSUPPORTED_DEFAULT_MESSAGE,
       },
-      unknownFilterFieldMessage: UNKNOWN_FILTER_FIELD_MESSAGE,
+      unsupportedSortField: {
+        key: CORE_SORT_FIELD_UNSUPPORTED.key,
+        message: CORE_SORT_FIELD_UNSUPPORTED.message,
+      },
+      sortMessages: this.sortMessagesOf(),
+      sortFieldNamesLiteral: sortable.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
+      attributeSortTests: sortable.map((resolved) => ({
+        methodName: `SortsBy${resolved.propertyName}Ascending`,
+        field: resolved.attribute.name,
+      })),
+      tieSortTests: tied === undefined
+        ? []
+        : [{
+          field: tied.attribute.name,
+          tiedInitializers: attributes.map((resolved) => ({
+            name: resolved.propertyName,
+            value: resolved === identifier ? identifier.secondSampleValue : resolved.sampleValue,
+          })),
+        }],
+      nullSortTests: optional === undefined
+        ? []
+        : [{ field: optional.attribute.name, absentInitializers: this.initializers(attributes, optional) }],
+      unknownFieldMessage: UNKNOWN_FIELD_MESSAGE,
       filterFields: attributes.map((resolved) => ({
         name: resolved.attribute.name,
         property: resolved.propertyName,
@@ -647,6 +702,7 @@ export class DotNetApplicationTransformer {
       commonsPaging: `${rootNamespace}.Core.Commons.Paging`,
       commonsFilters: `${rootNamespace}.Core.Commons.Filters`,
       persistenceCommonsFilters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
+      persistenceCommonsSorting: `${rootNamespace}.Infra.Persistence.Commons.Sorting`,
     };
   }
 

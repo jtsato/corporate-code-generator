@@ -41,6 +41,10 @@ const PORTUGUESE_COMMON: readonly (readonly [string, string])[] = [
   ["common.rest.filter.value.invalid", "O valor do filtro é inválido."],
   ["common.rest.filter.value.not-allowed", "O valor do filtro não é permitido para este operador."],
   ["common.rest.filter.value.required", "O valor do filtro é obrigatório."],
+  ["common.rest.sort.direction.unsupported", "Direção de ordenação não suportada."],
+  ["common.rest.sort.field.unsupported", "Campo de ordenação não suportado."],
+  ["common.rest.sort.format.invalid", "O formato da ordenação é inválido."],
+  ["common.sort.field.unsupported", "Campo de ordenação não suportado."],
 ];
 
 const ENGLISH_COMMON: readonly (readonly [string, string])[] = [
@@ -60,6 +64,10 @@ const ENGLISH_COMMON: readonly (readonly [string, string])[] = [
   ["common.rest.filter.value.invalid", "Filter value is invalid."],
   ["common.rest.filter.value.not-allowed", "Filter value is not allowed for this operator."],
   ["common.rest.filter.value.required", "Filter value is required."],
+  ["common.rest.sort.direction.unsupported", "Unsupported sort direction."],
+  ["common.rest.sort.field.unsupported", "Unsupported sort field."],
+  ["common.rest.sort.format.invalid", "Sort format is invalid."],
+  ["common.sort.field.unsupported", "Unsupported sort field."],
 ];
 
 const entries = (messages: readonly { readonly key: string; readonly text: string }[]): (readonly [string, string])[] =>
@@ -119,7 +127,7 @@ describe("LocalizationRules", () => {
 
   it("contributes only the not-found message for an identifier-only entity and nothing for no entity", () => {
     expect(catalogOf("en", [{ typeName: "Marker", requiredAttributes: [] }]).map(({ key }) => key).slice(-2)).toEqual([
-      "common.rest.filter.value.required",
+      "common.sort.field.unsupported",
       "marker.not-found",
     ]);
     expect(catalogOf("en", [])).toEqual(commonMessages("en"));

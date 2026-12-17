@@ -54,6 +54,14 @@ templates:
     module: core
     template: core/commons/paging/page-result.cs.njk
     output: src/main/Core/Commons/Paging/PageResult.cs
+  - id: core-sort-direction
+    module: core
+    template: core/commons/paging/sort-direction.cs.njk
+    output: src/main/Core/Commons/Paging/SortDirection.cs
+  - id: core-sort-order
+    module: core
+    template: core/commons/paging/sort-order.cs.njk
+    output: src/main/Core/Commons/Paging/SortOrder.cs
   - id: core-filter-operator
     module: core
     template: core/commons/filters/filter-operator.cs.njk
@@ -230,6 +238,10 @@ templates:
     module: infra-persistence
     template: infra-persistence/commons/filters/in-memory-filter.cs.njk
     output: src/main/Infra.Persistence/Commons/Filters/InMemoryFilter.cs
+  - id: infra-persistence-in-memory-sort
+    module: infra-persistence
+    template: infra-persistence/commons/sorting/in-memory-sort.cs.njk
+    output: src/main/Infra.Persistence/Commons/Sorting/InMemorySort.cs
   - id: infra-persistence-entity
     module: infra-persistence
     template: infra-persistence/domains/models/entity.cs.njk
@@ -270,6 +282,10 @@ templates:
     module: infra-persistence
     template: infra-persistence/test/commons/filters/in-memory-filter-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Commons/Filters/InMemoryFilterTests.cs
+  - id: infra-persistence-in-memory-sort-test
+    module: infra-persistence
+    template: infra-persistence/test/commons/sorting/in-memory-sort-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/Sorting/InMemorySortTests.cs
   - id: infra-persistence-create-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/create-provider-tests.cs.njk
@@ -326,6 +342,10 @@ templates:
     module: web-api
     template: web-api/commons/presenters/filter-parser.cs.njk
     output: src/main/EntryPoint.WebApi/Commons/Presenters/FilterParser.cs
+  - id: web-api-sort-parser
+    module: web-api
+    template: web-api/commons/presenters/sort-parser.cs.njk
+    output: src/main/EntryPoint.WebApi/Commons/Presenters/SortParser.cs
   - id: web-api-locale-negotiation
     module: web-api
     template: web-api/commons/localization/locale-negotiation.cs.njk

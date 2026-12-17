@@ -10,7 +10,7 @@ public sealed record PageRequest
 
     public const int MaxSize = 100;
 
-    public PageRequest(int page, int size)
+    public PageRequest(int page, int size, IReadOnlyList<SortOrder>? sort = null)
     {
         var violations = Violations(page, size);
 
@@ -21,11 +21,19 @@ public sealed record PageRequest
 
         Page = page;
         Size = size;
+        Sort = [.. sort ?? []];
+
+        if (Sort.Any(order => order is null))
+        {
+            throw new ArgumentException("The sort must not contain a null order.", nameof(sort));
+        }
     }
 
     public int Page { get; }
 
     public int Size { get; }
+
+    public IReadOnlyList<SortOrder> Sort { get; }
 
     public long Offset => (long)Page * Size;
 

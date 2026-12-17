@@ -59,11 +59,11 @@ const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-u
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
 
-/** The shared Core tests: PageRequest (3) and PageResult (3). */
-const CORE_SHARED_TESTS = 6;
+/** The shared Core tests: PageRequest (5: three paging, the sort kept and copied, a null order rejected) and PageResult (3). */
+const CORE_SHARED_TESTS = 8;
 
-/** Per entity, the get-page use case tests of Core (6): the page and filter passed on, the defaults, an invalid page and size, an unsupported field, both together, a null query. */
-const CORE_PAGE_TESTS_PER_ENTITY = 6;
+/** Per entity, the get-page use case tests of Core (8): the page and filter passed on, the defaults, an invalid page and size, an unsupported field, both together, a null query, the sort passed on in order and an unsupported sort field. */
+const CORE_PAGE_TESTS_PER_ENTITY = 8;
 
 type AttributeKind = "identifier" | "required" | "optional";
 type EntityAttributes = readonly (readonly [string, string, AttributeKind])[];
@@ -110,22 +110,30 @@ function coreTestsPerEntity(shape: EntityShape): number {
   );
 }
 
-/** The shared infra-persistence tests: the in-memory filter (9). */
-const INFRA_PERSISTENCE_SHARED_TESTS = 9;
+/** The shared infra-persistence tests: the in-memory filter (9) and the in-memory sort (7). */
+const INFRA_PERSISTENCE_SHARED_TESTS = 9 + 7;
 
 /**
  * Per entity, the integration tests of infra-persistence: Create (3: stores,
  * rejects a duplicate, stores nothing when canceled), GetById (3), GetPage (7:
  * insertion order, slicing, past the end, filtering before slicing, AND, an unknown
- * field, cancellation), Update (4) and Delete (4).
+ * field, cancellation; 3 for the sort: before slicing, after filtering, an unknown
+ * field; one when there is a value besides the identifier: equal values keep the
+ * insertion order; one when a value is optional: an absent value sorts last),
+ * Update (4) and Delete (4).
  */
-const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6 + 7 + 4 + 4;
+function infraPersistenceTestsPerEntity(shape: EntityShape): number {
+  const hasValue = shape.mutable > 0 ? 1 : 0;
+  const hasOptional = shape.optional > 0 ? 1 : 0;
+
+  return 6 + (7 + 3 + hasValue + hasOptional) + 4 + 4;
+}
 
 /** The shared Bootstrap tests: the OpenAPI document (1). */
 const BOOTSTRAP_SHARED_TESTS = 1;
 
-/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1) and the replace-then-delete round trip (1). */
-const BOOTSTRAP_TESTS_PER_ENTITY = 4;
+/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1), the sorted page (1) and the replace-then-delete round trip (1). */
+const BOOTSTRAP_TESTS_PER_ENTITY = 5;
 
 /**
  * The shared web API tests: the exception handler (4: the 500 without details and
@@ -144,7 +152,10 @@ const WEB_API_SHARED_TESTS = 4 + 3 + 2 + 18 + 5;
  * and `in` filters, an invalid page, a size above the maximum, a malformed filter,
  * an unsupported field, a disallowed operator; one equality filter per attribute;
  * one wrong-type value when the identifier is not a string; and one for a size
- * above the maximum in the localized texts), update (3: replaced, the path
+ * above the maximum in the localized texts; 6 more for the sort: repeated sorts in
+ * request order, a malformed sort, an unsupported field, an unsupported direction,
+ * the page, filter and sort failures in order, and an unsupported field in the
+ * localized texts; one ascending sort per attribute), update (3: replaced, the path
  * identifier wins over the body one, unknown identifier; one for missing values
  * when a value is required, one for a wrong-typed value when there is a value, one
  * for a malformed identifier when it is not a string), patch (the empty patch; with
@@ -158,7 +169,7 @@ function webApiTestsPerEntity(shape: EntityShape): number {
   const hasValue = shape.mutable > 0 ? 1 : 0;
   const hasOptional = shape.optional > 0 ? 1 : 0;
   const hasRequired = shape.requiredMutable > 0 ? 1 : 0;
-  const original = 4 + 1 + 2 + 1 + nonString + 9 + shape.attributes + nonString + 1;
+  const original = 4 + 1 + 2 + 1 + nonString + 9 + shape.attributes + nonString + 1 + 6 + shape.attributes;
   const update = 3 + hasRequired + hasValue + nonString;
   const patch = 1 + 2 * hasValue + hasOptional + hasRequired + nonString;
   const remove = 2 + nonString;
@@ -172,7 +183,7 @@ function perEntityTests(attributes: EntityAttributes): Readonly<Record<string, n
 
   return {
     core: coreTestsPerEntity(shape),
-    "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
+    "infra-persistence": infraPersistenceTestsPerEntity(shape),
     "web-api": webApiTestsPerEntity(shape),
     bootstrap: BOOTSTRAP_TESTS_PER_ENTITY,
   };
@@ -528,7 +539,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(336);
+    expect(PRIMITIVES_TEST_COUNT).toBe(406);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

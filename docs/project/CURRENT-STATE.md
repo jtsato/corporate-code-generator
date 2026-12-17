@@ -75,15 +75,15 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 113 CREATE |
+| `dotnet-clean-architecture` full profile | 118 CREATE |
 | `dotnet-clean-architecture --module build` | 6 CREATE |
-| `dotnet-clean-architecture --module core` | 49 CREATE |
-| `dotnet-clean-architecture --module infra-persistence` | 66 CREATE |
-| `dotnet-clean-architecture --module web-api` | 82 CREATE |
-| `dotnet-clean-architecture --module bootstrap` | 107 CREATE |
-| `dotnet-clean-architecture --module build --module infra-persistence` | 72 CREATE |
-| `dotnet-clean-architecture --module build --module web-api` | 88 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 113 CREATE |
+| `dotnet-clean-architecture --module core` | 51 CREATE |
+| `dotnet-clean-architecture --module infra-persistence` | 70 CREATE |
+| `dotnet-clean-architecture --module web-api` | 85 CREATE |
+| `dotnet-clean-architecture --module bootstrap` | 112 CREATE |
+| `dotnet-clean-architecture --module build --module infra-persistence` | 76 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 91 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 118 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -149,7 +149,7 @@ The root `package.json` declares 52 scripts:
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
 - 42 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 420 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 425 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
@@ -475,6 +475,21 @@ Measured on branch `feat/dotnet-8.10-crud` ([ADR-110](../adr/ADR-110-dotnet-crud
 - Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 99.66% (1944 killed, 123 timed out, 7 survived, 0 without coverage; 2074 mutants), exit 0 against the break threshold of 85. Survivors: `TestFrameworkTypeNames.ts:71`, `DotNetSolutionTransformer.ts:31` and `:53`, `DotNetModelValidator.ts:312` and `:471` (all pre-existing code this milestone did not change materially), and two in `DotNetApplicationTransformer.ts` (`:505` and `:811`, the `"command"` source argument of the expectation helper, which drops the condition text and so cannot be observed).
 - `CODEGEN_REQUIRE_DOTNET_SMOKE=true`: `smoke:dotnet` 14 passed; `smoke:build:dotnet` 5 passed (wallet totals 0, 30, 60, 98, 128 and 133; primitives 336 of 336; staleness checks passed); `smoke:generated-project:dotnet` 16 passed (3 new: replace and partial update, delete, and the error cases; the OpenAPI test also asserts `UpdateWallet`, `PatchWallet` and `DeleteWallet`). `smoke` (1), `smoke:nestjs` (3) and `smoke:java-multimodule` (1) passed. `packages/core`, `GenerateCommand.ts` (only its test changed), `profile.yaml`, `Program.cs`, every `.csproj`, the Java and NestJS packs and goldens and the workflows are unchanged. The .NET smokes run in `.github/workflows/dotnet-golden-path.yml`. Maven was not run (no Java artifact changed).
 - Known limits: no `409` on update (milestone 8.12); a repeated `DELETE` answers `404`; the replace keeps the insertion position and a deleted then re-added identifier goes last; an identifier-only entity keeps a `PATCH` that always answers `400`.
+
+## Milestone 8.11 Validation
+
+Measured on branch `feat/dotnet-8.11-sorting` ([ADR-111](../adr/ADR-111-dotnet-sorting.md)). Closes parity gap X5; Release 3 is not complete (milestones 8.12 to 8.20 are Planned).
+
+- Native probes (SDK 10.0.116 under the generated `global.json`, pin 10.0.115 with `latestPatch`): a repeated `string[]? sort` binds with no comma split and keeps an empty value; OpenAPI lists it as an array of strings like `filter`; `Enumerable.Order` with a comparer is stable in both directions with nulls last; `IComparable.CompareTo` on a string is culture-sensitive while `string.CompareOrdinal` is not, so text uses the ordinal comparison; `Guid.CompareTo` follows the canonical text order. `dotnet build` of the generated wallet: 0 warnings, 0 errors.
+- Dry-run (exact `CREATE <path>` count), `examples/wallet-service/model.yaml`: full profile 118 CREATE (113 before); `--module build` 6; `--module core` 51; `--module infra-persistence` 70; `--module web-api` 85; `--module bootstrap` 112; `--module build --module infra-persistence` 76; `--module build --module web-api` 91; `--module build --module bootstrap` 118 (the same selections held 49, 66, 82, 107, 72, 88 and 113 before). `audited-wallet-service`, `composite-unique-service` and `nestjs-identifier-only` also plan 118. The Java and NestJS counts are unchanged.
+- Templates: 5 added (118 in the `dotnet-clean-architecture` pack); `npm run build` precompiles 425 templates in 4 packs (420 before). Goldens, regenerated from the built CLI: 5 added (`SortDirection.cs`, `SortOrder.cs`, `InMemorySort.cs`, `InMemorySortTests.cs`, `SortParser.cs`), 13 changed (`PageRequest.cs`, the page query, its validator, the page use case, `WalletRepository.cs`, the presenter, the endpoints, `MessageCatalog.cs`, `PageRequestTests.cs`, the use-case, provider and endpoint page tests and `CompositionRootTests.cs`), 100 unchanged; two generations are byte-identical. Generated type names per entity: 44 (unchanged); shared reserved type names: 26 (22 before).
+- Contract: `sort=<field>:<direction>`, repeatable, direction `asc` or `desc` mandatory, every attribute sortable, request order is the precedence, an absent value sorts after every present value in both directions, text compares ordinally and case-sensitively, equal keys keep the insertion order (also descending), totals do not change. Invalid input answers `400` with `sort[i]`, a catalog key and no echo. The wallet catalog holds 22 keys per locale (18 before).
+- Generated tests: wallet 157 (133 before: Core 34, Infra.Persistence 41, WebApi 76, Bootstrap 6); primitives model 406 (336 before). Native totals per module selection (0, 34, 75, 110, 151 and 157) and the primitives total are asserted exactly by `smoke:build:dotnet`, from per-entity formulas.
+- Coded errors: none new. No new framework namespace is used, so the three framework type-name lists are not regenerated and their staleness checks passed unmodified. Four existing endpoint and use-case assertions that compared whole `PageRequest` values now compare fields, because the record carries a list.
+- `npm run lint`, `npm run typecheck` and `npm run build` exit 0. `npm test`: 104 Vitest files and 1070 tests passing (103 and 1061 before; new: `SortRules.test.ts` and added assertions in the transformer, producer, reserved-name and localization tests). `npm run test:coverage`: Statements 98.17%, Branches 92.77%, Functions 99.88%, Lines 98.72% (thresholds 97 / 90 / 99 / 98).
+- Scoped mutation run `stryker run --mutate "packages/adapter-dotnet/src/**/*.ts"`: 99.86% (2045 killed, 127 timed out, 3 survived, 0 without coverage; 2175 mutants), exit 0 against the break threshold of 85. `SortRules.ts` scores 100%. The 3 survivors are in code this milestone did not change: `DotNetSolutionTransformer.ts:31` and `DotNetModelValidator.ts:312` and `:471`.
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true`: `smoke:dotnet` 14 passed; `smoke:build:dotnet` 5 passed (wallet totals 0, 34, 75, 110, 151 and 157; primitives 406 of 406; staleness checks passed); `smoke:generated-project:dotnet` 18 passed (2 new: sorting with ties, filter and paging, and the invalid-sort cases; the OpenAPI test also pins the `sort` array parameter). `smoke` (1), `smoke:nestjs` (3) and `smoke:java-multimodule` (1) passed. `packages/core`, `GenerateCommand.ts`, `profile.yaml`, `Program.cs`, every `.csproj`, the Java and NestJS packs and goldens and the workflows are unchanged. The .NET smokes run in `.github/workflows/dotnet-golden-path.yml`. Maven was not run (no Java artifact changed).
+- Known limits: a sort has no count limit and accepts a duplicated field; the in-memory repository evaluates every key of every match per request; no `409` on update or create (milestone 8.12).
 
 ## Milestone 7.7 Validation
 

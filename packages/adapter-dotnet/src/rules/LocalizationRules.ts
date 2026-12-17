@@ -31,6 +31,12 @@ import {
   SIZE_TOO_LARGE_MESSAGE_KEY,
 } from "./PagingRules.js";
 import {
+  CORE_SORT_FIELD_UNSUPPORTED,
+  SORT_DIRECTION_UNSUPPORTED,
+  SORT_FIELD_UNSUPPORTED,
+  SORT_FORMAT_INVALID,
+} from "./SortRules.js";
+import {
   INTERNAL_SERVER_ERROR_MESSAGE,
   INTERNAL_SERVER_ERROR_MESSAGE_KEY,
   INVALID_VALUE_DEFAULT_MESSAGE,
@@ -95,6 +101,12 @@ const ENGLISH: LocaleTexts = {
       FILTER_VALUE_NOT_ALLOWED,
       FILTER_VALUE_INVALID,
     ].map((message): [string, string] => [message.key, message.message]),
+    ...[
+      CORE_SORT_FIELD_UNSUPPORTED,
+      SORT_FORMAT_INVALID,
+      SORT_FIELD_UNSUPPORTED,
+      SORT_DIRECTION_UNSUPPORTED,
+    ].map((message): [string, string] => [message.key, message.message]),
   ]),
   required: requiredDefaultMessage,
   notFound: notFoundDefaultMessage,
@@ -123,6 +135,10 @@ const PORTUGUESE_BRAZIL: LocaleTexts = {
     [FILTER_VALUE_REQUIRED.key, "O valor do filtro é obrigatório."],
     [FILTER_VALUE_NOT_ALLOWED.key, "O valor do filtro não é permitido para este operador."],
     [FILTER_VALUE_INVALID.key, "O valor do filtro é inválido."],
+    [CORE_SORT_FIELD_UNSUPPORTED.key, "Campo de ordenação não suportado."],
+    [SORT_FORMAT_INVALID.key, "O formato da ordenação é inválido."],
+    [SORT_FIELD_UNSUPPORTED.key, "Campo de ordenação não suportado."],
+    [SORT_DIRECTION_UNSUPPORTED.key, "Direção de ordenação não suportada."],
   ]),
   required: (property) => `O campo ${property} é obrigatório.`,
   notFound: (typeName) => `Recurso ${typeName} não encontrado.`,

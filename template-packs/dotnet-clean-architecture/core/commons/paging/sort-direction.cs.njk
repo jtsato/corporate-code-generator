@@ -1,0 +1,8 @@
+namespace {{ namespaces.paging }};
+
+public enum SortDirection
+{
+{%- for direction in sortDirections %}
+    {{ direction }},
+{%- endfor %}
+}

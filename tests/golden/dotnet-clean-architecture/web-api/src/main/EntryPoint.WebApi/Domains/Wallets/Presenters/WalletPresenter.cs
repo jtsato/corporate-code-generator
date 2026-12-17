@@ -17,6 +17,8 @@ internal static class WalletPresenter
         new("balance", FilterValueKind.Decimal, [FilterOperator.Equal, FilterOperator.NotEqual, FilterOperator.GreaterThan, FilterOperator.GreaterThanOrEqual, FilterOperator.LessThan, FilterOperator.LessThanOrEqual, FilterOperator.In, FilterOperator.IsNull, FilterOperator.IsNotNull]),
     ];
 
+    private static readonly IReadOnlyList<string> SortFields = ["id", "balance"];
+
     public static CreateWalletCommand ToCommand(CreateWalletRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -67,12 +69,13 @@ internal static class WalletPresenter
         };
     }
 
-    public static GetWalletPageQuery ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter)
+    public static GetWalletPageQuery ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
         var violations = new List<FieldViolation>();
         var pageNumber = ParseNumber(page, "page", violations);
         var pageSize = ParseNumber(size, "size", violations);
         var expression = FilterParser.Parse(filter, FilterFields, violations);
+        var orders = SortParser.Parse(sort, SortFields, violations);
 
         if (violations.Count > 0)
         {
@@ -84,6 +87,7 @@ internal static class WalletPresenter
             Page = pageNumber,
             Size = pageSize,
             Filter = expression,
+            Sort = orders,
         };
     }
 

@@ -66,6 +66,24 @@ public sealed class CompositionRootTests
     }
 
     [Fact]
+    public async Task SortsWalletsAfterCreatingOne()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json");
+
+        using var created = await client.PostAsync("/wallets", content, cancellationToken);
+        using var sorted = await client.GetAsync("/wallets?sort=id:desc", cancellationToken);
+        using var rejected = await client.GetAsync("/wallets?sort=rejected-field:asc", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)sorted.StatusCode);
+        Assert.Equal("""{"items":[{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}],"page":0,"size":20,"totalItems":1,"totalPages":1}""", await sorted.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(400, (int)rejected.StatusCode);
+    }
+
+    [Fact]
     public async Task UpdatesWalletThenDeletesIt()
     {
         await using var factory = new WebApplicationFactory<Program>();

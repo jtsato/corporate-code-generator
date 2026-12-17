@@ -28,6 +28,7 @@ const SHARED_WEB_API_TEMPLATE_IDS: readonly string[] = [
   "web-api-filter-value-kind",
   "web-api-filter-field-definition",
   "web-api-filter-parser",
+  "web-api-sort-parser",
   "web-api-locale-negotiation",
   "web-api-message-catalog",
 ];

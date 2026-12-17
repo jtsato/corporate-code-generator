@@ -108,3 +108,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [108](ADR-108-dotnet-health-checks.md) | .NET Health Checks | Accepted — Milestone 8.8 | Milestone 8.8 | Not recorded | Not recorded |
 | [109](ADR-109-dotnet-localization.md) | .NET Localization | Accepted — Milestone 8.9 | Milestone 8.9 | Not recorded | Not recorded |
 | [110](ADR-110-dotnet-crud.md) | .NET CRUD: Update, Partial Update and Delete | Accepted — Milestone 8.10 | Milestone 8.10 | Not recorded | Not recorded |
+| [111](ADR-111-dotnet-sorting.md) | .NET Collection Sorting | Accepted — Milestone 8.11 | Milestone 8.11 | Not recorded | Not recorded |

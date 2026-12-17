@@ -30,7 +30,9 @@ public sealed class {{ names.getPageUseCaseTests }}
         var result = await useCase.ExecuteAsync(query, cancellationToken);
 
         Assert.Same(expected, result);
-        Assert.Equal([new PageRequest(2, 5)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(2, received.Page);
+        Assert.Equal(5, received.Size);
         Assert.Same(filter, Assert.Single(gateway.ReceivedFilters));
         Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
     }
@@ -43,8 +45,45 @@ public sealed class {{ names.getPageUseCaseTests }}
 
         await useCase.ExecuteAsync(new {{ names.getPageQuery }}(), TestContext.Current.CancellationToken);
 
-        Assert.Equal([new PageRequest(PageRequest.DefaultPage, PageRequest.DefaultSize)], gateway.ReceivedPages);
+        var received = Assert.Single(gateway.ReceivedPages);
+        Assert.Equal(PageRequest.DefaultPage, received.Page);
+        Assert.Equal(PageRequest.DefaultSize, received.Size);
+        Assert.Empty(received.Sort);
         Assert.Same(FilterExpression.Empty, Assert.Single(gateway.ReceivedFilters));
+    }
+
+    [Fact]
+    public async Task PassesTheSortToTheGatewayInOrder()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var query = new {{ names.getPageQuery }}
+        {
+            Sort = [new SortOrder("{{ page.sample.field }}", SortDirection.Descending), new SortOrder("{{ page.sample.field }}", SortDirection.Ascending)],
+        };
+
+        await useCase.ExecuteAsync(query, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [new SortOrder("{{ page.sample.field }}", SortDirection.Descending), new SortOrder("{{ page.sample.field }}", SortDirection.Ascending)],
+            Assert.Single(gateway.ReceivedPages).Sort);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAFieldTheEntityDoesNotHaveByItsPosition()
+    {
+        var gateway = new {{ names.getPageGatewayFake }}(new PageResult<{{ typeName }}>([], 0, 20, 0));
+        var useCase = new {{ names.getPageUseCase }}(gateway);
+        var query = new {{ names.getPageQuery }}
+        {
+            Sort = [new SortOrder("{{ page.sample.field }}", SortDirection.Ascending), new SortOrder("rejected-field", SortDirection.Ascending)],
+        };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(query, TestContext.Current.CancellationToken));
+
+        Assert.Equal([new FieldViolation("sort[1]", "{{ page.unsupportedSortField.key }}", "{{ page.unsupportedSortField.message }}")], exception.Violations);
+        Assert.Empty(gateway.ReceivedPages);
     }
 
     [Fact]

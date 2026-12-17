@@ -22,6 +22,12 @@ const PAGING = {
   },
 };
 
+const SORT_MESSAGES = {
+  formatInvalid: { key: "common.rest.sort.format.invalid", message: "Sort format is invalid." },
+  fieldUnsupported: { key: "common.rest.sort.field.unsupported", message: "Unsupported sort field." },
+  directionUnsupported: { key: "common.rest.sort.direction.unsupported", message: "Unsupported sort direction." },
+};
+
 const FILTER_MESSAGES = {
   formatInvalid: { key: "common.rest.filter.format.invalid", message: "Filter format is invalid." },
   fieldUnsupported: { key: "common.rest.filter.field.unsupported", message: "Unsupported filter field." },
@@ -188,6 +194,7 @@ describe("DotNetApplicationTransformer", () => {
       commonsPaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
       commonsFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
       persistenceCommonsFilters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
+      persistenceCommonsSorting: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting",
     });
     expect(model.entities[0]?.names).toEqual({
       createCommand: "CreateWalletCommand",
@@ -385,6 +392,7 @@ describe("DotNetApplicationTransformer", () => {
         testExceptions: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Exceptions",
         testPresenters: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Presenters",
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
+        corePaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
         localization: "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Localization",
         testLocalization: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons.Localization",
       },
@@ -425,6 +433,13 @@ describe("DotNetApplicationTransformer", () => {
         valueKinds: ["String", "Boolean", "Int32", "Int64", "Decimal", "Uuid", "Date", "DateTime"],
         messages: FILTER_MESSAGES,
       },
+      sortParser: {
+        directions: [
+          { alias: "asc", direction: "Ascending" },
+          { alias: "desc", direction: "Descending" },
+        ],
+        messages: SORT_MESSAGES,
+      },
     });
   });
 
@@ -453,10 +468,11 @@ describe("DotNetApplicationTransformer", () => {
         "IsNull",
         "IsNotNull",
       ],
+      sortDirections: ["Ascending", "Descending"],
     });
   });
 
-  it("derives the shared Infra.Persistence model: the in-memory filter namespaces", () => {
+  it("derives the shared Infra.Persistence model: the in-memory filter and sort namespaces", () => {
     const { infraPersistence } = new DotNetApplicationTransformer().transform(applicationWith());
 
     expect(infraPersistence).toEqual({
@@ -464,6 +480,9 @@ describe("DotNetApplicationTransformer", () => {
         coreFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
         filters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
         testFilters: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Filters",
+        corePaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+        sorting: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting",
+        testSorting: "Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons.Sorting",
       },
     });
   });
@@ -480,7 +499,31 @@ describe("DotNetApplicationTransformer", () => {
       paging: PAGING,
       filterMessages: FILTER_MESSAGES,
       unsupportedFilterField: { key: "common.filter.field.unsupported", message: "Unsupported filter field." },
-      unknownFilterFieldMessage: "Unknown filter field.",
+      unsupportedSortField: { key: "common.sort.field.unsupported", message: "Unsupported sort field." },
+      sortMessages: SORT_MESSAGES,
+      sortFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
+      attributeSortTests: [
+        { methodName: "SortsByIdAscending", field: "id" },
+        { methodName: "SortsByBalanceAscending", field: "balance" },
+        { methodName: "SortsByNoteAscending", field: "note" },
+      ],
+      tieSortTests: [{
+        field: "balance",
+        tiedInitializers: [
+          { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000002\")" },
+          { name: "Balance", value: "1.5m" },
+          { name: "Note", value: "\"sample\"" },
+        ],
+      }],
+      nullSortTests: [{
+        field: "note",
+        absentInitializers: [
+          { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000001\")" },
+          { name: "Balance", value: "1.5m" },
+          { name: "Note", value: "null" },
+        ],
+      }],
+      unknownFieldMessage: "Unknown field.",
       filterFields: [
         {
           name: "id",
@@ -523,6 +566,19 @@ describe("DotNetApplicationTransformer", () => {
     );
   });
 
+  it("derives no tie and no null sort test for an identifier-only entity, and one sort test for the identifier", () => {
+    const application: ApplicationModel = {
+      ...applicationWith(),
+      entities: [{ name: "Marker", attributes: [{ name: "id", type: "uuid", required: false, identifier: true }] }],
+    };
+    const [marker] = new DotNetApplicationTransformer().transform(application).entities;
+
+    expect(marker?.page.attributeSortTests).toEqual([{ methodName: "SortsByIdAscending", field: "id" }]);
+    expect(marker?.page.tieSortTests).toEqual([]);
+    expect(marker?.page.nullSortTests).toEqual([]);
+    expect(marker?.page.sortFieldNamesLiteral).toBe("\"id\"");
+  });
+
   it("derives the paging model of a string identifier: no wrong-type filter test, and the ordering alias it disallows", () => {
     const application: ApplicationModel = {
       ...applicationWith(),
@@ -536,6 +592,10 @@ describe("DotNetApplicationTransformer", () => {
     };
     const [ledger] = new DotNetApplicationTransformer().transform(application).entities;
 
+    expect(ledger?.page.sortFieldNamesLiteral).toBe("\"code\", \"amount\"");
+    expect(ledger?.page.tieSortTests.map(({ field }) => field)).toEqual(["amount"]);
+    expect(ledger?.page.nullSortTests.map(({ field }) => field)).toEqual(["amount"]);
+    expect(ledger?.page.nullSortTests[0]?.absentInitializers.map(({ value }) => value)).toEqual(["\"sample\"", "null"]);
     expect(ledger?.page.wrongTypeFilterTests).toEqual([]);
     expect(ledger?.page.disallowedOperator).toEqual({ field: "code", alias: "gt", text: "sample" });
     expect(ledger?.page.sample).toEqual({
@@ -643,6 +703,7 @@ describe("DotNetApplicationTransformer", () => {
         missingFields:
           '"id|Identificador é obrigatório.", "amount|O campo Amount é obrigatório.", "postedAt|O campo PostedAt é obrigatório."',
         pageSizeTooLargeMessage: "O tamanho da página deve ser menor ou igual a 100.",
+        sortFieldUnsupportedMessage: "Campo de ordenação não suportado.",
       },
     });
     expect(entry?.properties[3]?.requestConverterAttributes).toEqual([
@@ -786,6 +847,8 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       singletonTestName: "RegistersTheWalletServicesAsSingletons",
       roundTripTestName: "CreatesWalletThenReadsItBack",
       pageTestName: "PagesWalletsAfterCreatingOne",
+      sortTestName: "SortsWalletsAfterCreatingOne",
+      sortField: "id",
       crudTestName: "UpdatesWalletThenDeletesIt",
       updatedBody: "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":2.5}",
       updateOperationName: "UpdateWallet",

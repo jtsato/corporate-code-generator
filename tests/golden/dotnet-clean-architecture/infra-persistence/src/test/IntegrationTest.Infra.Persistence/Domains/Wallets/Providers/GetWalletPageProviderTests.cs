@@ -82,7 +82,78 @@ public sealed class GetWalletPageProviderTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => provider.ExecuteAsync(new PageRequest(0, 20), filter, TestContext.Current.CancellationToken));
 
-        Assert.Equal("Unknown filter field.", exception.Message);
+        Assert.Equal("Unknown field.", exception.Message);
+    }
+
+    [Fact]
+    public async Task SortsBeforeSlicingWithoutChangingTheTotals()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ascending = new SortOrder("id", SortDirection.Ascending);
+        var descending = new SortOrder("id", SortDirection.Descending);
+
+        var all = await provider.ExecuteAsync(new PageRequest(0, 20, [ascending]), FilterExpression.Empty, cancellationToken);
+        var reversed = await provider.ExecuteAsync(new PageRequest(0, 20, [descending]), FilterExpression.Empty, cancellationToken);
+        var firstDescending = await provider.ExecuteAsync(new PageRequest(0, 1, [descending]), FilterExpression.Empty, cancellationToken);
+        var secondDescending = await provider.ExecuteAsync(new PageRequest(1, 1, [descending]), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal([First(), Second()], all.Items);
+        Assert.Equal([Second(), First()], reversed.Items);
+        Assert.Equal([Second()], firstDescending.Items);
+        Assert.Equal([First()], secondDescending.Items);
+        Assert.Equal(2L, firstDescending.TotalItems);
+        Assert.Equal(2L, secondDescending.TotalPages);
+    }
+
+    [Fact]
+    public async Task SortsAfterFiltering()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var filter = new FilterExpression([new FilterCondition("id", FilterOperator.Equal, [new Guid("00000000-0000-4000-8000-000000000001")])]);
+
+        var result = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("id", SortDirection.Descending)]), filter, TestContext.Current.CancellationToken);
+
+        Assert.Equal([First()], result.Items);
+        Assert.Equal(1L, result.TotalItems);
+    }
+
+    [Fact]
+    public async Task RejectsASortOnAFieldTheEntityDoesNotHave()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var sort = new PageRequest(0, 20, [new SortOrder("rejected-field", SortDirection.Ascending)]);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => provider.ExecuteAsync(sort, FilterExpression.Empty, TestContext.Current.CancellationToken));
+
+        Assert.Equal("Unknown field.", exception.Message);
+    }
+
+    [Fact]
+    public async Task KeepsTheInsertionOrderOfEqualValuesInBothDirections()
+    {
+        var repository = new WalletRepository();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The tied entity goes in first: equal sort values keep the insertion order, descending included.
+        await repository.AddAsync(new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 1.5m,
+        }, cancellationToken);
+        await repository.AddAsync(new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        }, cancellationToken);
+        var provider = new GetWalletPageProvider(repository);
+
+        var ascending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("balance", SortDirection.Ascending)]), FilterExpression.Empty, cancellationToken);
+        var descending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("balance", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal([Second().Id, First().Id], ascending.Items.Select(item => item.Id));
+        Assert.Equal([Second().Id, First().Id], descending.Items.Select(item => item.Id));
     }
 
     [Fact]

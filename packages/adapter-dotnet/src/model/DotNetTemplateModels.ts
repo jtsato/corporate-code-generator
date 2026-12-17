@@ -101,6 +101,8 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly commonsFilters: string;
   /** Namespace of the shared in-memory filter of Infra.Persistence. */
   readonly persistenceCommonsFilters: string;
+  /** Namespace of the shared in-memory sort of Infra.Persistence. */
+  readonly persistenceCommonsSorting: string;
 }
 
 export interface DotNetEntityNamesTemplateModel {
@@ -276,6 +278,8 @@ export interface DotNetEntityLocalizedTemplateModel {
   readonly missingFields: string;
   /** The text of the size-above-the-maximum violation. */
   readonly pageSizeTooLargeMessage: string;
+  /** The text of the unsupported-sort-field violation. */
+  readonly sortFieldUnsupportedMessage: string;
 }
 
 /** A key and its default text; never a value from a request. */
@@ -306,6 +310,32 @@ export interface DotNetFilterMessagesTemplateModel {
   readonly valueRequired: DotNetMessageTemplateModel;
   readonly valueNotAllowed: DotNetMessageTemplateModel;
   readonly valueInvalid: DotNetMessageTemplateModel;
+}
+
+export interface DotNetSortMessagesTemplateModel {
+  readonly formatInvalid: DotNetMessageTemplateModel;
+  readonly fieldUnsupported: DotNetMessageTemplateModel;
+  readonly directionUnsupported: DotNetMessageTemplateModel;
+}
+
+export interface DotNetSortDirectionAliasTemplateModel {
+  readonly alias: string;
+  /** The `SortDirection` member the alias stands for. */
+  readonly direction: string;
+}
+
+/** A sort on an attribute that ties: a second entity with the same value of it and another identifier. */
+export interface DotNetTieSortTestTemplateModel {
+  readonly field: string;
+  /** The sample's initializers with the identifier of the second sample. */
+  readonly tiedInitializers: readonly DotNetInitializerTemplateModel[];
+}
+
+/** A sort on an optional attribute: an entity that has no value of it. */
+export interface DotNetNullSortTestTemplateModel {
+  readonly field: string;
+  /** The sample's initializers with the optional attribute absent. */
+  readonly absentInitializers: readonly DotNetInitializerTemplateModel[];
 }
 
 export interface DotNetFilterFieldTemplateModel {
@@ -351,8 +381,19 @@ export interface DotNetPageTemplateModel {
   readonly filterMessages: DotNetFilterMessagesTemplateModel;
   /** What Core reports for a filter on a field the entity does not have. */
   readonly unsupportedFilterField: DotNetMessageTemplateModel;
+  /** What Core reports for a sort on a field the entity does not have. */
+  readonly unsupportedSortField: DotNetMessageTemplateModel;
+  readonly sortMessages: DotNetSortMessagesTemplateModel;
+  /** The C# elements of the set of sort field names, for example `"id", "balance"`. */
+  readonly sortFieldNamesLiteral: string;
+  /** One test per sortable attribute: a sort on it is passed to the gateway ascending. */
+  readonly attributeSortTests: readonly { readonly methodName: string; readonly field: string }[];
+  /** One test when an entity has a sortable value besides the identifier: equal values keep the insertion order. At most one. */
+  readonly tieSortTests: readonly DotNetTieSortTestTemplateModel[];
+  /** One test when an entity has an optional value: an absent value sorts last in both directions. At most one. */
+  readonly nullSortTests: readonly DotNetNullSortTestTemplateModel[];
   /** What an in-memory repository fails with for a field the entity does not have. */
-  readonly unknownFilterFieldMessage: string;
+  readonly unknownFieldMessage: string;
   /** Every attribute a filter may name, in model order. */
   readonly filterFields: readonly DotNetFilterFieldTemplateModel[];
   /** The C# elements of the set of filter field names, for example `"id", "balance"`. */
@@ -433,6 +474,8 @@ export interface DotNetCoreTemplateModel {
   readonly paging: DotNetPagingTemplateModel;
   /** The members of `FilterOperator`, in declaration order. */
   readonly filterOperators: readonly string[];
+  /** The members of `SortDirection`, in declaration order. */
+  readonly sortDirections: readonly string[];
 }
 
 export interface DotNetInfraPersistenceNamespacesTemplateModel {
@@ -440,6 +483,10 @@ export interface DotNetInfraPersistenceNamespacesTemplateModel {
   readonly coreFilters: string;
   readonly filters: string;
   readonly testFilters: string;
+  /** Namespace of the shared Core paging types. */
+  readonly corePaging: string;
+  readonly sorting: string;
+  readonly testSorting: string;
 }
 
 export interface DotNetInfraPersistenceTemplateModel {
@@ -459,6 +506,11 @@ export interface DotNetFilterParserTemplateModel {
   readonly messages: DotNetFilterMessagesTemplateModel;
 }
 
+export interface DotNetSortParserTemplateModel {
+  readonly directions: readonly DotNetSortDirectionAliasTemplateModel[];
+  readonly messages: DotNetSortMessagesTemplateModel;
+}
+
 export interface DotNetWebApiNamespacesTemplateModel {
   /** Namespace of the shared Core exception contract. */
   readonly coreExceptions: string;
@@ -472,6 +524,8 @@ export interface DotNetWebApiNamespacesTemplateModel {
   readonly testPresenters: string;
   /** Namespace of the shared Core filter types. */
   readonly coreFilters: string;
+  /** Namespace of the shared Core paging types. */
+  readonly corePaging: string;
   /** Namespace of the locale negotiation and the message catalog. */
   readonly localization: string;
   readonly testLocalization: string;
@@ -526,6 +580,7 @@ export interface DotNetWebApiTemplateModel {
   /** What `HealthEndpointTests` imports, `System` first, then ordinal, without duplicates. */
   readonly healthTestUsings: readonly string[];
   readonly filterParser: DotNetFilterParserTemplateModel;
+  readonly sortParser: DotNetSortParserTemplateModel;
 }
 
 export interface DotNetRegistrationTemplateModel {
@@ -560,6 +615,9 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly patchOperationName: string;
   readonly deleteOperationName: string;
   readonly pageTestName: string;
+  readonly sortTestName: string;
+  /** The field the sort test sorts by: the identifier. */
+  readonly sortField: string;
   readonly crudTestName: string;
   /** What a replacement of the sample entity sends and answers. */
   readonly updatedBody: string;
