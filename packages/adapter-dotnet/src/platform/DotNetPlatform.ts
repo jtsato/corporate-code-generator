@@ -18,6 +18,28 @@ export const DOTNET_SDK_ALLOW_PRERELEASE = false;
 
 export const DOTNET_TARGET_FRAMEWORK = "net10.0";
 
+export const DOTNET_CONTAINER_BUILDER_IMAGE = `mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}-alpine`;
+export const DOTNET_CONTAINER_RUNTIME_IMAGE = "mcr.microsoft.com/dotnet/aspnet:10.0-alpine";
+export const DOTNET_CONTAINER_PORT = 8080;
+export const DOTNET_CONTAINER_USER_NAME = "app";
+export const DOTNET_CONTAINER_USER_ID = 10001;
+export const DOTNET_CONTAINER_GROUP_NAME = "app";
+export const DOTNET_CONTAINER_GROUP_ID = 10001;
+export const DOTNET_CONTAINER_HEALTHCHECK_INTERVAL = "30s";
+export const DOTNET_CONTAINER_HEALTHCHECK_TIMEOUT = "5s";
+export const DOTNET_CONTAINER_HEALTHCHECK_START_PERIOD = "30s";
+export const DOTNET_CONTAINER_HEALTHCHECK_RETRIES = 3;
+export const DOTNET_CONTAINER_SERVICE_NAME = "app";
+export const DOTNET_CONTAINER_RESTART_POLICY = "unless-stopped";
+export const DOTNET_CONTAINER_DOCKERFILE = "Dockerfile";
+export const DOTNET_CONTAINER_BUILD_WORKING_DIRECTORY = "/src";
+export const DOTNET_CONTAINER_RUNTIME_WORKING_DIRECTORY = "/app";
+export const DOTNET_CONTAINER_APPLICATION_SOURCE_DIRECTORY = "src/main";
+export const DOTNET_CONTAINER_DOTNET_COMMAND = "dotnet";
+export const DOTNET_CONTAINER_WGET_COMMAND = "wget --quiet --spider";
+export const DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH = "/app/publish";
+export const DOTNET_CONTAINER_RUNTIME_PUBLISH_PATH = "/app";
+
 export interface DotNetPackageVersion {
   readonly id: string;
   readonly version: string;

@@ -789,6 +789,14 @@ export interface DotNetReadmeHostTemplateModel {
   readonly corsPolicy: string;
 }
 
+export interface DotNetReadmeContainerTemplateModel {
+  readonly imageReference: string;
+  readonly port: number;
+  readonly healthPath: string;
+  readonly buildCommand: string;
+  readonly composeCommand: string;
+}
+
 /** Render-ready documentation for the selected .NET modules only. */
 export interface DotNetReadmeTemplateModel {
   readonly applicationName: string;
@@ -808,6 +816,7 @@ export interface DotNetReadmeTemplateModel {
   readonly persistence?: string;
   readonly api?: DotNetReadmeApiTemplateModel;
   readonly host?: DotNetReadmeHostTemplateModel;
+  readonly container?: DotNetReadmeContainerTemplateModel;
   readonly regeneration: string;
 }
 

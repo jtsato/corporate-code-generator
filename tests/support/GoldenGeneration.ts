@@ -13,6 +13,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  * inside the golden trees. This is the same convention the smoke suites use.
  */
 const DOTLESS_GOLDEN_FILES: ReadonlyMap<string, string> = new Map([
+  ["dockerfile", "Dockerfile"],
   ["gitignore", ".gitignore"],
   ["dockerignore", ".dockerignore"],
   ["env.example", ".env.example"],

@@ -1,7 +1,7 @@
 # Current State
 
-Verification date: 2026-08-23
-Baseline commit: `343008c`
+Verification date: 2026-12-17
+Baseline commit: `ba4cff7`
 
 This document centralizes current measured facts. Architecture intent and future work are documented separately in the [Solution Specification](../SOLUTION-SPECIFICATION.md), [Generated Java Reference Architecture](../target-architecture/REFERENCE-ARCHITECTURE.md), [Capability Taxonomy](../target-architecture/CAPABILITY-TAXONOMY.md), and [Roadmap](../../ROADMAP.md).
 
@@ -75,15 +75,15 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 121 CREATE |
-| `dotnet-clean-architecture --module build` | 7 CREATE |
+| `dotnet-clean-architecture` full profile | 125 CREATE |
+| `dotnet-clean-architecture --module build` | 10 CREATE |
 | `dotnet-clean-architecture --module core` | 53 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 72 CREATE |
 | `dotnet-clean-architecture --module web-api` | 87 CREATE |
-| `dotnet-clean-architecture --module bootstrap` | 114 CREATE |
-| `dotnet-clean-architecture --module build --module infra-persistence` | 79 CREATE |
-| `dotnet-clean-architecture --module build --module web-api` | 94 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 121 CREATE |
+| `dotnet-clean-architecture --module bootstrap` | 115 CREATE |
+| `dotnet-clean-architecture --module build --module infra-persistence` | 82 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 97 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 125 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -518,6 +518,16 @@ Milestone 8.14 closes environment-configuration gap X8 and the K1 OpenAPI exposu
 - The only new artifact is `src/main/Bootstrap/appsettings.Development.json`; both generated settings files keep `AllowedHosts: "*"` and `Cors:AllowedOrigins: []`. The six affected existing goldens and the new golden were regenerated from the built CLI; the generated inventory is `122/122` with zero missing or duplicate targets.
 - CORS is absent from the service and pipeline when the list is empty, uses exact `WithOrigins` matches for explicit origins, accepts only the lone `"*"` through `AllowAnyOrigin`, never enables credentials, and rejects a wildcard mixed with an explicit origin. `AddOpenApi` is unconditional; `MapOpenApi` is Development-only, producing 200 in Development and 404 in Production.
 - Generated wallet/native test targets remain `167` and `436` for wallet/primitives. `npm test` passed with `107` files and `1320` tests; `smoke:dotnet` passed `14/14`, `smoke:build:dotnet` passed `5/5`, and `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` passed `22/22`. The latter exercised exact-origin, lone-wildcard and mixed-list CORS behavior plus Development/Production OpenAPI behavior. Lint, typecheck, build and `git diff --check` passed; no dependency installation or commit was performed.
+
+## Milestone 8.15 Validation
+
+Milestone 8.15 closes container-packaging gap X9 under [ADR-118](../adr/ADR-118-dotnet-container-packaging.md). The `build` module now emits a multi-stage Dockerfile, `.dockerignore` and version-free Compose file. The adapter prepares all container coordinates and derives production project copies from `PROJECTS_BY_MODULE`; the generated Dockerfile publishes Bootstrap, runs as UID/GID `10001`, exposes port `8080` and probes `/health-check/ready`. The image name is normalized by a pure adapter function without changing general model validation. The generated README documents Docker only when `bootstrap` is selected.
+
+- Measured CLI counts for `examples/wallet-service/model.yaml`: full profile `125` CREATE; `--module build` `10`; `--module core` `53`; `--module infra-persistence` `72`; `--module web-api` `87`; `--module bootstrap` `115`; `--module build --module infra-persistence` `82`; `--module build --module web-api` `97`; and `--module build --module bootstrap` `125`. The build+core partial smoke emits `63` files. The .NET pack contains `125` templates and the build precompiled `432` templates across four packs.
+- The three new generated artifacts are `Dockerfile`, `.dockerignore` and `docker-compose.yml`; the golden `.dockerignore` is stored dotless as `build/dockerignore`. The generated inventory is `125/125` with zero missing or duplicate targets. Goldens were copied from the built CLI output, and two full generations were byte-identical.
+- `smoke:container:dotnet` is structural and runs in the default unit project. It validates full, build-only, build+core and build+bootstrap selections, production `.csproj` copies, the real `<rootNamespace>.Bootstrap.dll` entrypoint, `8080`, `/health-check/ready`, non-root ownership, Compose, `.dockerignore` descriptors and the partial-selection distinction. The existing .NET workflow runs this smoke; no new workflow was created.
+- The final gates passed: `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check`, `npm test` (`109` files, `1328` tests), `npm run smoke:dotnet` (`14/14`), `npm run smoke:container:dotnet` (`1/1`), `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:build:dotnet` (`5/5`) and `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` (`22/22`).
+- Docker client/server metadata was detected (`docker version` 26.1.2), but `docker info` fails with `E_ACCESSDENIED` while creating the WSL instance. No `docker build`, `docker compose` or container run was executed or claimed. Real image verification remains pending for CI / milestone 8.16. Maven was not run because this milestone changes only the .NET Golden Path.
 
 ## Milestone 7.7 Validation
 

@@ -22,6 +22,7 @@ import type {
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetReadmeTemplateModel,
+  DotNetReadmeContainerTemplateModel,
   DotNetSortMessagesTemplateModel,
   DotNetUniquenessScenarioTemplateModel,
   DotNetUniquenessTemplateModel,
@@ -223,6 +224,7 @@ export class DotNetApplicationTransformer {
       readonly targetFramework: string;
       readonly languageVersion: string;
       readonly moduleIds: readonly string[];
+      readonly container?: DotNetReadmeContainerTemplateModel;
     },
   ): DotNetReadmeTemplateModel {
     const model = this.transform(application);
@@ -338,6 +340,7 @@ export class DotNetApplicationTransformer {
       ...(persistence === undefined ? {} : { persistence }),
       ...(api === undefined ? {} : { api }),
       ...(host === undefined ? {} : { host }),
+      ...(hasBootstrap && context.container !== undefined ? { container: context.container } : {}),
     };
   }
 

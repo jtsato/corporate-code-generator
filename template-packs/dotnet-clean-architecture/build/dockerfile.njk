@@ -1,0 +1,32 @@
+FROM {{ builderImage }} AS build
+WORKDIR {{ buildWorkingDirectory }}
+
+{% for file in buildFileCopies -%}
+COPY {{ file }} ./
+{% endfor -%}
+{% for copy in projectCopies -%}
+COPY {{ copy.source }} {{ copy.destination }}
+{% endfor -%}
+
+RUN {{ restoreCommand }}
+
+COPY {{ applicationSourceDirectory }} {{ applicationDestinationDirectory }}
+RUN {{ publishCommand }}
+
+FROM {{ runtimeImage }} AS runtime
+WORKDIR {{ runtimeWorkingDirectory }}
+
+ENV ASPNETCORE_HTTP_PORTS={{ serverPort }}
+
+RUN {{ runtimeUserSetupCommand }}
+
+COPY --from=build --chown={{ runtimeUserId }}:{{ runtimeGroupId }} {{ publishOutputPath }}/ {{ runtimePublishPath }}/
+
+USER {{ runtimeUserId }}:{{ runtimeGroupId }}
+
+EXPOSE {{ serverPort }}
+
+HEALTHCHECK --interval={{ healthcheckInterval }} --timeout={{ healthcheckTimeout }} --start-period={{ healthcheckStartPeriod }} --retries={{ healthcheckRetries }} \
+  CMD {{ healthcheckCommand }}
+
+ENTRYPOINT ["{{ entrypointCommand }}", "{{ entrypointAssembly }}"]

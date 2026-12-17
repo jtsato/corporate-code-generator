@@ -22,6 +22,9 @@ const BUILD_PATHS = [
   "nuget.config",
   "wallet-service.slnx",
   ".gitignore",
+  "Dockerfile",
+  ".dockerignore",
+  "docker-compose.yml",
   "README.md",
 ] as const;
 
@@ -174,7 +177,10 @@ async function runCli(args: readonly string[]): Promise<CommandResult> {
 
 // Generated dotfiles are stored without their leading dot, as in the other golden trees.
 function goldenPath(targetPath: string): string {
-  return targetPath === ".gitignore" ? "gitignore" : targetPath;
+  if (targetPath === ".gitignore") return "gitignore";
+  if (targetPath === ".dockerignore") return "dockerignore";
+
+  return targetPath;
 }
 
 function goldenModule(targetPath: string): string {
@@ -257,7 +263,7 @@ describe("dotnet clean architecture smoke test", () => {
       expect(readme).toContain("Cors:AllowedOrigins");
       expect(readme).toContain("en and pt-BR");
       expect(readme).toContain("HTTP 409");
-      for (const forbidden of ["Docker", "CI", ".env", "relational"]) {
+      for (const forbidden of ["CI", ".env", "relational"]) {
         expect(readme.toLowerCase(), `README contains ${forbidden}`).not.toContain(forbidden.toLowerCase());
       }
 

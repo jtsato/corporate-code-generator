@@ -94,6 +94,9 @@ jobs:
       - name: Smoke .NET golden
         run: npm run smoke:dotnet
 
+      - name: Smoke .NET container packaging
+        run: npm run smoke:container:dotnet
+
       - name: .NET solution build smoke
         run: npm run smoke:build:dotnet
         env:

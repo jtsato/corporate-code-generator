@@ -1,0 +1,7 @@
+services:
+  {{ serviceName }}:
+    build: {{ buildContext }}
+    image: {{ imageName }}:{{ imageTag }}
+    ports:
+      - "{{ hostPort }}:{{ containerPort }}"
+    restart: {{ restartPolicy }}

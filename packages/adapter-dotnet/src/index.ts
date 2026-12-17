@@ -2,6 +2,27 @@ export {
   BOOTSTRAP_PACKAGE_REFERENCES,
   BOOTSTRAP_TEST_PACKAGE_REFERENCES,
   DOTNET_NUGET_SOURCE,
+  DOTNET_CONTAINER_BUILD_WORKING_DIRECTORY,
+  DOTNET_CONTAINER_BUILDER_IMAGE,
+  DOTNET_CONTAINER_DOCKERFILE,
+  DOTNET_CONTAINER_APPLICATION_SOURCE_DIRECTORY,
+  DOTNET_CONTAINER_DOTNET_COMMAND,
+  DOTNET_CONTAINER_GROUP_ID,
+  DOTNET_CONTAINER_GROUP_NAME,
+  DOTNET_CONTAINER_HEALTHCHECK_INTERVAL,
+  DOTNET_CONTAINER_HEALTHCHECK_RETRIES,
+  DOTNET_CONTAINER_HEALTHCHECK_START_PERIOD,
+  DOTNET_CONTAINER_HEALTHCHECK_TIMEOUT,
+  DOTNET_CONTAINER_PORT,
+  DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH,
+  DOTNET_CONTAINER_RESTART_POLICY,
+  DOTNET_CONTAINER_RUNTIME_IMAGE,
+  DOTNET_CONTAINER_RUNTIME_PUBLISH_PATH,
+  DOTNET_CONTAINER_RUNTIME_WORKING_DIRECTORY,
+  DOTNET_CONTAINER_SERVICE_NAME,
+  DOTNET_CONTAINER_USER_ID,
+  DOTNET_CONTAINER_USER_NAME,
+  DOTNET_CONTAINER_WGET_COMMAND,
   DOTNET_PACKAGE_VERSIONS,
   DOTNET_SDK_ALLOW_PRERELEASE,
   DOTNET_SDK_ROLL_FORWARD,
@@ -16,6 +37,9 @@ export {
 } from "./platform/DotNetPlatform.js";
 
 export type { DotNetNuGetSource, DotNetPackageVersion } from "./platform/DotNetPlatform.js";
+export type { DockerComposeTemplateModel } from "./model/DockerComposeTemplateModel.js";
+export type { DockerfileProjectCopyTemplateModel, DockerfileTemplateModel } from "./model/DockerfileTemplateModel.js";
+export { normalizeDockerImageName } from "./naming/DockerImageName.js";
 
 export { CSharpSampleValueResolver } from "./types/CSharpSampleValueResolver.js";
 
@@ -142,6 +166,7 @@ export type {
   DotNetMutablePropertyTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetReadmeApiTemplateModel,
+  DotNetReadmeContainerTemplateModel,
   DotNetReadmeEndpointTemplateModel,
   DotNetReadmeEntityTemplateModel,
   DotNetReadmeHostTemplateModel,

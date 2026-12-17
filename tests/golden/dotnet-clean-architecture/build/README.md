@@ -79,6 +79,17 @@ The generated host exposes these process-level health checks:
 The OpenAPI document is served at `/openapi/v1.json` in the `Development` environment.
 
 CORS is closed when Cors:AllowedOrigins is empty; configured origins are exact matches and do not use credentials.
+
+## Container packaging
+
+The generated image is `wallet-service:0.1.0` and listens on port `8080`.
+
+```bash
+docker build -t wallet-service:0.1.0 .
+docker compose up --build
+```
+
+The container readiness probe is `/health-check/ready`.
 ## Regenerating
 
 This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.

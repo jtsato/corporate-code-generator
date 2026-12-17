@@ -33,7 +33,11 @@ function requestWith(
         },
       ],
     },
-    profile: { technology: { language: "csharp", languageVersion, framework: "aspnetcore" } },
+    profile: {
+      id: "dotnet-clean-architecture",
+      version: "0.1.0",
+      technology: { language: "csharp", languageVersion, framework: "aspnetcore" },
+    },
     modules: moduleIds.map((id) => ({ id, requires: [] })),
     options: new Map(),
   } as unknown as GenerationRequest;
@@ -65,6 +69,9 @@ describe("dotnet clean architecture artifact producers", () => {
       ["build-solution", { solutionName: "wallet-service" }],
       ["build-gitignore", {}],
       ["build-readme", {}],
+      ["build-dockerfile", {}],
+      ["build-dockerignore", {}],
+      ["build-docker-compose", {}],
     ]);
   });
 
@@ -121,6 +128,70 @@ describe("dotnet clean architecture artifact producers", () => {
         { name: "/src/test/", projects: ["src/test/UnitTest.Core/UnitTest.Core.csproj"] },
       ],
     });
+  });
+
+  it("prepares deterministic container models from production projects and the transformed application", () => {
+    const invocations = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"]),
+    );
+    const dockerfile = invocations.find((invocation) => invocation.templateId === "build-dockerfile");
+    const compose = invocations.find((invocation) => invocation.templateId === "build-docker-compose");
+
+    expect(dockerfile?.model).toMatchObject({
+      builderImage: "mcr.microsoft.com/dotnet/sdk:10.0.115-alpine",
+      runtimeImage: "mcr.microsoft.com/dotnet/aspnet:10.0-alpine",
+      buildWorkingDirectory: "/src",
+      applicationSourceDirectory: "src/main",
+      applicationDestinationDirectory: "src/main",
+      buildFileCopies: ["global.json", "Directory.Build.props", "Directory.Packages.props", "nuget.config"],
+      projectCopies: [
+        { source: "src/main/Bootstrap/Bootstrap.csproj", destination: "src/main/Bootstrap/" },
+        { source: "src/main/Core/Core.csproj", destination: "src/main/Core/" },
+        { source: "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj", destination: "src/main/EntryPoint.WebApi/" },
+        { source: "src/main/Infra.Persistence/Infra.Persistence.csproj", destination: "src/main/Infra.Persistence/" },
+      ],
+      restoreCommand: "dotnet restore src/main/Bootstrap/Bootstrap.csproj",
+      publishCommand: "dotnet publish src/main/Bootstrap/Bootstrap.csproj --configuration Release --no-restore --output /app/publish",
+      runtimeUserSetupCommand: "addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app",
+      runtimeUserId: 10001,
+      runtimeGroupId: 10001,
+      serverPort: 8080,
+      healthcheckUrl: "http://localhost:8080/health-check/ready",
+      healthcheckCommand: "wget --quiet --spider http://localhost:8080/health-check/ready || exit 1",
+      entrypointCommand: "dotnet",
+      entrypointAssembly: "Io.Github.Jtsato.Walletservice.Bootstrap.dll",
+    });
+    expect(compose?.model).toEqual({
+      serviceName: "app",
+      buildContext: ".",
+      dockerfile: "Dockerfile",
+      imageName: "wallet-service",
+      imageTag: "0.1.0",
+      hostPort: 8080,
+      containerPort: 8080,
+      restartPolicy: "unless-stopped",
+    });
+  });
+
+  it("does not document the container for partial selections", () => {
+    const invocations = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core"]),
+    );
+    const readme = invocations.find((invocation) => invocation.templateId === "build-readme");
+
+    expect(readme?.model).not.toHaveProperty("container");
+    expect(invocations.map((invocation) => invocation.templateId)).toEqual([
+      "build-global-json",
+      "build-directory-build-props",
+      "build-directory-packages-props",
+      "build-nuget-config",
+      "build-solution",
+      "build-gitignore",
+      "build-readme",
+      "build-dockerfile",
+      "build-dockerignore",
+      "build-docker-compose",
+    ]);
   });
 
   it("lists the persistence projects in the solution when infra-persistence is selected", () => {

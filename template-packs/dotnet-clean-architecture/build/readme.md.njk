@@ -89,6 +89,19 @@ The generated host exposes these process-level health checks:
 The OpenAPI document is served at `{{ host.openApiPath }}` in the `{{ host.openApiEnvironment }}` environment.
 
 {{ host.corsPolicy }}
+
+{% if container -%}
+## Container packaging
+
+The generated image is `{{ container.imageReference }}` and listens on port `{{ container.port }}`.
+
+```bash
+{{ container.buildCommand }}
+{{ container.composeCommand }}
+```
+
+The container readiness probe is `{{ container.healthPath }}`.
+{% endif -%}
 {% endif -%}
 
 ## Regenerating
