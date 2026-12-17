@@ -141,11 +141,28 @@ describe("dotnet clean architecture artifact producers", () => {
         ["core-get-page-gateway", `IGet${typeName}PageGateway`],
         ["core-get-page-use-case-interface", `IGet${typeName}PageUseCase`],
         ["core-get-page-use-case", `Get${typeName}PageUseCase`],
+        ["core-update-command", `Update${typeName}Command`],
+        ["core-update-command-validator", `Update${typeName}CommandValidator`],
+        ["core-update-gateway", `IUpdate${typeName}Gateway`],
+        ["core-update-use-case-interface", `IUpdate${typeName}UseCase`],
+        ["core-update-use-case", `Update${typeName}UseCase`],
+        ["core-patch-command", `Patch${typeName}Command`],
+        ["core-patch-command-validator", `Patch${typeName}CommandValidator`],
+        ["core-patch-use-case-interface", `IPatch${typeName}UseCase`],
+        ["core-patch-use-case", `Patch${typeName}UseCase`],
+        ["core-delete-command", `Delete${typeName}Command`],
+        ["core-delete-command-validator", `Delete${typeName}CommandValidator`],
+        ["core-delete-gateway", `IDelete${typeName}Gateway`],
+        ["core-delete-use-case-interface", `IDelete${typeName}UseCase`],
+        ["core-delete-use-case", `Delete${typeName}UseCase`],
       ];
       const testFiles: [string, string][] = [
         ["core-create-use-case-test", `Create${typeName}UseCaseTests`],
         ["core-get-by-id-use-case-test", `Get${typeName}ByIdUseCaseTests`],
         ["core-get-page-use-case-test", `Get${typeName}PageUseCaseTests`],
+        ["core-update-use-case-test", `Update${typeName}UseCaseTests`],
+        ["core-patch-use-case-test", `Patch${typeName}UseCaseTests`],
+        ["core-delete-use-case-test", `Delete${typeName}UseCaseTests`],
       ];
 
       return (testsOnly ? testFiles : entityFiles).map(([id, className]) => [id, { featureName, className }]);
@@ -170,7 +187,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...perEntity("Wallets", "Wallet", true),
       ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations).toHaveLength(5 + 5 + 32 + 1 + 2 + 6);
+    expect(invocations).toHaveLength(5 + 5 + 60 + 1 + 2 + 12);
   });
 
   it("gives the Core templates their namespaces, names and values", () => {
@@ -268,11 +285,15 @@ describe("dotnet clean architecture artifact producers", () => {
       ["infra-persistence-create-provider", { featureName, className: `Create${typeName}Provider` }],
       ["infra-persistence-get-by-id-provider", { featureName, className: `Get${typeName}ByIdProvider` }],
       ["infra-persistence-get-page-provider", { featureName, className: `Get${typeName}PageProvider` }],
+      ["infra-persistence-update-provider", { featureName, className: `Update${typeName}Provider` }],
+      ["infra-persistence-delete-provider", { featureName, className: `Delete${typeName}Provider` }],
     ];
     const testFiles = (featureName: string, typeName: string): [string, object][] => [
       ["infra-persistence-create-provider-test", { featureName, className: `Create${typeName}ProviderTests` }],
       ["infra-persistence-get-by-id-provider-test", { featureName, className: `Get${typeName}ByIdProviderTests` }],
       ["infra-persistence-get-page-provider-test", { featureName, className: `Get${typeName}PageProviderTests` }],
+      ["infra-persistence-update-provider-test", { featureName, className: `Update${typeName}ProviderTests` }],
+      ["infra-persistence-delete-provider-test", { featureName, className: `Delete${typeName}ProviderTests` }],
     ];
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
@@ -285,7 +306,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 1 + 12 + 1 + 1 + 6);
+    expect(invocations).toHaveLength(1 + 1 + 16 + 1 + 1 + 10);
   });
 
   it("gives the persistence templates their projects, namespaces, names and values", () => {
@@ -357,6 +378,8 @@ describe("dotnet clean architecture artifact producers", () => {
     const invocations = new DotNetCleanArchitectureWebApiArtifactProducer().produce(requestWith());
     const webApiFiles = (featureName: string, typeName: string): [string, object][] => [
       ["web-api-create-request", { featureName, className: `Create${typeName}Request` }],
+      ["web-api-update-request", { featureName, className: `Update${typeName}Request` }],
+      ["web-api-patch-request", { featureName, className: `Patch${typeName}Request` }],
       ["web-api-response", { featureName, className: `${typeName}Response` }],
       ["web-api-presenter", { featureName, className: `${typeName}Presenter` }],
       ["web-api-endpoints", { featureName, className: `${typeName}Endpoints` }],
@@ -366,6 +389,10 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-create-endpoint-test", { featureName, className: `Create${typeName}EndpointTests` }],
       ["web-api-get-by-id-endpoint-test", { featureName, className: `Get${typeName}ByIdEndpointTests` }],
       ["web-api-get-page-endpoint-test", { featureName, className: `Get${typeName}PageEndpointTests` }],
+      ["web-api-update-endpoint-test", { featureName, className: `Update${typeName}EndpointTests` }],
+      ["web-api-patch-endpoint-test", { featureName, className: `Patch${typeName}EndpointTests` }],
+      ["web-api-delete-endpoint-test", { featureName, className: `Delete${typeName}EndpointTests` }],
+      ["web-api-endpoint-gateway-fake", { featureName, className: `Fake${typeName}Gateway` }],
     ];
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
@@ -393,7 +420,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 8 + 3 + 10 + 1 + 6 + 6);
+    expect(invocations).toHaveLength(1 + 8 + 3 + 14 + 1 + 6 + 14);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {

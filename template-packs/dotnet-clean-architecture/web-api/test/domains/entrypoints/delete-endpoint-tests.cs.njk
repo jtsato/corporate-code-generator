@@ -1,0 +1,53 @@
+using {{ namespaces.models }};
+using Xunit;
+
+namespace {{ namespaces.webApiTests }};
+
+public sealed class {{ names.deleteEndpointTests }}
+{
+    [Fact]
+    public async Task DeletesTheEntityAndAnswersWithoutABody()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        gateway.Stored.Add(new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        });
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.DeleteAsync("{{ web.route }}/{{ web.sampleRouteValue }}", cancellationToken);
+
+        Assert.Equal(204, (int)response.StatusCode);
+        Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(gateway.Stored);
+    }
+
+    [Fact]
+    public async Task ReturnsNotFoundForAnUnknownIdentifier()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.DeleteAsync("{{ web.route }}/{{ web.sampleRouteValue }}", cancellationToken);
+
+        Assert.Equal(404, (int)response.StatusCode);
+        Assert.Equal("""{"code":404,"message":"{{ notFound.defaultMessage }}","fields":[]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+{% for test in web.malformedIdentifierTests %}
+    [Fact]
+    public async Task RejectsAMalformedIdentifierWithoutEchoingIt()
+    {
+        var gateway = new {{ names.endpointGatewayFake }}();
+        await using var host = await gateway.StartAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.DeleteAsync("{{ test.path }}", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ web.invalidRequestMessage }}","fields":[{"name":"{{ web.identifierJsonName }}","message":"{{ web.invalidValueMessage }}"}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+{% endfor %}}

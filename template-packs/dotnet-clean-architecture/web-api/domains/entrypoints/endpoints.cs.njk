@@ -30,6 +30,21 @@ public static class {{ names.endpoints }}
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
             .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
 
+        group.MapPut("/{id}", UpdateAsync)
+            .WithName("{{ web.updateOperationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{id}", PatchAsync)
+            .WithName("{{ web.patchOperationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/{id}", DeleteAsync)
+            .WithName("{{ web.deleteOperationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
         return group;
     }
 
@@ -51,6 +66,38 @@ public static class {{ names.endpoints }}
         var model = await useCase.ExecuteAsync({{ names.presenter }}.ToQuery(id), cancellationToken);
 
         return TypedResults.Ok({{ names.presenter }}.ToResponse(model));
+    }
+
+    private static async Task<Ok<{{ names.response }}>> UpdateAsync(
+        string id,
+        {{ names.updateRequest }} request,
+        {{ names.updateUseCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync({{ names.presenter }}.ToUpdateCommand(id, request), cancellationToken);
+
+        return TypedResults.Ok({{ names.presenter }}.ToResponse(model));
+    }
+
+    private static async Task<Ok<{{ names.response }}>> PatchAsync(
+        string id,
+        {{ names.patchRequest }} request,
+        {{ names.patchUseCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync({{ names.presenter }}.ToPatchCommand(id, request), cancellationToken);
+
+        return TypedResults.Ok({{ names.presenter }}.ToResponse(model));
+    }
+
+    private static async Task<NoContent> DeleteAsync(
+        string id,
+        {{ names.deleteUseCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        await useCase.ExecuteAsync({{ names.presenter }}.ToDeleteCommand(id), cancellationToken);
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<Ok<{{ names.pageResponse }}>> GetPageAsync(

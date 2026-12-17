@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
+  PATCH_EMPTY_DEFAULT_MESSAGE,
+  PATCH_EMPTY_FIELD,
+  PATCH_EMPTY_MESSAGE_KEY,
   VALIDATION_DEFAULT_MESSAGE,
   VALIDATION_MESSAGE_KEY,
   notFoundDefaultMessage,
@@ -23,6 +26,14 @@ describe("CoreMessageRules", () => {
       "Invalid request.",
       "common.identifier.required",
       "Identifier is required.",
+    ]);
+  });
+
+  it("declares the key, text and field an empty partial update is rejected with, as the Java Golden Path does", () => {
+    expect([PATCH_EMPTY_MESSAGE_KEY, PATCH_EMPTY_DEFAULT_MESSAGE, PATCH_EMPTY_FIELD]).toEqual([
+      "common.patch.field.required",
+      "At least one field must be provided.",
+      "command",
     ]);
   });
 

@@ -26,6 +26,9 @@ export { JsonSampleValueResolver } from "./types/JsonSampleValueResolver.js";
 export {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
   IDENTIFIER_REQUIRED_MESSAGE_KEY,
+  PATCH_EMPTY_DEFAULT_MESSAGE,
+  PATCH_EMPTY_FIELD,
+  PATCH_EMPTY_MESSAGE_KEY,
   VALIDATION_DEFAULT_MESSAGE,
   VALIDATION_MESSAGE_KEY,
   notFoundDefaultMessage,
@@ -68,6 +71,7 @@ export {
   collectionPath,
   collectionSegment,
   createEndpointName,
+  deleteEndpointName,
   endpointTag,
   getByIdEndpointName,
   getByIdPath,
@@ -75,7 +79,9 @@ export {
   HEALTH_READY_PATH,
   mapEndpointsMethodName,
   OPEN_API_DOCUMENT_PATH,
+  patchEndpointName,
   toKebabCase,
+  updateEndpointName,
 } from "./naming/RestNames.js";
 
 export { orderUsings } from "./naming/Usings.js";
@@ -126,6 +132,7 @@ export type {
   DotNetLocalizedEntryTemplateModel,
   DotNetMalformedIdentifierTestTemplateModel,
   DotNetMissingValueTestTemplateModel,
+  DotNetMutablePropertyTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetRegistrationTemplateModel,
   DotNetSingletonAssertionTemplateModel,

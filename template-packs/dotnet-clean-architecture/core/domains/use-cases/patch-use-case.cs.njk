@@ -1,0 +1,36 @@
+using {{ namespaces.commands }};
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.patchUseCase }} : {{ names.patchUseCaseInterface }}
+{
+    private readonly {{ names.getByIdGateway }} getByIdGateway;
+
+    private readonly {{ names.updateGateway }} updateGateway;
+
+    public {{ names.patchUseCase }}({{ names.getByIdGateway }} getByIdGateway, {{ names.updateGateway }} updateGateway)
+    {
+        this.getByIdGateway = getByIdGateway;
+        this.updateGateway = updateGateway;
+    }
+
+    public async Task<{{ typeName }}> ExecuteAsync({{ names.patchCommand }} command, CancellationToken cancellationToken)
+    {
+        {{ names.patchCommandValidator }}.Validate(command);
+
+        var current = await getByIdGateway.ExecuteAsync({{ identifier.commandValue }}, cancellationToken)
+            ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+        var merged = current with
+        {
+{%- for property in mutableProperties %}
+            {{ property.name }} = {{ property.patchValue }},
+{%- endfor %}
+        };
+        var updated = await updateGateway.ExecuteAsync(merged, cancellationToken);
+
+        return updated ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+    }
+}

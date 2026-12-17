@@ -1,0 +1,31 @@
+using {{ namespaces.commands }};
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.updateUseCase }} : {{ names.updateUseCaseInterface }}
+{
+    private readonly {{ names.updateGateway }} gateway;
+
+    public {{ names.updateUseCase }}({{ names.updateGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task<{{ typeName }}> ExecuteAsync({{ names.updateCommand }} command, CancellationToken cancellationToken)
+    {
+        {{ names.updateCommandValidator }}.Validate(command);
+
+        var entity = new {{ typeName }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.commandValue }},
+{%- endfor %}
+        };
+        var updated = await gateway.ExecuteAsync(entity, cancellationToken);
+
+        return updated ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+    }
+}

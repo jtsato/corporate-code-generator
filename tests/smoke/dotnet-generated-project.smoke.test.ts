@@ -54,8 +54,8 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 18, infra-persistence 22, web-api 54 and Bootstrap 4 tests. */
-const WALLET_TEST_COUNT = 98;
+/** The whole wallet profile: Core 30, infra-persistence 30, web-api 68 and Bootstrap 5 tests. */
+const WALLET_TEST_COUNT = 133;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -169,6 +169,23 @@ async function pageOf(running: GeneratedServer, query: string): Promise<PageBody
   return JSON.parse(text) as PageBody;
 }
 
+async function sendWallet(
+  running: GeneratedServer,
+  method: "PUT" | "PATCH" | "DELETE",
+  id: string,
+  body?: string,
+  acceptLanguage?: string,
+): Promise<Response> {
+  return await fetch(`${running.baseUrl}/wallets/${id}`, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(acceptLanguage === undefined ? {} : { "accept-language": acceptLanguage }),
+    },
+    ...(body === undefined ? {} : { body }),
+  });
+}
+
 interface ErrorBody {
   readonly code: number;
   readonly message: string;
@@ -274,6 +291,129 @@ describe(".NET generated project smoke test", () => {
     const balanceText = await mistypedBalance.text();
     expect((JSON.parse(balanceText) as ErrorBody).fields).toEqual([{ name: "balance", message: "Invalid value." }]);
     expect(balanceText).not.toContain("\"12\"");
+  }, 30_000);
+
+  it("replaces a wallet, updates it partially and keeps its position in the page", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const first = randomUUID();
+    const second = randomUUID();
+    const query = `filter=id:in:${first},${second}`;
+
+    for (const [id, balance] of [[first, 8001.5], [second, 8002.5]] as const) {
+      const created = await postWallet(running, JSON.stringify({ id, balance }));
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+
+    // The path identifier wins: the one in the body is ignored.
+    const replaced = await sendWallet(running, "PUT", first, JSON.stringify({ id: randomUUID(), balance: 8003.25 }));
+    expect(replaced.status, running.output()).toBe(200);
+    expect(await replaced.json()).toEqual({ id: first, balance: 8003.25 });
+    const read = await fetch(`${running.baseUrl}/wallets/${first}`);
+    expect(await read.json()).toEqual({ id: first, balance: 8003.25 });
+    expect(await pageOf(running, query)).toEqual({
+      items: [{ id: first, balance: 8003.25 }, { id: second, balance: 8002.5 }],
+      page: 0,
+      size: 20,
+      totalItems: 2,
+      totalPages: 1,
+    });
+
+    const patched = await sendWallet(running, "PATCH", first, JSON.stringify({ balance: 8004 }));
+    expect(patched.status, running.output()).toBe(200);
+    expect(await patched.json()).toEqual({ id: first, balance: 8004 });
+
+    const emptyPatch = await sendWallet(running, "PATCH", first, "{}");
+    expect(emptyPatch.status, running.output()).toBe(400);
+    expect((await emptyPatch.json()) as ErrorBody).toEqual({
+      code: 400,
+      message: "Invalid request.",
+      fields: [{ name: "command", message: "At least one field must be provided." }],
+    });
+
+    const nulled = await sendWallet(running, "PATCH", first, JSON.stringify({ balance: null }));
+    expect(nulled.status, running.output()).toBe(400);
+    expect(((await nulled.json()) as ErrorBody).fields).toEqual([{ name: "balance", message: "Balance is required." }]);
+    expect(await (await fetch(`${running.baseUrl}/wallets/${first}`)).json()).toEqual({ id: first, balance: 8004 });
+  }, 30_000);
+
+  it("deletes a wallet with no body and answers it as not found afterwards", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const kept = randomUUID();
+    const removed = randomUUID();
+    const query = `filter=id:in:${kept},${removed}`;
+
+    for (const [id, balance] of [[kept, 8101.5], [removed, 8102.5]] as const) {
+      const created = await postWallet(running, JSON.stringify({ id, balance }));
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+    expect((await pageOf(running, query)).totalItems).toBe(2);
+
+    const deleted = await sendWallet(running, "DELETE", removed);
+    expect(deleted.status, running.output()).toBe(204);
+    await expect(deleted.text()).resolves.toBe("");
+
+    const read = await fetch(`${running.baseUrl}/wallets/${removed}`);
+    expect(read.status, running.output()).toBe(404);
+    await read.text();
+    const repeated = await sendWallet(running, "DELETE", removed);
+    expect(repeated.status, running.output()).toBe(404);
+    expect(await repeated.json()).toEqual({ code: 404, message: "Wallet was not found.", fields: [] });
+
+    expect(await pageOf(running, query)).toEqual({
+      items: [{ id: kept, balance: 8101.5 }],
+      page: 0,
+      size: 20,
+      totalItems: 1,
+      totalPages: 1,
+    });
+  }, 30_000);
+
+  it("rejects an unknown wallet, an invalid body and a malformed identifier on replace, update and delete", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const unknown = randomUUID();
+    const notFound = { code: 404, message: "Wallet was not found.", fields: [] };
+
+    for (const [method, body] of [["PUT", JSON.stringify({ balance: 1 })], ["PATCH", JSON.stringify({ balance: 1 })], ["DELETE", undefined]] as const) {
+      const response = await sendWallet(running, method, unknown, body);
+      expect(response.status, `${method}\n${running.output()}`).toBe(404);
+      expect(await response.json(), method).toEqual(notFound);
+    }
+
+    const existing = randomUUID();
+    const created = await postWallet(running, JSON.stringify({ id: existing, balance: 8201.5 }));
+    expect(created.status, running.output()).toBe(201);
+    await created.text();
+
+    const missing = await sendWallet(running, "PUT", existing, "{}");
+    expect(missing.status, running.output()).toBe(400);
+    expect(((await missing.json()) as ErrorBody).fields).toEqual([{ name: "balance", message: "Balance is required." }]);
+
+    const mistyped = await sendWallet(running, "PUT", existing, JSON.stringify({ balance: "12" }));
+    expect(mistyped.status, running.output()).toBe(400);
+    const mistypedText = await mistyped.text();
+    expect((JSON.parse(mistypedText) as ErrorBody).fields).toEqual([{ name: "balance", message: "Invalid value." }]);
+    expect(mistypedText).not.toContain("\"12\"");
+
+    for (const method of ["PUT", "PATCH", "DELETE"] as const) {
+      const response = await sendWallet(running, method, "not-a-uuid", method === "DELETE" ? undefined : JSON.stringify({ balance: 1 }));
+      expect(response.status, `${method}\n${running.output()}`).toBe(400);
+      const text = await response.text();
+      expect((JSON.parse(text) as ErrorBody).fields, method).toEqual([{ name: "id", message: "Invalid value." }]);
+      expect(text, method).not.toContain("not-a-uuid");
+    }
+
+    const portuguese = await sendWallet(running, "PUT", unknown, JSON.stringify({ balance: 1 }), "pt-BR");
+    expect(portuguese.status, running.output()).toBe(404);
+    expect(portuguese.headers.get("content-language")).toBe("pt-BR");
+    expect(await portuguese.json()).toEqual({ code: 404, message: "Recurso Wallet não encontrado.", fields: [] });
+
+    const stored = await fetch(`${running.baseUrl}/wallets/${existing}`);
+    expect(await stored.json()).toEqual({ id: existing, balance: 8201.5 });
   }, 30_000);
 
   it("answers a duplicate identifier with the internal server error contract and no detail", async ({ skip }) => {
@@ -454,6 +594,9 @@ describe(".NET generated project smoke test", () => {
     expect(document.paths["/wallets"]?.["post"]?.operationId).toBe("CreateWallet");
     expect(document.paths["/wallets/{id}"]?.["get"]?.operationId).toBe("GetWalletById");
     expect(document.paths["/wallets"]?.["get"]?.operationId).toBe("GetWalletPage");
+    expect(document.paths["/wallets/{id}"]?.["put"]?.operationId).toBe("UpdateWallet");
+    expect(document.paths["/wallets/{id}"]?.["patch"]?.operationId).toBe("PatchWallet");
+    expect(document.paths["/wallets/{id}"]?.["delete"]?.operationId).toBe("DeleteWallet");
     // page and size are bound as text and parsed by hand (ADR-107), so the document says string.
     expect(document.paths["/wallets"]?.["get"]?.parameters).toEqual([
       { name: "page", in: "query", schema: { type: "string" } },

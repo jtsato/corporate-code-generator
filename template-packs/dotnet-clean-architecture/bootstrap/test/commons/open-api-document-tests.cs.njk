@@ -22,6 +22,9 @@ public sealed class OpenApiDocumentTests
         Assert.Equal("{{ entity.createOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.getByIdOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("get").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.getPageOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.updateOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("put").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.patchOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("patch").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.deleteOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("delete").GetProperty("operationId").GetString());
 {%- endfor %}
     }
 }

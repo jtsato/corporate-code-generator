@@ -1,0 +1,25 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.updateProvider }} : {{ names.updateGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.updateProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<{{ typeName }}?> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        var replaced = await repository.ReplaceAsync({{ names.mapper }}.ToEntity(entity), cancellationToken);
+
+        return replaced is null ? null : {{ names.mapper }}.ToModel(replaced);
+    }
+}

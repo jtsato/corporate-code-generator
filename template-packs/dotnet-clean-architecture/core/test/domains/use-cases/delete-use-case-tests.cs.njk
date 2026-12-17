@@ -1,0 +1,75 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commands }};
+using {{ namespaces.gateways }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.deleteUseCaseTests }}
+{
+    [Fact]
+    public async Task DeletesTheEntityThroughTheGateway()
+    {
+        var gateway = new {{ names.deleteGatewayFake }}(deleted: true);
+        var useCase = new {{ names.deleteUseCase }}(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var command = new {{ names.deleteCommand }} { {{ identifier.name }} = {{ identifier.sampleValue }} };
+
+        await useCase.ExecuteAsync(command, cancellationToken);
+
+        Assert.Equal([{{ identifier.sampleValue }}], gateway.Received);
+        Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
+    }
+
+    [Fact]
+    public async Task ThrowsNotFoundWhenTheGatewayDeletesNothing()
+    {
+        var gateway = new {{ names.deleteGatewayFake }}(deleted: false);
+        var useCase = new {{ names.deleteUseCase }}(gateway);
+        var command = new {{ names.deleteCommand }} { {{ identifier.name }} = {{ identifier.sampleValue }} };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => useCase.ExecuteAsync(command, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ notFound.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ notFound.defaultMessage }}", exception.Message);
+    }
+
+    [Fact]
+    public async Task {{ getByIdMissingValueTest.methodName }}()
+    {
+        var gateway = new {{ names.deleteGatewayFake }}(deleted: true);
+        var useCase = new {{ names.deleteUseCase }}(gateway);
+        var command = new {{ names.deleteCommand }} { {{ identifier.name }} = null };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(command, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal([new FieldViolation("{{ getByIdMissingValueTest.violation.field }}", "{{ getByIdMissingValueTest.violation.messageKey }}", "{{ getByIdMissingValueTest.violation.defaultMessage }}")], exception.Violations);
+        Assert.Empty(gateway.Received);
+    }
+
+    private sealed class {{ names.deleteGatewayFake }} : {{ names.deleteGateway }}
+    {
+        private readonly bool deleted;
+
+        public {{ names.deleteGatewayFake }}(bool deleted)
+        {
+            this.deleted = deleted;
+        }
+
+        public List<{{ identifier.type }}> Received { get; } = [];
+
+        public CancellationToken ReceivedCancellationToken { get; private set; }
+
+        public Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+        {
+            Received.Add(id);
+            ReceivedCancellationToken = cancellationToken;
+
+            return Task.FromResult(deleted);
+        }
+    }
+}

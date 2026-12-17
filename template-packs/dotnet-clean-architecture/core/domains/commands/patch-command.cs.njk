@@ -1,0 +1,12 @@
+namespace {{ namespaces.commands }};
+
+public sealed record {{ names.patchCommand }}
+{
+    public {{ identifier.inputType }} {{ identifier.name }} { get; init; }
+{%- for property in mutableProperties %}
+
+    public {{ property.inputType }} {{ property.name }} { get; init; }
+
+    public bool {{ property.providedName }} { get; init; }
+{%- endfor %}
+}

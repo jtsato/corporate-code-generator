@@ -47,6 +47,8 @@ type EntityFiles = readonly (readonly [string, (entity: DotNetEntityTemplateMode
 /** The EntryPoint.WebApi files of one entity, in producer order: template id and generated class name. */
 const ENTITY_WEB_API_FILES: EntityFiles = [
   ["web-api-create-request", (entity) => entity.names.createRequest],
+  ["web-api-update-request", (entity) => entity.names.updateRequest],
+  ["web-api-patch-request", (entity) => entity.names.patchRequest],
   ["web-api-response", (entity) => entity.names.response],
   ["web-api-presenter", (entity) => entity.names.presenter],
   ["web-api-endpoints", (entity) => entity.names.endpoints],
@@ -58,6 +60,10 @@ const ENTITY_TEST_FILES: EntityFiles = [
   ["web-api-create-endpoint-test", (entity) => entity.names.createEndpointTests],
   ["web-api-get-by-id-endpoint-test", (entity) => entity.names.getByIdEndpointTests],
   ["web-api-get-page-endpoint-test", (entity) => entity.names.getPageEndpointTests],
+  ["web-api-update-endpoint-test", (entity) => entity.names.updateEndpointTests],
+  ["web-api-patch-endpoint-test", (entity) => entity.names.patchEndpointTests],
+  ["web-api-delete-endpoint-test", (entity) => entity.names.deleteEndpointTests],
+  ["web-api-endpoint-gateway-fake", (entity) => entity.names.endpointGatewayFake],
 ];
 
 export class DotNetCleanArchitectureWebApiArtifactProducer

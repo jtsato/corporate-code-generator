@@ -65,25 +65,67 @@ const CORE_SHARED_TESTS = 6;
 /** Per entity, the get-page use case tests of Core (6): the page and filter passed on, the defaults, an invalid page and size, an unsupported field, both together, a null query. */
 const CORE_PAGE_TESTS_PER_ENTITY = 6;
 
-/** The wallet example: Create (1 + required-or-identifier: id, balance), GetById (3) and the shared and per-entity paging tests. */
-const WALLET_CORE_TEST_COUNT = 6 + CORE_SHARED_TESTS + CORE_PAGE_TESTS_PER_ENTITY;
+type AttributeKind = "identifier" | "required" | "optional";
+type EntityAttributes = readonly (readonly [string, string, AttributeKind])[];
+
+/** What the per-entity test counts depend on. */
+interface EntityShape {
+  readonly identifierType: string;
+  readonly attributes: number;
+  /** Identifier and required attributes: what a create or an update reports as missing. */
+  readonly present: number;
+  /** Attributes besides the identifier. */
+  readonly mutable: number;
+  readonly optional: number;
+  /** Required attributes besides the identifier. */
+  readonly requiredMutable: number;
+}
+
+function shapeOf(attributes: EntityAttributes): EntityShape {
+  const mutable = attributes.filter(([, , kind]) => kind !== "identifier");
+  const identifier = attributes.find(([, , kind]) => kind === "identifier") as readonly string[];
+
+  return {
+    identifierType: identifier[1] as string,
+    attributes: attributes.length,
+    present: attributes.filter(([, , kind]) => kind !== "optional").length,
+    mutable: mutable.length,
+    optional: mutable.filter(([, , kind]) => kind === "optional").length,
+    requiredMutable: mutable.filter(([, , kind]) => kind === "required").length,
+  };
+}
+
+/**
+ * Per entity, the unit tests of Core: Create (1 and one per missing value), GetById
+ * (3), the page (6), Update (the replacement, the unknown identifier and one per
+ * missing value), Patch (the empty patch and the missing identifier; with a value
+ * besides the identifier also the merge and the unknown identifier; one per such
+ * value: cleared when optional, rejected when required) and Delete (3).
+ */
+function coreTestsPerEntity(shape: EntityShape): number {
+  const hasValue = shape.mutable > 0 ? 1 : 0;
+
+  return (
+    1 + shape.present + 3 + CORE_PAGE_TESTS_PER_ENTITY + (2 + shape.present) + (2 + 2 * hasValue + shape.mutable) + 3
+  );
+}
 
 /** The shared infra-persistence tests: the in-memory filter (9). */
 const INFRA_PERSISTENCE_SHARED_TESTS = 9;
 
 /**
  * Per entity, the integration tests of infra-persistence: Create (3: stores,
- * rejects a duplicate, stores nothing when canceled), GetById (3) and GetPage (7:
+ * rejects a duplicate, stores nothing when canceled), GetById (3), GetPage (7:
  * insertion order, slicing, past the end, filtering before slicing, AND, an unknown
- * field, cancellation).
+ * field, cancellation), Update (4) and Delete (4).
  */
-const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6 + 7;
+const INFRA_PERSISTENCE_TESTS_PER_ENTITY = 6 + 7 + 4 + 4;
 
 /** The shared Bootstrap tests: the OpenAPI document (1). */
 const BOOTSTRAP_SHARED_TESTS = 1;
 
-/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1) and the page after creating one (1). */
-const BOOTSTRAP_TESTS_PER_ENTITY = 3;
+/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1) and the replace-then-delete round trip (1). */
+const BOOTSTRAP_TESTS_PER_ENTITY = 4;
 
 /**
  * The shared web API tests: the exception handler (4: the 500 without details and
@@ -102,20 +144,51 @@ const WEB_API_SHARED_TESTS = 4 + 3 + 2 + 18 + 5;
  * and `in` filters, an invalid page, a size above the maximum, a malformed filter,
  * an unsupported field, a disallowed operator; one equality filter per attribute;
  * one wrong-type value when the identifier is not a string; and one for a size
- * above the maximum in the localized texts).
+ * above the maximum in the localized texts), update (3: replaced, the path
+ * identifier wins over the body one, unknown identifier; one for missing values
+ * when a value is required, one for a wrong-typed value when there is a value, one
+ * for a malformed identifier when it is not a string), patch (the empty patch; with
+ * a value the merge and the unknown identifier; one for a cleared optional value;
+ * one for a required value supplied as null; one for a malformed identifier) and
+ * delete (2: deleted without a body, unknown identifier; one for a malformed
+ * identifier).
  */
-function webApiTestsPerEntity(identifierType: string, attributeCount: number): number {
-  const nonString = identifierType === "string" ? 0 : 1;
+function webApiTestsPerEntity(shape: EntityShape): number {
+  const nonString = shape.identifierType === "string" ? 0 : 1;
+  const hasValue = shape.mutable > 0 ? 1 : 0;
+  const hasOptional = shape.optional > 0 ? 1 : 0;
+  const hasRequired = shape.requiredMutable > 0 ? 1 : 0;
+  const original = 4 + 1 + 2 + 1 + nonString + 9 + shape.attributes + nonString + 1;
+  const update = 3 + hasRequired + hasValue + nonString;
+  const patch = 1 + 2 * hasValue + hasOptional + hasRequired + nonString;
+  const remove = 2 + nonString;
 
-  return 4 + 1 + 2 + 1 + nonString + 9 + attributeCount + nonString + 1;
+  return original + update + patch + remove;
 }
+
+/** The per-entity totals of every module. */
+function perEntityTests(attributes: EntityAttributes): Readonly<Record<string, number>> {
+  const shape = shapeOf(attributes);
+
+  return {
+    core: coreTestsPerEntity(shape),
+    "infra-persistence": INFRA_PERSISTENCE_TESTS_PER_ENTITY,
+    "web-api": webApiTestsPerEntity(shape),
+    bootstrap: BOOTSTRAP_TESTS_PER_ENTITY,
+  };
+}
+
+const WALLET_PER_ENTITY = perEntityTests([
+  ["id", "uuid", "identifier"],
+  ["balance", "decimal", "required"],
+]);
 
 /** The tests of one module for the wallet example, which has one entity with a uuid identifier. */
 const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
-  core: WALLET_CORE_TEST_COUNT,
-  "infra-persistence": INFRA_PERSISTENCE_SHARED_TESTS + INFRA_PERSISTENCE_TESTS_PER_ENTITY,
-  "web-api": WEB_API_SHARED_TESTS + webApiTestsPerEntity("uuid", 2),
-  bootstrap: BOOTSTRAP_SHARED_TESTS + BOOTSTRAP_TESTS_PER_ENTITY,
+  core: CORE_SHARED_TESTS + (WALLET_PER_ENTITY["core"] as number),
+  "infra-persistence": INFRA_PERSISTENCE_SHARED_TESTS + (WALLET_PER_ENTITY["infra-persistence"] as number),
+  "web-api": WEB_API_SHARED_TESTS + (WALLET_PER_ENTITY["web-api"] as number),
+  bootstrap: BOOTSTRAP_SHARED_TESTS + (WALLET_PER_ENTITY["bootstrap"] as number),
 };
 
 /**
@@ -134,8 +207,7 @@ const PROJECT_OWNING_MODULES: Readonly<Record<string, readonly string[]>> = {
  * and optional, a string identifier, and a non-uuid identifier with its own flag
  * left false. The expected test count is derived from it, not repeated.
  */
-type AttributeKind = "identifier" | "required" | "optional";
-const PRIMITIVE_ENTITIES: readonly (readonly [string, readonly (readonly [string, string, AttributeKind])[]])[] = [
+const PRIMITIVE_ENTITIES: readonly (readonly [string, EntityAttributes])[] = [
   ["Sample", [
     ["id", "uuid", "identifier"],
     ["label", "string", "required"],
@@ -165,17 +237,7 @@ const PRIMITIVE_ENTITIES: readonly (readonly [string, readonly (readonly [string
 ];
 const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
   (sum, [, attributes]) =>
-    sum +
-    1 +
-    attributes.filter(([, , kind]) => kind !== "optional").length +
-    3 +
-    CORE_PAGE_TESTS_PER_ENTITY +
-    INFRA_PERSISTENCE_TESTS_PER_ENTITY +
-    webApiTestsPerEntity(
-      (attributes.find(([, , kind]) => kind === "identifier") as readonly string[])[1] as string,
-      attributes.length,
-    ) +
-    BOOTSTRAP_TESTS_PER_ENTITY,
+    sum + Object.values(perEntityTests(attributes)).reduce((total, count) => total + count, 0),
   CORE_SHARED_TESTS + INFRA_PERSISTENCE_SHARED_TESTS + WEB_API_SHARED_TESTS + BOOTSTRAP_SHARED_TESTS,
 );
 
@@ -466,7 +528,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(215);
+    expect(PRIMITIVES_TEST_COUNT).toBe(336);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

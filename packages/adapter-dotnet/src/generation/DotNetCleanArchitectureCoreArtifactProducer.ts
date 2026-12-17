@@ -45,6 +45,20 @@ const ENTITY_CORE_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-get-page-gateway", (entity) => entity.names.getPageGateway],
   ["core-get-page-use-case-interface", (entity) => entity.names.getPageUseCaseInterface],
   ["core-get-page-use-case", (entity) => entity.names.getPageUseCase],
+  ["core-update-command", (entity) => entity.names.updateCommand],
+  ["core-update-command-validator", (entity) => entity.names.updateCommandValidator],
+  ["core-update-gateway", (entity) => entity.names.updateGateway],
+  ["core-update-use-case-interface", (entity) => entity.names.updateUseCaseInterface],
+  ["core-update-use-case", (entity) => entity.names.updateUseCase],
+  ["core-patch-command", (entity) => entity.names.patchCommand],
+  ["core-patch-command-validator", (entity) => entity.names.patchCommandValidator],
+  ["core-patch-use-case-interface", (entity) => entity.names.patchUseCaseInterface],
+  ["core-patch-use-case", (entity) => entity.names.patchUseCase],
+  ["core-delete-command", (entity) => entity.names.deleteCommand],
+  ["core-delete-command-validator", (entity) => entity.names.deleteCommandValidator],
+  ["core-delete-gateway", (entity) => entity.names.deleteGateway],
+  ["core-delete-use-case-interface", (entity) => entity.names.deleteUseCaseInterface],
+  ["core-delete-use-case", (entity) => entity.names.deleteUseCase],
 ];
 
 /** The UnitTest.Core files of one entity, in producer order. */
@@ -52,6 +66,9 @@ const ENTITY_TEST_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-create-use-case-test", (entity) => entity.names.createUseCaseTests],
   ["core-get-by-id-use-case-test", (entity) => entity.names.getByIdUseCaseTests],
   ["core-get-page-use-case-test", (entity) => entity.names.getPageUseCaseTests],
+  ["core-update-use-case-test", (entity) => entity.names.updateUseCaseTests],
+  ["core-patch-use-case-test", (entity) => entity.names.patchUseCaseTests],
+  ["core-delete-use-case-test", (entity) => entity.names.deleteUseCaseTests],
 ];
 
 export class DotNetCleanArchitectureCoreArtifactProducer

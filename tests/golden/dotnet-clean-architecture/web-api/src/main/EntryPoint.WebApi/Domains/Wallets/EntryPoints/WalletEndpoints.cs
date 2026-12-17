@@ -30,6 +30,21 @@ public static class WalletEndpoints
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
             .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
 
+        group.MapPut("/{id}", UpdateAsync)
+            .WithName("UpdateWallet")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{id}", PatchAsync)
+            .WithName("PatchWallet")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/{id}", DeleteAsync)
+            .WithName("DeleteWallet")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+
         return group;
     }
 
@@ -51,6 +66,38 @@ public static class WalletEndpoints
         var model = await useCase.ExecuteAsync(WalletPresenter.ToQuery(id), cancellationToken);
 
         return TypedResults.Ok(WalletPresenter.ToResponse(model));
+    }
+
+    private static async Task<Ok<WalletResponse>> UpdateAsync(
+        string id,
+        UpdateWalletRequest request,
+        IUpdateWalletUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync(WalletPresenter.ToUpdateCommand(id, request), cancellationToken);
+
+        return TypedResults.Ok(WalletPresenter.ToResponse(model));
+    }
+
+    private static async Task<Ok<WalletResponse>> PatchAsync(
+        string id,
+        PatchWalletRequest request,
+        IPatchWalletUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        var model = await useCase.ExecuteAsync(WalletPresenter.ToPatchCommand(id, request), cancellationToken);
+
+        return TypedResults.Ok(WalletPresenter.ToResponse(model));
+    }
+
+    private static async Task<NoContent> DeleteAsync(
+        string id,
+        IDeleteWalletUseCase useCase,
+        CancellationToken cancellationToken)
+    {
+        await useCase.ExecuteAsync(WalletPresenter.ToDeleteCommand(id), cancellationToken);
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<Ok<WalletPageResponse>> GetPageAsync(

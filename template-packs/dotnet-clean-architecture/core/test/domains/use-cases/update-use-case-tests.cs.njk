@@ -1,0 +1,98 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commands }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.updateUseCaseTests }}
+{
+    [Fact]
+    public async Task ReplacesTheEntityThroughTheGateway()
+    {
+        var gateway = new {{ names.updateGatewayFake }}(found: true);
+        var useCase = new {{ names.updateUseCase }}(gateway);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var command = new {{ names.updateCommand }}
+        {
+{%- for initializer in updatedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+        var expected = new {{ typeName }}
+        {
+{%- for initializer in updatedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var result = await useCase.ExecuteAsync(command, cancellationToken);
+
+        Assert.Equal(expected, result);
+        Assert.Equal([expected], gateway.Received);
+        Assert.Equal(cancellationToken, gateway.ReceivedCancellationToken);
+    }
+
+    [Fact]
+    public async Task ThrowsNotFoundWhenTheGatewayReplacesNothing()
+    {
+        var gateway = new {{ names.updateGatewayFake }}(found: false);
+        var useCase = new {{ names.updateUseCase }}(gateway);
+        var command = new {{ names.updateCommand }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => useCase.ExecuteAsync(command, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ notFound.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ notFound.defaultMessage }}", exception.Message);
+    }
+{% for test in createMissingValueTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var gateway = new {{ names.updateGatewayFake }}(found: true);
+        var useCase = new {{ names.updateUseCase }}(gateway);
+        var command = new {{ names.updateCommand }}
+        {
+{%- for initializer in test.initializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(command, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal([new FieldViolation("{{ test.violation.field }}", "{{ test.violation.messageKey }}", "{{ test.violation.defaultMessage }}")], exception.Violations);
+        Assert.Empty(gateway.Received);
+    }
+{% endfor %}
+    private sealed class {{ names.updateGatewayFake }} : {{ names.updateGateway }}
+    {
+        private readonly bool found;
+
+        public {{ names.updateGatewayFake }}(bool found)
+        {
+            this.found = found;
+        }
+
+        public List<{{ typeName }}> Received { get; } = [];
+
+        public CancellationToken ReceivedCancellationToken { get; private set; }
+
+        public Task<{{ typeName }}?> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+        {
+            Received.Add(entity);
+            ReceivedCancellationToken = cancellationToken;
+
+            return Task.FromResult<{{ typeName }}?>(found ? entity : null);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.deleteProvider }} : {{ names.deleteGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.deleteProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return await repository.RemoveAsync(id, cancellationToken);
+    }
+}

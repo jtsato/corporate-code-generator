@@ -24,6 +24,11 @@ public sealed class CompositionRootTests
         AssertSingleton<IGetWalletByIdGateway, GetWalletByIdProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IGetWalletPageUseCase, GetWalletPageUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IGetWalletPageGateway, GetWalletPageProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IUpdateWalletUseCase, UpdateWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IPatchWalletUseCase, PatchWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IDeleteWalletUseCase, DeleteWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IUpdateWalletGateway, UpdateWalletProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IDeleteWalletGateway, DeleteWalletProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<WalletRepository, WalletRepository>(first.ServiceProvider, second.ServiceProvider);
     }
 
@@ -58,6 +63,27 @@ public sealed class CompositionRootTests
         Assert.Equal(201, (int)created.StatusCode);
         Assert.Equal(200, (int)page.StatusCode);
         Assert.Equal("""{"items":[{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}],"page":0,"size":20,"totalItems":1,"totalPages":1}""", await page.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task UpdatesWalletThenDeletesIt()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
+        using var replaced = await client.PutAsync("/wallets/00000000-0000-4000-8000-000000000001", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":2.5}""", null, "application/json"), cancellationToken);
+        using var read = await client.GetAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+        using var deleted = await client.DeleteAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+        using var missing = await client.GetAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)replaced.StatusCode);
+        Assert.Equal("""{"id":"00000000-0000-4000-8000-000000000001","balance":2.5}""", await replaced.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(200, (int)read.StatusCode);
+        Assert.Equal("""{"id":"00000000-0000-4000-8000-000000000001","balance":2.5}""", await read.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(204, (int)deleted.StatusCode);
+        Assert.Equal(404, (int)missing.StatusCode);
     }
 
     private static void AssertSingleton<TService, TImplementation>(IServiceProvider first, IServiceProvider second)
