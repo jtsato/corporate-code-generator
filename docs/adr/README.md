@@ -110,3 +110,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [110](ADR-110-dotnet-crud.md) | .NET CRUD: Update, Partial Update and Delete | Accepted — Milestone 8.10 | Milestone 8.10 | Not recorded | Not recorded |
 | [111](ADR-111-dotnet-sorting.md) | .NET Collection Sorting | Accepted — Milestone 8.11 | Milestone 8.11 | Not recorded | Not recorded |
 | [112](ADR-112-input-and-output-path-hardening.md) | Input and Output-Path Hardening | Accepted — Hardening Package 1 | Not recorded | Not recorded | Not recorded |
+| [113](ADR-113-java-unexpected-error-logging.md) | Unexpected-Error Logging in the Generated Java Service | Accepted — Hardening Package 2 | Not recorded | Not recorded | Not recorded |

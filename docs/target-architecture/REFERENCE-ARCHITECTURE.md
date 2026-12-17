@@ -100,6 +100,8 @@ The Core delete contract is implemented and exposed over HTTP. `Delete<Entity>Co
 | Path value not a valid identifier | 400 Bad Request | `ResponseStatus` |
 | Unexpected failure | 500 Internal Server Error | `ResponseStatus` |
 
+The unexpected failure is logged server-side by `GlobalExceptionHandler` at ERROR ([ADR-113](../adr/ADR-113-java-unexpected-error-logging.md)); the body never carries exception detail.
+
 Delete is **not** idempotent: a repeated `DELETE` on the same identifier returns 404 rather than 204, because the persistence provider maps a missing identifier to the generated not-found contract. This is a deliberate consequence of reusing the accepted delete runtime rather than a defect.
 
 The persistence adapter applies `deleted_at IS NULL AND deletion_scope = ACTIVE` to collection, filter, and paging queries. Find-by-id, update, PATCH, and repeated delete also reject tombstones. An attribute marked `unique: true` receives a composite constraint with `deletion_scope`, so its value can be reused by a new active row after soft deletion without changing the tombstone's business fields. An entity `uniqueGroups` declaration receives the same treatment: every declared tuple becomes a deterministic composite constraint over its business columns plus `deletion_scope`, and the gateway checks the tuple against active rows before create, update, and restore.

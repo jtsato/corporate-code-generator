@@ -731,6 +731,15 @@ Measured on branch `feat/input-output-hardening` ([ADR-112](../adr/ADR-112-input
 - `smoke` 7 tests (6 new: five unsafe models rejected with no output directory created, one unsafe profile id), `smoke:java-multimodule` 1, `smoke:nestjs` 3 and `smoke:dotnet` 14 passed, goldens unchanged.
 - Out of scope, recorded in the ADR: entity and attribute name grammar for Java and NestJS, path length limits, `CONIN$`/`CONOUT$`.
 
+## Hardening Package 2 Validation
+
+Measured on branch `feat/java-unexpected-error-logging` ([ADR-113](../adr/ADR-113-java-unexpected-error-logging.md)). The generated `GlobalExceptionHandler` of `java-spring-clean-multimodule` now logs unexpected exceptions at ERROR through SLF4J; the HTTP response is unchanged.
+
+- Dry-run counts, before and after, identical: `java-spring-clean` 7 CREATE for each of `audited-wallet-service`, `composite-unique-service` and `wallet-service`; `java-spring-clean-multimodule` 172 (`audited-wallet-service`), 169 (`composite-unique-service`) and 169 (`wallet-service`). No artifact was added.
+- Templates changed: 2 (`global-exception-handler.java.njk`, `global-exception-handler-test.java.njk`). Goldens regenerated from the built CLI: 2 changed, no other golden changed; a second generation was byte-identical. `GlobalExceptionHandlerTests` goes from 3 to 4 tests (`logsUnexpectedExceptionWithoutChangingResponse`).
+- `npm run lint`, `npm run typecheck` and `npm run build` exit 0. `npm test`: 108 Vitest files and 1305 tests passing (unchanged; no TypeScript was touched). `npm run test:coverage`: Statements 98.24%, Branches 93.05%, Functions 99.88%, Lines 98.79%.
+- `CODEGEN_REQUIRE_MAVEN_SMOKE=true`: `smoke:error-handling:java-multimodule`, `smoke:maven:java-multimodule`, `smoke:maven-reactor:java-multimodule`, `smoke:http:java-multimodule`, `smoke:spring-context:java-multimodule` and `smoke:java-multimodule` (golden byte-comparison) each passed (1 test file, 1 test).
+
 ## Documented facts
 
 The following facts are documented in ADRs and target-architecture docs and are treated as current unless superseded by measured facts:
@@ -743,6 +752,7 @@ The following facts are documented in ADRs and target-architecture docs and are 
 - Production Swagger UI is disabled by default; local/test may enable it.
 - CORS uses properties rather than hardcoded permissive origins.
 - The REST error response body is `ResponseStatus`.
+- The generated Java `GlobalExceptionHandler` logs unexpected exceptions at ERROR and never returns their detail ([ADR-113](../adr/ADR-113-java-unexpected-error-logging.md)).
 - `CODEGEN_REQUIRE_MAVEN_SMOKE=true` turns missing Maven from a skipped smoke into a failure.
 - `CODEGEN_REQUIRE_DOCKER_SMOKE=true` turns a missing Docker endpoint from a skipped smoke into a failure.
 - `CODEGEN_REQUIRE_NPM_SMOKE=true` turns an unreachable npm registry from a skipped smoke into a failure.
