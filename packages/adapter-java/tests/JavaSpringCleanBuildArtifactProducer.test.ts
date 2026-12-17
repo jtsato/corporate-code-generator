@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JavaSpringCleanBuildArtifactProducer } from "../src/index.js";
+import { JavaModelValidationError, JavaSpringCleanBuildArtifactProducer } from "../src/index.js";
 
 describe("JavaSpringCleanBuildArtifactProducer", () => {
   it("produces a deterministic Maven POM invocation", () => {
@@ -50,6 +50,6 @@ describe("JavaSpringCleanBuildArtifactProducer", () => {
         templatePack: { id: "java-spring-clean", version: "0.1.0" }, modules: [],
       },
       modules: [],
-    })).toThrow("namespace must contain at least two non-empty segments");
+    })).toThrow(JavaModelValidationError);
   });
 });

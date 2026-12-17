@@ -12,8 +12,10 @@ describe("validateFilePlanTargetPath", () => {
       .toBeUndefined();
   });
 
-  it("should accept a path whose drive-letter pattern is not at the start", () => {
-    expect(validateFilePlanTargetPath("src/a:b/Wallet.java")).toBeUndefined();
+  it("should reject a colon that is not a drive letter, because Windows cannot create it", () => {
+    expect(validateFilePlanTargetPath("src/a:b/Wallet.java")).toBe(
+      "File operation target path must not contain characters that are invalid on Windows (< > : \" | ? *).",
+    );
   });
 
   it("should reject a blank path", () => {

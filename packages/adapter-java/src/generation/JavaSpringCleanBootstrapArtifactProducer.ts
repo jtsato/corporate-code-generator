@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import type { JavaBootstrapTemplateModel } from "../model/JavaBootstrapTemplateModel.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 
@@ -12,6 +13,7 @@ export class JavaSpringCleanBootstrapArtifactProducer
   public readonly moduleId = "bootstrap";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("Java bootstrap generation requires an application namespace.");
     const className = `${toJavaTypeName(request.application.name)}Application`;

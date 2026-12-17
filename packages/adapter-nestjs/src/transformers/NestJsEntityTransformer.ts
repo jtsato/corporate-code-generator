@@ -17,6 +17,7 @@ import {
 } from "../naming/TypeScriptNames.js";
 import { TypeOrmColumnResolver, type TypeOrmColumn } from "../types/TypeOrmColumnResolver.js";
 import { TypeScriptTypeResolver } from "../types/TypeScriptTypeResolver.js";
+import { NestJsModelValidator } from "../validation/NestJsModelValidator.js";
 
 function quoted(value: string): string {
   return JSON.stringify(value);
@@ -267,6 +268,8 @@ export class NestJsEntityTransformer {
   public transformApplication(
     application: ApplicationModel,
   ): NestJsApplicationTemplateModel {
+    new NestJsModelValidator().validate(application);
+
     const entities = application.entities.map((entity) => this.transform(entity));
 
     return {

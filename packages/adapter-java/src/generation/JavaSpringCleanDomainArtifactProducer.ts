@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 
 import {
   JavaEntityTransformer,
@@ -22,6 +23,7 @@ export class JavaSpringCleanDomainArtifactProducer
   public produce(
     request: GenerationRequest,
   ): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     return request.application.entities.map((entity) => {
       const namespace = request.application.namespace;
 

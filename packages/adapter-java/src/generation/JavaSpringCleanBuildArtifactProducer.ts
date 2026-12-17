@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import type { MavenPomTemplateModel } from "../model/MavenPomTemplateModel.js";
 import { deriveMavenGroupId } from "../maven/MavenCoordinates.js";
 import { springBootVersion } from "../spring/SpringBootVersion.js";
@@ -13,6 +14,7 @@ export class JavaSpringCleanBuildArtifactProducer
   public readonly moduleId = "build";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const model: MavenPomTemplateModel = {
       modelVersion: "4.0.0",
       groupId: deriveMavenGroupId(request.application.namespace),

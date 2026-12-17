@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { isSafeResourceId } from "../paths/SafeResourceId.js";
 import type { FileSystemReader } from "../io/FileSystemReader.js";
 import {
   ProfileIdentifierMismatchError,
@@ -20,6 +21,10 @@ export class ProfileResolver {
   ) {}
 
   public async resolve(profileId: string): Promise<Profile> {
+    if (!isSafeResourceId(profileId)) {
+      throw new ProfileNotFoundError(profileId);
+    }
+
     const profilePath = join(
       this.profilesDirectory,
       profileId,

@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaDelegatingRestControllerTemplateModel } from "../model/JavaDelegatingRestControllerTemplateModel.js";
 import type { JavaCreateRestRequestTemplateModel } from "../model/JavaCreateRestRequestTemplateModel.js";
@@ -34,6 +35,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
   public constructor(private readonly typeResolver: JavaTypeResolver = new JavaTypeResolver()) {}
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("REST generation requires an application namespace.");
     const entityArtifacts = request.application.entities.flatMap((entity) => {

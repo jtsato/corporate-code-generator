@@ -5,6 +5,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaCreateCommandTemplateModel } from "../model/JavaCreateCommandTemplateModel.js";
 import type { JavaCreateUseCaseInteractorTemplateModel } from "../model/JavaCreateUseCaseInteractorTemplateModel.js";
@@ -106,6 +107,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
   }
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Java generation requires an application namespace.");

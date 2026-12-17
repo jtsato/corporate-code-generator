@@ -1,3 +1,5 @@
+import { validatePortableRelativePath } from "../paths/PortableRelativePath.js";
+
 export interface OutputPathResolver {
   resolve(
     pattern: string,
@@ -15,7 +17,9 @@ export class SimpleOutputPathResolver implements OutputPathResolver {
     const resolved = pattern.replace(
       /\{\{\s*([A-Za-z_]\w*)\s*\}\}/g,
       (_match, identifier: string) => {
-        const value = variables[identifier];
+        const value = Object.hasOwn(variables, identifier)
+          ? variables[identifier]
+          : undefined;
 
         if (value === undefined) {
           throw new OutputPathResolutionError(
@@ -58,23 +62,9 @@ export function validateOutputPattern(pattern: string): void {
 }
 
 function ensureSafeRelativePath(path: string): void {
-  if (path.trim().length === 0) {
-    throw new OutputPathResolutionError("Output path must not be empty.");
-  }
+  const violation = validatePortableRelativePath(path, "Output path");
 
-  if (path.startsWith("/") || /^[A-Za-z]:/.test(path)) {
-    throw new OutputPathResolutionError("Output path must be relative.");
-  }
-
-  if (path.includes("\\")) {
-    throw new OutputPathResolutionError(
-      "Output path must use POSIX separators.",
-    );
-  }
-
-  if (path.split("/").some((segment) => segment === "." || segment === "..")) {
-    throw new OutputPathResolutionError(
-      "Output path must not contain traversal segments.",
-    );
+  if (violation !== undefined) {
+    throw new OutputPathResolutionError(violation);
   }
 }

@@ -698,6 +698,22 @@ interface Relationship {
 
 O IR representa semântica, não JSON/YAML.
 
+### Gramática de `application.name` e `application.namespace` por Golden Path
+
+O schema do modelo exige apenas `minLength: 1`; a gramática é decidida pelo adapter do Golden Path, antes de qualquer template
+(ADR-112, e ADR-102 para .NET). O modelo e o Core permanecem agnósticos de tecnologia.
+
+- Java (`java-spring-clean`, `java-spring-clean-multimodule`): `namespace` obrigatório, com ao menos 2 segmentos `[a-z][a-z0-9_]*`,
+  nenhum segmento é palavra reservada ou literal Java, até 128 caracteres; `name` casa
+  `[A-Za-z][A-Za-z0-9]*([._-][A-Za-z0-9]+)*`, até 64 caracteres.
+- NestJS (`nestjs-clean-architecture`): `name` casa `[a-z][a-z0-9]*([_-][a-z0-9]+)*`, até 63 caracteres; `namespace` não é lido.
+- Java e NestJS rejeitam `name` igual a `true`, `false`, `yes`, `no`, `on`, `off`, `null`, `y` ou `n` (YAML 1.1).
+- .NET: `DOTNET001` a `DOTNET020` (ADR-102 e seguintes).
+
+Os caminhos que o gerador escreve devem ser portáteis (ADR-112): sem caracteres de controle, sem `< > : " | ? *`, sem segmentos
+vazios, sem segmento terminado em `.` ou espaço e sem nomes de dispositivo do Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`,
+`LPT1-9`, com ou sem extensão).
+
 Assim:
 
 ```yaml
@@ -1944,8 +1960,8 @@ Os códigos de File Plan e escrita Node são:
 
 ```text
 FILEPLAN001  target vazio.
-FILEPLAN002  target duplicado.
-FILEPLAN003  target logicamente inseguro.
+FILEPLAN002  target duplicado (exato ou apenas por diferença de maiúsculas/minúsculas).
+FILEPLAN003  target logicamente inseguro ou não portátil (ADR-112).
 
 IO001  output root inexistente ou não diretório.
 IO002  target CREATE já existe.
@@ -1956,7 +1972,7 @@ IO004  falha física durante mkdir ou escrita.
 Os códigos iniciais de Profile e Module são:
 
 ```text
-PROFILE001  Profile não encontrado.
+PROFILE001  Profile não encontrado (inclui ID que não é um segmento seguro).
 PROFILE002  Manifest de Profile inválido.
 PROFILE003  ID solicitado diverge do ID do manifest.
 
@@ -1967,7 +1983,7 @@ MODULE004   Module solicitado inexistente.
 
 GEN001      Producer de artifacts incompatível com o request de geração.
 
-TEMPLATE001  Template Pack não encontrado.
+TEMPLATE001  Template Pack não encontrado (inclui ID que não é um segmento seguro).
 TEMPLATE002  Manifest de Template Pack inválido.
 TEMPLATE003  ID do Template Pack diverge da referência.
 TEMPLATE004  Versão do Template Pack diverge da referência.
@@ -1975,6 +1991,22 @@ TEMPLATE005  ID de Template Definition duplicado.
 TEMPLATE006  Template Definition solicitada não existe.
 TEMPLATE007  Template Definition incompatível com o Module do producer.
 TEMPLATE008  Template/output path inválido ou impossível de resolver.
+```
+
+Os códigos de validação do modelo por Golden Path (ADR-112) são:
+
+```text
+JAVA001   application.namespace ausente.
+JAVA002   segmento de namespace inválido (ASCII minúsculo, [a-z][a-z0-9_]*).
+JAVA003   namespace com menos de 2 segmentos.
+JAVA004   segmento de namespace é palavra reservada ou literal Java.
+JAVA005   application.name inválido para artifactId e nome da classe.
+JAVA006   application.name é uma palavra escalar YAML (true, no, null, ...).
+JAVA007   namespace acima de 128 ou name acima de 64 caracteres.
+
+NESTJS001  application.name inválido para pacote npm, imagem Docker e banco.
+NESTJS002  application.name é uma palavra escalar YAML.
+NESTJS003  application.name acima de 63 caracteres.
 ```
 
 Exemplo:

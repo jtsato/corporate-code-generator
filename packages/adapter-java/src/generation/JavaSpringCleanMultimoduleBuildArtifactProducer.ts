@@ -3,6 +3,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { deriveMavenGroupId } from "../maven/MavenCoordinates.js";
 import type { DockerComposeTemplateModel } from "../model/DockerComposeTemplateModel.js";
 import type {
@@ -94,6 +95,7 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
   public readonly moduleId = "build";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
+    validateJavaApplication(request.application);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Maven project generation requires an application namespace.");
