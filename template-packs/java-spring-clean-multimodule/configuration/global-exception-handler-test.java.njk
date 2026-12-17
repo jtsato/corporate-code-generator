@@ -7,13 +7,17 @@ import {{ basePackage }}.core.common.exception.ValidationException;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest
 @ActiveProfiles("test")
 class {{ className }} {
@@ -30,6 +34,13 @@ class {{ className }} {
     @Test void translatesNotFoundAndUnexpectedExceptions() {
         assertThat(handler.handleNotFoundException(new NotFoundException("common.error.not-found", "Resource not found."), Locale.ENGLISH).getBody().code()).isEqualTo(404);
         assertThat(handler.handleUnexpectedException(new RuntimeException(), Locale.ENGLISH).getBody().code()).isEqualTo(500);
+    }
+
+    @Test void logsUnexpectedExceptionWithoutChangingResponse(CapturedOutput output) {
+        var response = handler.handleUnexpectedException(new RuntimeException("secret-detail"), Locale.ENGLISH);
+        assertThat(output.getAll()).contains("Unhandled exception.").contains("secret-detail");
+        assertThat(response.getBody().code()).isEqualTo(500);
+        assertThat(response.getBody().message()).isEqualTo("Internal server error.").doesNotContain("secret-detail");
     }
 
     @Test void translatesConflictAndUnreadableBody() {
