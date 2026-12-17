@@ -1,3 +1,4 @@
+using {{ namespaces.commonsExceptions }};
 using {{ namespaces.models }};
 using {{ namespaces.persistenceModels }};
 using {{ namespaces.persistenceProviders }};
@@ -47,12 +48,65 @@ public sealed class {{ names.createProviderTests }}
         };
         await provider.ExecuteAsync(model, cancellationToken);
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<ConflictException>(
             () => provider.ExecuteAsync(model, cancellationToken));
 
+        Assert.Equal("{{ uniqueness.alreadyExistsMessageKey }}", exception.MessageKey);
         Assert.Equal("{{ alreadyExistsMessage }}", exception.Message);
+        Assert.Equal([{{ uniqueness.duplicateIdentifierFieldsLiteral }}], exception.Violations.Select(violation => violation.Field));
+        Assert.All(exception.Violations, violation => Assert.Equal("{{ uniqueness.conflictFieldMessageKey }}", violation.MessageKey));
     }
+{% for test in uniqueness.conflictTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.createProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await provider.ExecuteAsync(new {{ typeName }}
+        {
+{%- for initializer in test.storedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
 
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(new {{ typeName }}
+            {
+{%- for initializer in test.candidateInitializers %}
+                {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+            }, cancellationToken));
+
+        Assert.Equal([{{ test.fieldsLiteral }}], exception.Violations.Select(violation => violation.Field));
+        Assert.Null(await repository.FindByIdAsync({{ page.sample.secondValue }}, cancellationToken));
+    }
+{% endfor %}
+{%- for test in uniqueness.acceptTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.createProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await provider.ExecuteAsync(new {{ typeName }}
+        {
+{%- for initializer in test.storedInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+
+        var result = await provider.ExecuteAsync(new {{ typeName }}
+        {
+{%- for initializer in test.candidateInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+
+        Assert.NotNull(result);
+        Assert.NotNull(await repository.FindByIdAsync({{ page.sample.secondValue }}, cancellationToken));
+    }
+{% endfor %}
     [Fact]
     public async Task StoresNothingWhenCanceled()
     {

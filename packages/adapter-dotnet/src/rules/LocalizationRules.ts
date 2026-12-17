@@ -22,6 +22,12 @@ import {
   FILTER_VALUE_REQUIRED,
 } from "./FilterRules.js";
 import {
+  CONFLICT_FIELD_DEFAULT_MESSAGE,
+  CONFLICT_FIELD_MESSAGE_KEY,
+  alreadyExistsMessage,
+  alreadyExistsMessageKey,
+} from "./PersistenceMessageRules.js";
+import {
   MAX_SIZE,
   PAGE_INVALID_DEFAULT_MESSAGE,
   PAGE_INVALID_MESSAGE_KEY,
@@ -79,6 +85,7 @@ interface LocaleTexts {
   readonly common: ReadonlyMap<string, string>;
   readonly required: (property: string) => string;
   readonly notFound: (typeName: string) => string;
+  readonly alreadyExists: (typeName: string) => string;
 }
 
 const ENGLISH: LocaleTexts = {
@@ -88,6 +95,7 @@ const ENGLISH: LocaleTexts = {
     [INTERNAL_SERVER_ERROR_MESSAGE_KEY, INTERNAL_SERVER_ERROR_MESSAGE],
     [IDENTIFIER_REQUIRED_MESSAGE_KEY, IDENTIFIER_REQUIRED_DEFAULT_MESSAGE],
     [PATCH_EMPTY_MESSAGE_KEY, PATCH_EMPTY_DEFAULT_MESSAGE],
+    [CONFLICT_FIELD_MESSAGE_KEY, CONFLICT_FIELD_DEFAULT_MESSAGE],
     [PAGE_INVALID_MESSAGE_KEY, PAGE_INVALID_DEFAULT_MESSAGE],
     [SIZE_INVALID_MESSAGE_KEY, SIZE_INVALID_DEFAULT_MESSAGE],
     [SIZE_TOO_LARGE_MESSAGE_KEY, SIZE_TOO_LARGE_DEFAULT_MESSAGE],
@@ -110,6 +118,7 @@ const ENGLISH: LocaleTexts = {
   ]),
   required: requiredDefaultMessage,
   notFound: notFoundDefaultMessage,
+  alreadyExists: alreadyExistsMessage,
 };
 
 /**
@@ -124,6 +133,7 @@ const PORTUGUESE_BRAZIL: LocaleTexts = {
     [INTERNAL_SERVER_ERROR_MESSAGE_KEY, "Erro interno do servidor."],
     [IDENTIFIER_REQUIRED_MESSAGE_KEY, "Identificador é obrigatório."],
     [PATCH_EMPTY_MESSAGE_KEY, "Pelo menos um campo deve ser informado."],
+    [CONFLICT_FIELD_MESSAGE_KEY, "O valor já está em uso."],
     [PAGE_INVALID_MESSAGE_KEY, "O índice da página deve ser maior ou igual a zero."],
     [SIZE_INVALID_MESSAGE_KEY, "O tamanho da página deve ser maior que zero."],
     [SIZE_TOO_LARGE_MESSAGE_KEY, `O tamanho da página deve ser menor ou igual a ${MAX_SIZE}.`],
@@ -142,6 +152,7 @@ const PORTUGUESE_BRAZIL: LocaleTexts = {
   ]),
   required: (property) => `O campo ${property} é obrigatório.`,
   notFound: (typeName) => `Recurso ${typeName} não encontrado.`,
+  alreadyExists: (typeName) => `Recurso ${typeName} já existe.`,
 };
 
 const TEXTS_BY_LOCALE: ReadonlyMap<string, LocaleTexts> = new Map([
@@ -164,6 +175,11 @@ export function requiredText(locale: string, property: string): string {
   return textsOf(locale).required(property);
 }
 
+/** The text of an entity's conflict failure in this locale. */
+export function alreadyExistsText(locale: string, typeName: string): string {
+  return textsOf(locale).alreadyExists(typeName);
+}
+
 /** The text of an entity's not-found failure in this locale. */
 export function notFoundText(locale: string, typeName: string): string {
   return textsOf(locale).notFound(typeName);
@@ -179,7 +195,7 @@ export function commonMessages(locale: string): readonly LocalizedMessage[] {
 /**
  * Every message of the locale in a deterministic order: the common keys in
  * ordinal order, then each entity in model order with its required attributes
- * in attribute order and its not-found message last.
+ * in attribute order, then its not-found and already-exists messages.
  */
 export function catalogOf(locale: string, entities: readonly LocalizationEntity[]): readonly LocalizedMessage[] {
   return [
@@ -190,6 +206,7 @@ export function catalogOf(locale: string, entities: readonly LocalizationEntity[
         text: requiredText(locale, property),
       })),
       { key: notFoundMessageKey(entity.typeName), text: notFoundText(locale, entity.typeName) },
+      { key: alreadyExistsMessageKey(entity.typeName), text: alreadyExistsText(locale, entity.typeName) },
     ]),
   ];
 }

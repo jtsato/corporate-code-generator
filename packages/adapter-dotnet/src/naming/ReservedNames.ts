@@ -52,6 +52,7 @@ export const RECORD_MEMBER_NAMES: readonly string[] = [
  * that name that generated code could not tell apart.
  */
 export const GENERATED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  ["ConflictException", "Core.Commons.Exceptions"],
   ["CoreException", "Core.Commons.Exceptions"],
   ["FieldViolation", "Core.Commons.Exceptions"],
   ["NotFoundException", "Core.Commons.Exceptions"],

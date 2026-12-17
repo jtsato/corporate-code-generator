@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using {{ namespaces.commonsExceptions }};
 using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
 using {{ namespaces.persistenceCommonsFilters }};
@@ -11,6 +12,9 @@ public sealed class {{ names.repository }}
 {
     private readonly ConcurrentDictionary<{{ identifier.type }}, Slot> slots = new();
 
+    // Every write takes this gate, so the uniqueness check and the write happen together (ADR-114).
+    private readonly object gate = new();
+
     private long sequence;
 
     public Task<{{ names.persistenceEntity }}> AddAsync({{ names.persistenceEntity }} entity, CancellationToken cancellationToken)
@@ -20,9 +24,16 @@ public sealed class {{ names.repository }}
             return Task.FromCanceled<{{ names.persistenceEntity }}>(cancellationToken);
         }
 
-        if (!slots.TryAdd({{ identifier.entityValue }}, new Slot(Interlocked.Increment(ref sequence), entity)))
+        lock (gate)
         {
-            return Task.FromException<{{ names.persistenceEntity }}>(new InvalidOperationException("{{ alreadyExistsMessage }}"));
+            var violations = ConflictsOf(entity, replacing: false);
+
+            if (violations.Count > 0)
+            {
+                return Task.FromException<{{ names.persistenceEntity }}>(Conflict(violations));
+            }
+
+            slots[{{ identifier.entityValue }}] = new Slot(Interlocked.Increment(ref sequence), entity);
         }
 
         return Task.FromResult(entity);
@@ -35,18 +46,25 @@ public sealed class {{ names.repository }}
             return Task.FromCanceled<{{ names.persistenceEntity }}?>(cancellationToken);
         }
 
-        var id = {{ identifier.entityValue }};
-
-        // The slot keeps its sequence, so an update never moves the entity in the page order.
-        while (slots.TryGetValue(id, out var current))
+        lock (gate)
         {
-            if (slots.TryUpdate(id, current with { Entity = entity }, current))
+            if (!slots.TryGetValue({{ identifier.entityValue }}, out var current))
             {
-                return Task.FromResult<{{ names.persistenceEntity }}?>(entity);
+                return Task.FromResult<{{ names.persistenceEntity }}?>(null);
             }
-        }
 
-        return Task.FromResult<{{ names.persistenceEntity }}?>(null);
+            var violations = ConflictsOf(entity, replacing: true);
+
+            if (violations.Count > 0)
+            {
+                return Task.FromException<{{ names.persistenceEntity }}?>(Conflict(violations));
+            }
+
+            // The slot keeps its sequence, so an update never moves the entity in the page order.
+            slots[{{ identifier.entityValue }}] = current with { Entity = entity };
+
+            return Task.FromResult<{{ names.persistenceEntity }}?>(entity);
+        }
     }
 
     public Task<bool> RemoveAsync({{ identifier.type }} id, CancellationToken cancellationToken)
@@ -56,7 +74,10 @@ public sealed class {{ names.repository }}
             return Task.FromCanceled<bool>(cancellationToken);
         }
 
-        return Task.FromResult(slots.TryRemove(id, out _));
+        lock (gate)
+        {
+            return Task.FromResult(slots.TryRemove(id, out _));
+        }
     }
 
     public Task<{{ names.persistenceEntity }}?> FindByIdAsync({{ identifier.type }} id, CancellationToken cancellationToken)
@@ -118,6 +139,41 @@ public sealed class {{ names.repository }}
         }
 
         return 0;
+    }
+
+    // The candidate is compared with every other stored entity; a replacement leaves its own entry out.
+    private List<FieldViolation> ConflictsOf({{ names.persistenceEntity }} candidate, bool replacing)
+    {
+        var others = slots.Values
+            .Select(slot => slot.Entity)
+            .Where(other => !replacing || other.{{ identifier.name }} != candidate.{{ identifier.name }})
+            .ToList();
+        var violations = new List<FieldViolation>();
+
+        if (others.Any(other => other.{{ identifier.name }} == candidate.{{ identifier.name }}))
+        {
+            Report(violations, "{{ uniqueness.identifierField }}");
+        }
+{% for check in uniqueness.checks %}
+        if ({{ check.condition }})
+        {
+            Report(violations, {{ check.fieldsLiteral }});
+        }
+{% endfor %}
+        return violations;
+    }
+
+    private static void Report(List<FieldViolation> violations, params string[] fields)
+    {
+        foreach (var field in fields.Where(field => violations.TrueForAll(violation => violation.Field != field)))
+        {
+            violations.Add(new FieldViolation(field, "{{ uniqueness.conflictFieldMessageKey }}", "{{ uniqueness.conflictFieldMessage }}"));
+        }
+    }
+
+    private static ConflictException Conflict(List<FieldViolation> violations)
+    {
+        return new ConflictException("{{ uniqueness.alreadyExistsMessageKey }}", "{{ alreadyExistsMessage }}", violations);
     }
 
     private static object? ValueOf({{ names.persistenceEntity }} entity, string field)

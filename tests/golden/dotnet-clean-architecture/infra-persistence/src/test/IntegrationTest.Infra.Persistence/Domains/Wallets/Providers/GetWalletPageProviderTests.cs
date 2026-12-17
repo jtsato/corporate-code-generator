@@ -131,32 +131,6 @@ public sealed class GetWalletPageProviderTests
     }
 
     [Fact]
-    public async Task KeepsTheInsertionOrderOfEqualValuesInBothDirections()
-    {
-        var repository = new WalletRepository();
-        var cancellationToken = TestContext.Current.CancellationToken;
-
-        // The tied entity goes in first: equal sort values keep the insertion order, descending included.
-        await repository.AddAsync(new WalletEntity
-        {
-            Id = new Guid("00000000-0000-4000-8000-000000000002"),
-            Balance = 1.5m,
-        }, cancellationToken);
-        await repository.AddAsync(new WalletEntity
-        {
-            Id = new Guid("00000000-0000-4000-8000-000000000001"),
-            Balance = 1.5m,
-        }, cancellationToken);
-        var provider = new GetWalletPageProvider(repository);
-
-        var ascending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("balance", SortDirection.Ascending)]), FilterExpression.Empty, cancellationToken);
-        var descending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("balance", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken);
-
-        Assert.Equal([Second().Id, First().Id], ascending.Items.Select(item => item.Id));
-        Assert.Equal([Second().Id, First().Id], descending.Items.Select(item => item.Id));
-    }
-
-    [Fact]
     public async Task ThrowsWhenCanceled()
     {
         var provider = new GetWalletPageProvider(new WalletRepository());

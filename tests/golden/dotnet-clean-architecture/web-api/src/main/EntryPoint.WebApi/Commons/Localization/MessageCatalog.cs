@@ -6,6 +6,7 @@ public static class MessageCatalog
     {
         ["en"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["common.conflict.value.duplicate"] = "Value is already in use.",
             ["common.error.internal-server-error"] = "Internal server error.",
             ["common.error.invalid-request"] = "Invalid request.",
             ["common.error.invalid-value"] = "Invalid value.",
@@ -28,9 +29,11 @@ public static class MessageCatalog
             ["common.sort.field.unsupported"] = "Unsupported sort field.",
             ["wallet.balance.required"] = "Balance is required.",
             ["wallet.not-found"] = "Wallet was not found.",
+            ["wallet.already-exists"] = "Wallet already exists.",
         },
         ["pt-BR"] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["common.conflict.value.duplicate"] = "O valor já está em uso.",
             ["common.error.internal-server-error"] = "Erro interno do servidor.",
             ["common.error.invalid-request"] = "Requisição inválida.",
             ["common.error.invalid-value"] = "Valor inválido.",
@@ -53,6 +56,7 @@ public static class MessageCatalog
             ["common.sort.field.unsupported"] = "Campo de ordenação não suportado.",
             ["wallet.balance.required"] = "O campo Balance é obrigatório.",
             ["wallet.not-found"] = "Recurso Wallet não encontrado.",
+            ["wallet.already-exists"] = "Recurso Wallet já existe.",
         },
     };
 

@@ -19,7 +19,8 @@ public static class WalletEndpoints
 
         group.MapPost(string.Empty, CreateAsync)
             .WithName("CreateWallet")
-            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest);
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapGet(string.Empty, GetPageAsync)
             .WithName("GetWalletPage")
@@ -33,12 +34,14 @@ public static class WalletEndpoints
         group.MapPut("/{id}", UpdateAsync)
             .WithName("UpdateWallet")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
-            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapPatch("/{id}", PatchAsync)
             .WithName("PatchWallet")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
-            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapDelete("/{id}", DeleteAsync)
             .WithName("DeleteWallet")

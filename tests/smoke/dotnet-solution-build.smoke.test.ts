@@ -59,14 +59,17 @@ const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-u
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
 
-/** The shared Core tests: PageRequest (5: three paging, the sort kept and copied, a null order rejected) and PageResult (3). */
-const CORE_SHARED_TESTS = 8;
+/** The shared Core tests: PageRequest (5: three paging, the sort kept and copied, a null order rejected), PageResult (3) and ConflictException (3). */
+const CORE_SHARED_TESTS = 11;
 
 /** Per entity, the get-page use case tests of Core (8): the page and filter passed on, the defaults, an invalid page and size, an unsupported field, both together, a null query, the sort passed on in order and an unsupported sort field. */
 const CORE_PAGE_TESTS_PER_ENTITY = 8;
 
 type AttributeKind = "identifier" | "required" | "optional";
-type EntityAttributes = readonly (readonly [string, string, AttributeKind])[];
+/** Name, primitive type, kind and, when present and true, the attribute is `unique`. */
+type EntityAttributes = readonly (readonly [string, string, AttributeKind, boolean?])[];
+/** The `uniqueGroups` of an entity, as attribute names. */
+type UniqueGroups = readonly (readonly string[])[];
 
 /** What the per-entity test counts depend on. */
 interface EntityShape {
@@ -79,11 +82,34 @@ interface EntityShape {
   readonly optional: number;
   /** Required attributes besides the identifier. */
   readonly requiredMutable: number;
+  /** 1 when an attribute besides the identifier is not unique on its own: the equal-values sort test needs one. */
+  readonly hasTie: number;
+  /** Unique attributes besides the identifier, and groups. */
+  readonly unique: number;
+  readonly groups: number;
+  /** Groups with a member that is not unique on its own: a partial match of one is accepted. */
+  readonly partialGroups: number;
+  /** 1 when a unique attribute is optional: an absent value is accepted twice. */
+  readonly absentAttribute: number;
+  /** 1 when a group has an optional member whose absence leaves nothing else to match. */
+  readonly absentGroup: number;
+  /** 1 when any check exists. */
+  readonly checked: number;
 }
 
-function shapeOf(attributes: EntityAttributes): EntityShape {
+function shapeOf(attributes: EntityAttributes, groups: UniqueGroups): EntityShape {
   const mutable = attributes.filter(([, , kind]) => kind !== "identifier");
   const identifier = attributes.find(([, , kind]) => kind === "identifier") as readonly string[];
+  const unique = new Set(mutable.filter(([, , , flag]) => flag === true).map(([name]) => name));
+  const optional = new Set(mutable.filter(([, , kind]) => kind === "optional").map(([name]) => name));
+  // The generator drops the first optional member and asks whether the rest still matches a check.
+  const absentGroup = groups.some((group) => {
+    const absent = group.find((name) => optional.has(name));
+    if (absent === undefined) return false;
+    const rest = group.filter((name) => name !== absent);
+
+    return !rest.some((name) => unique.has(name)) && !groups.some((other) => other.every((name) => rest.includes(name)));
+  });
 
   return {
     identifierType: identifier[1] as string,
@@ -92,6 +118,13 @@ function shapeOf(attributes: EntityAttributes): EntityShape {
     mutable: mutable.length,
     optional: mutable.filter(([, , kind]) => kind === "optional").length,
     requiredMutable: mutable.filter(([, , kind]) => kind === "required").length,
+    hasTie: mutable.some(([name]) => !unique.has(name)) ? 1 : 0,
+    unique: unique.size,
+    groups: groups.length,
+    partialGroups: groups.filter((group) => group.some((name) => !unique.has(name))).length,
+    absentAttribute: [...unique].some((name) => optional.has(name)) ? 1 : 0,
+    absentGroup: absentGroup ? 1 : 0,
+    checked: unique.size + groups.length > 0 ? 1 : 0,
   };
 }
 
@@ -120,28 +153,34 @@ const INFRA_PERSISTENCE_SHARED_TESTS = 9 + 7;
  * field, cancellation; 3 for the sort: before slicing, after filtering, an unknown
  * field; one when there is a value besides the identifier: equal values keep the
  * insertion order; one when a value is optional: an absent value sorts last),
- * Update (4) and Delete (4).
+ * Update (4) and Delete (4). Equal values keep the insertion order only when an attribute is not
+ * unique. Uniqueness adds one rejection per unique attribute and per group, one accepted partial
+ * match per group with a member that is not unique, one accepted absent value per optional unique
+ * attribute (first one) and per group whose optional member leaves nothing to match (first one),
+ * and, when any check exists, three more: the entity's own values on update, another entity's
+ * values on update and an unknown identifier that answers null before any conflict.
  */
 function infraPersistenceTestsPerEntity(shape: EntityShape): number {
-  const hasValue = shape.mutable > 0 ? 1 : 0;
   const hasOptional = shape.optional > 0 ? 1 : 0;
+  const uniqueness =
+    shape.unique + shape.groups + shape.partialGroups + shape.absentAttribute + shape.absentGroup + 3 * shape.checked;
 
-  return 6 + (7 + 3 + hasValue + hasOptional) + 4 + 4;
+  return 6 + (7 + 3 + shape.hasTie + hasOptional) + 4 + 4 + uniqueness;
 }
 
 /** The shared Bootstrap tests: the OpenAPI document (1). */
 const BOOTSTRAP_SHARED_TESTS = 1;
 
-/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1), the sorted page (1) and the replace-then-delete round trip (1). */
-const BOOTSTRAP_TESTS_PER_ENTITY = 5;
+/** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1), the sorted page (1), the replace-then-delete round trip (1), the repeated identifier (1) and, when a check exists, a repeated unique value (1). */
+const BOOTSTRAP_TESTS_PER_ENTITY = 6;
 
 /**
- * The shared web API tests: the exception handler (4: the 500 without details and
- * three localized ones), the date time offset converter (3), the health endpoints
+ * The shared web API tests: the exception handler (6: the 500 without details, three
+ * localized ones and the 409 in both locales), the date time offset converter (3), the health endpoints
  * (2), the locale negotiation (18: 17 header rows and the hostile headers) and
  * the message catalog (5).
  */
-const WEB_API_SHARED_TESTS = 4 + 3 + 2 + 18 + 5;
+const WEB_API_SHARED_TESTS = 4 + 2 + 3 + 2 + 18 + 5;
 
 /**
  * Per entity, the web API tests: create (4: created with its location, missing
@@ -178,20 +217,20 @@ function webApiTestsPerEntity(shape: EntityShape): number {
 }
 
 /** The per-entity totals of every module. */
-function perEntityTests(attributes: EntityAttributes): Readonly<Record<string, number>> {
-  const shape = shapeOf(attributes);
+function perEntityTests(attributes: EntityAttributes, groups: UniqueGroups = []): Readonly<Record<string, number>> {
+  const shape = shapeOf(attributes, groups);
 
   return {
     core: coreTestsPerEntity(shape),
     "infra-persistence": infraPersistenceTestsPerEntity(shape),
     "web-api": webApiTestsPerEntity(shape),
-    bootstrap: BOOTSTRAP_TESTS_PER_ENTITY,
+    bootstrap: BOOTSTRAP_TESTS_PER_ENTITY + shape.checked,
   };
 }
 
 const WALLET_PER_ENTITY = perEntityTests([
   ["id", "uuid", "identifier"],
-  ["balance", "decimal", "required"],
+  ["balance", "decimal", "required", true],
 ]);
 
 /** The tests of one module for the wallet example, which has one entity with a uuid identifier. */
@@ -216,27 +255,30 @@ const PROJECT_OWNING_MODULES: Readonly<Record<string, readonly string[]>> = {
 /**
  * One entity per way an attribute can be shaped: every primitive type required
  * and optional, a string identifier, and a non-uuid identifier with its own flag
- * left false. The expected test count is derived from it, not repeated.
+ * left false. Sample also declares uniqueness (ADR-114): every attribute is unique
+ * except `label`, `active` and `day`, which keeps both required and optional unique
+ * values of every primitive type, and two groups, one of them with an optional
+ * member. The expected test count is derived from it, not repeated.
  */
-const PRIMITIVE_ENTITIES: readonly (readonly [string, EntityAttributes])[] = [
+const PRIMITIVE_ENTITIES: readonly (readonly [string, EntityAttributes, UniqueGroups?])[] = [
   ["Sample", [
     ["id", "uuid", "identifier"],
     ["label", "string", "required"],
-    ["note", "string", "optional"],
+    ["note", "string", "optional", true],
     ["active", "boolean", "required"],
-    ["flagged", "boolean", "optional"],
-    ["quantity", "int32", "required"],
-    ["limit", "int32", "optional"],
-    ["total", "int64", "required"],
-    ["cap", "int64", "optional"],
-    ["amount", "decimal", "required"],
-    ["discount", "decimal", "optional"],
-    ["reference", "uuid", "optional"],
+    ["flagged", "boolean", "optional", true],
+    ["quantity", "int32", "required", true],
+    ["limit", "int32", "optional", true],
+    ["total", "int64", "required", true],
+    ["cap", "int64", "optional", true],
+    ["amount", "decimal", "required", true],
+    ["discount", "decimal", "optional", true],
+    ["reference", "uuid", "optional", true],
     ["day", "date", "required"],
-    ["dueDay", "date", "optional"],
-    ["at", "datetime", "required"],
-    ["closedAt", "datetime", "optional"],
-  ]],
+    ["dueDay", "date", "optional", true],
+    ["at", "datetime", "required", true],
+    ["closedAt", "datetime", "optional", true],
+  ], [["label", "day"], ["label", "note"]]],
   ["Ledger", [
     ["code", "string", "identifier"],
     ["amount", "int64", "optional"],
@@ -247,8 +289,8 @@ const PRIMITIVE_ENTITIES: readonly (readonly [string, EntityAttributes])[] = [
   ]],
 ];
 const PRIMITIVES_TEST_COUNT = PRIMITIVE_ENTITIES.reduce(
-  (sum, [, attributes]) =>
-    sum + Object.values(perEntityTests(attributes)).reduce((total, count) => total + count, 0),
+  (sum, [, attributes, groups]) =>
+    sum + Object.values(perEntityTests(attributes, groups)).reduce((total, count) => total + count, 0),
   CORE_SHARED_TESTS + INFRA_PERSISTENCE_SHARED_TESTS + WEB_API_SHARED_TESTS + BOOTSTRAP_SHARED_TESTS,
 );
 
@@ -277,16 +319,18 @@ function selections(): readonly (readonly string[])[] {
 }
 
 function primitivesModel(): string {
-  const entities = PRIMITIVE_ENTITIES.flatMap(([name, attributes]) => [
+  const entities = PRIMITIVE_ENTITIES.flatMap(([name, attributes, groups]) => [
     `  - name: ${name}`,
     "    attributes:",
-    ...attributes.flatMap(([attribute, type, kind]) => [
+    ...attributes.flatMap(([attribute, type, kind, unique]) => [
       `      - name: ${attribute}`,
       `        type: ${type}`,
       `        identifier: ${String(kind === "identifier")}`,
       // An identifier's own flag is deliberately left false for Counter: the profile treats it as required.
       `        required: ${String(kind === "required" || (kind === "identifier" && name !== "Counter"))}`,
+      ...(unique === true ? ["        unique: true"] : []),
     ]),
+    ...(groups === undefined ? [] : ["    uniqueGroups:", ...groups.map((group) => `      - [${group.join(", ")}]`)]),
   ]);
 
   return [
@@ -539,7 +583,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(406);
+    expect(PRIMITIVES_TEST_COUNT).toBe(436);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

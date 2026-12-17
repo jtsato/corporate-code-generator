@@ -24,6 +24,7 @@ describe("ReservedNames", () => {
 
   it("maps the generated types to the namespace that declares them", () => {
     expect([...GENERATED_TYPE_LOCATIONS]).toEqual([
+      ["ConflictException", "Core.Commons.Exceptions"],
       ["CoreException", "Core.Commons.Exceptions"],
       ["FieldViolation", "Core.Commons.Exceptions"],
       ["NotFoundException", "Core.Commons.Exceptions"],

@@ -57,7 +57,14 @@ export {
   toFeatureName,
 } from "./naming/CSharpNames.js";
 
-export { alreadyExistsMessage } from "./rules/PersistenceMessageRules.js";
+export {
+  CONFLICT_FIELD_DEFAULT_MESSAGE,
+  CONFLICT_FIELD_MESSAGE_KEY,
+  alreadyExistsMessage,
+  alreadyExistsMessageKey,
+} from "./rules/PersistenceMessageRules.js";
+export { conflictCondition, fieldsLiteral, isUniqueComparable, reportedFields } from "./rules/UniquenessRules.js";
+export type { UniqueCheck, UniqueMember } from "./rules/UniquenessRules.js";
 
 export {
   INTERNAL_SERVER_ERROR_MESSAGE,
@@ -138,6 +145,10 @@ export type {
   DotNetSingletonAssertionTemplateModel,
   DotNetSolutionFolderTemplateModel,
   DotNetSolutionTemplateModel,
+  DotNetUniquenessCheckTemplateModel,
+  DotNetUniquenessHttpTestTemplateModel,
+  DotNetUniquenessScenarioTemplateModel,
+  DotNetUniquenessTemplateModel,
   DotNetViolationExpectationTemplateModel,
   DotNetViolationTemplateModel,
   DotNetWebApiNamespacesTemplateModel,

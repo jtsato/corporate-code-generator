@@ -111,3 +111,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [111](ADR-111-dotnet-sorting.md) | .NET Collection Sorting | Accepted — Milestone 8.11 | Milestone 8.11 | Not recorded | Not recorded |
 | [112](ADR-112-input-and-output-path-hardening.md) | Input and Output-Path Hardening | Accepted — Hardening Package 1 | Not recorded | Not recorded | Not recorded |
 | [113](ADR-113-java-unexpected-error-logging.md) | Unexpected-Error Logging in the Generated Java Service | Accepted — Hardening Package 2 | Not recorded | Not recorded | Not recorded |
+| [114](ADR-114-dotnet-uniqueness.md) | .NET Uniqueness and the Identifier Conflict | Accepted — Milestone 8.12 | Milestone 8.12 | Not recorded | Not recorded |

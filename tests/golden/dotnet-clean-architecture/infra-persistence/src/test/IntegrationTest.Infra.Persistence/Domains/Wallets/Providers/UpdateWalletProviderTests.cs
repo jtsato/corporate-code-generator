@@ -1,3 +1,4 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
@@ -47,10 +48,53 @@ public sealed class UpdateWalletProviderTests
         await repository.AddAsync(Stored(), cancellationToken);
         await repository.AddAsync(Other(), cancellationToken);
 
-        await provider.ExecuteAsync(Updated(), cancellationToken);
+        await provider.ExecuteAsync(StoredModel(), cancellationToken);
 
         var page = await new GetWalletPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
-        Assert.Equal([Updated(), OtherModel()], page.Items);
+        Assert.Equal([StoredModel(), OtherModel()], page.Items);
+    }
+
+    [Fact]
+    public async Task AcceptsTheOwnUniqueValues()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync(StoredModel(), cancellationToken);
+
+        Assert.Equal(StoredModel(), result);
+    }
+
+    [Fact]
+    public async Task RejectsTheUniqueValuesOfAnotherEntity()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(Candidate(), cancellationToken));
+
+        Assert.Equal("wallet.already-exists", exception.MessageKey);
+        Assert.Equal(["balance"], exception.Violations.Select(violation => violation.Field));
+        Assert.Equal(Other(), await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000002"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task AnswersNullForAnUnknownIdentifierBeforeReportingAConflict()
+    {
+        var repository = new WalletRepository();
+        var provider = new UpdateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync(Candidate(), cancellationToken);
+
+        Assert.Null(result);
     }
 
     [Fact]
@@ -91,6 +135,24 @@ public sealed class UpdateWalletProviderTests
         {
             Id = new Guid("00000000-0000-4000-8000-000000000002"),
             Balance = 2.5m,
+        };
+    }
+    private static Wallet Candidate()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000002"),
+            Balance = 1.5m,
+        };
+    }
+
+
+    private static Wallet StoredModel()
+    {
+        return new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
         };
     }
 

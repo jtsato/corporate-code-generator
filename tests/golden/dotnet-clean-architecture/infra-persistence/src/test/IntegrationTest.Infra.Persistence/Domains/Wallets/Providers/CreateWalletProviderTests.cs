@@ -1,3 +1,4 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
 using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers;
@@ -44,10 +45,36 @@ public sealed class CreateWalletProviderTests
         };
         await provider.ExecuteAsync(model, cancellationToken);
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<ConflictException>(
             () => provider.ExecuteAsync(model, cancellationToken));
 
+        Assert.Equal("wallet.already-exists", exception.MessageKey);
         Assert.Equal("Wallet already exists.", exception.Message);
+        Assert.Equal(["id", "balance"], exception.Violations.Select(violation => violation.Field));
+        Assert.All(exception.Violations, violation => Assert.Equal("common.conflict.value.duplicate", violation.MessageKey));
+    }
+
+    [Fact]
+    public async Task RejectsADuplicateValueOfBalance()
+    {
+        var repository = new WalletRepository();
+        var provider = new CreateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await provider.ExecuteAsync(new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        }, cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(new Wallet
+            {
+                Id = new Guid("00000000-0000-4000-8000-000000000002"),
+                Balance = 1.5m,
+            }, cancellationToken));
+
+        Assert.Equal(["balance"], exception.Violations.Select(violation => violation.Field));
+        Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000002"), cancellationToken));
     }
 
     [Fact]

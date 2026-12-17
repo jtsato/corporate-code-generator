@@ -26,5 +26,8 @@ public sealed class OpenApiDocumentTests
         Assert.Equal("UpdateWallet", paths.GetProperty("/wallets/{id}").GetProperty("put").GetProperty("operationId").GetString());
         Assert.Equal("PatchWallet", paths.GetProperty("/wallets/{id}").GetProperty("patch").GetProperty("operationId").GetString());
         Assert.Equal("DeleteWallet", paths.GetProperty("/wallets/{id}").GetProperty("delete").GetProperty("operationId").GetString());
+        Assert.Contains("409", paths.GetProperty("/wallets").GetProperty("post").GetProperty("responses").EnumerateObject().Select(response => response.Name));
+        Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("put").GetProperty("responses").EnumerateObject().Select(response => response.Name));
+        Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("patch").GetProperty("responses").EnumerateObject().Select(response => response.Name));
     }
 }

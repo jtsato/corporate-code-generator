@@ -22,6 +22,8 @@ import type {
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetSortMessagesTemplateModel,
+  DotNetUniquenessScenarioTemplateModel,
+  DotNetUniquenessTemplateModel,
   DotNetViolationTemplateModel,
   DotNetWebApiTemplateModel,
 } from "../model/DotNetTemplateModels.js";
@@ -86,6 +88,7 @@ import {
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
+  alreadyExistsText,
   catalogOf,
   commonMessages,
   notFoundText,
@@ -105,7 +108,15 @@ import {
   SIZE_TOO_LARGE_DEFAULT_MESSAGE,
   SIZE_TOO_LARGE_MESSAGE_KEY,
 } from "../rules/PagingRules.js";
-import { UNKNOWN_FIELD_MESSAGE, alreadyExistsMessage } from "../rules/PersistenceMessageRules.js";
+import {
+  CONFLICT_FIELD_DEFAULT_MESSAGE,
+  CONFLICT_FIELD_MESSAGE_KEY,
+  UNKNOWN_FIELD_MESSAGE,
+  alreadyExistsMessage,
+  alreadyExistsMessageKey,
+} from "../rules/PersistenceMessageRules.js";
+import { conflictCondition, fieldsLiteral, isUniqueComparable, reportedFields } from "../rules/UniquenessRules.js";
+import type { UniqueCheck, UniqueMember } from "../rules/UniquenessRules.js";
 import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
   INTERNAL_SERVER_ERROR_MESSAGE,
@@ -189,6 +200,7 @@ export class DotNetApplicationTransformer {
         paging: `${rootNamespace}.Core.Commons.Paging`,
         filters: `${rootNamespace}.Core.Commons.Filters`,
         unitTestPaging: `${rootNamespace}.UnitTest.Core.Commons.Paging`,
+        unitTestExceptions: `${rootNamespace}.UnitTest.Core.Commons.Exceptions`,
       },
       paging: this.pagingOf(),
       filterOperators: FILTER_OPERATORS,
@@ -255,6 +267,8 @@ export class DotNetApplicationTransformer {
     const webApiCommons = `${rootNamespace}.EntryPoint.WebApi.Commons`;
     const namespacesOf = (pick: (entity: DotNetEntityTemplateModel) => readonly string[]): readonly string[] =>
       entities.flatMap(pick);
+    const conflictBody = (message: string, fieldsJson: string): string =>
+      `{"code":409,"message":"${message}","fields":${fieldsJson}}`;
     const registration = (...typeArguments: readonly string[]): { readonly method: string; readonly typeArguments: string } => ({
       method: REGISTRATION_METHOD,
       typeArguments: typeArguments.join(", "),
@@ -334,6 +348,15 @@ export class DotNetApplicationTransformer {
         crudTestName: `Updates${entity.typeName}ThenDeletesIt`,
         updatedBody: entity.web.updatedBody,
         samplePageBody: entity.web.samplePageBody,
+        duplicateTestName: `Rejects${entity.typeName}ThatRepeatsAnIdentifier`,
+        duplicateBody: conflictBody(entity.alreadyExistsMessage, entity.uniqueness.httpDuplicateFieldsJson),
+        duplicateLocalizedBody: conflictBody(entity.web.localized.alreadyExistsMessage, entity.uniqueness.httpDuplicateLocalizedFieldsJson),
+        localeTag: entity.web.localized.tag,
+        uniqueConflictTests: entity.uniqueness.httpConflictTests.map((test) => ({
+          methodName: `Rejects${entity.typeName}ThatRepeatsAUniqueValue`,
+          requestBody: test.requestBody,
+          responseBody: conflictBody(entity.alreadyExistsMessage, test.fieldsJson),
+        })),
       })),
       openApiDocumentPath: OPEN_API_DOCUMENT_PATH,
       openApiPathsLiteral: entities
@@ -415,6 +438,11 @@ export class DotNetApplicationTransformer {
       testInternalServerErrorMessage: (commonMessages(testLocale).find(
         ({ key }) => key === INTERNAL_SERVER_ERROR_MESSAGE_KEY,
       ) as { readonly text: string }).text,
+      conflictFieldKey: CONFLICT_FIELD_MESSAGE_KEY,
+      conflictFieldMessage: CONFLICT_FIELD_DEFAULT_MESSAGE,
+      testConflictFieldMessage: (commonMessages(testLocale).find(
+        ({ key }) => key === CONFLICT_FIELD_MESSAGE_KEY,
+      ) as { readonly text: string }).text,
     };
   }
 
@@ -452,6 +480,8 @@ export class DotNetApplicationTransformer {
         .join(", "),
       pageSizeTooLargeMessage: commonText(SIZE_TOO_LARGE_MESSAGE_KEY),
       sortFieldUnsupportedMessage: commonText(SORT_FIELD_UNSUPPORTED.key),
+      alreadyExistsMessage: alreadyExistsText(tag, typeName),
+      conflictFieldMessage: commonText(CONFLICT_FIELD_MESSAGE_KEY),
     };
   }
 
@@ -505,7 +535,8 @@ export class DotNetApplicationTransformer {
         defaultMessage: notFoundDefaultMessage(typeName),
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
-      page: this.pageOf(attributes, identifier),
+      uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier),
+      page: this.pageOf(attributes, identifier, this.uniqueAttributesOf(attributes, identifier)),
       web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations, mutable),
     };
   }
@@ -600,13 +631,25 @@ export class DotNetApplicationTransformer {
     };
   }
 
+  /** The attributes the repository checks on their own: unique, not the identifier (which has its own check). */
+  private uniqueAttributesOf(
+    attributes: readonly ResolvedAttribute[],
+    identifier: ResolvedAttribute,
+  ): readonly ResolvedAttribute[] {
+    return attributes.filter(
+      (resolved) => resolved !== identifier && resolved.attribute.unique === true && isUniqueComparable(resolved.attribute.type),
+    );
+  }
+
   private pageOf(
     attributes: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
+    unique: readonly ResolvedAttribute[],
   ): DotNetPageTemplateModel {
     const field = identifier.attribute.name;
     const sortable = attributes.filter((resolved) => isSortable(resolved.attribute.type));
-    const tied = sortable.find((resolved) => resolved !== identifier);
+    // Entities that tie on an attribute must still differ on every unique one, so a unique attribute cannot be the tied one.
+    const tied = sortable.find((resolved) => resolved !== identifier && !unique.includes(resolved));
     const optional = sortable.find((resolved) => !resolved.required);
 
     return {
@@ -632,7 +675,7 @@ export class DotNetApplicationTransformer {
           field: tied.attribute.name,
           tiedInitializers: attributes.map((resolved) => ({
             name: resolved.propertyName,
-            value: resolved === identifier ? identifier.secondSampleValue : resolved.sampleValue,
+            value: resolved === tied ? resolved.sampleValue : resolved.secondSampleValue,
           })),
         }],
       nullSortTests: optional === undefined
@@ -674,6 +717,127 @@ export class DotNetApplicationTransformer {
     };
   }
 
+  /**
+   * What the repository checks and the tests that prove it (ADR-114). Every
+   * scenario is a stored entity (the sample, with the absent attributes null)
+   * and a candidate that repeats the attributes named `equal`, leaves the
+   * `absent` ones null and takes the second sample for the rest; the expected
+   * fields come from the same rule the repository's checks are derived from.
+   */
+  private uniquenessOf(
+    typeName: string,
+    entity: Entity,
+    attributes: readonly ResolvedAttribute[],
+    identifier: ResolvedAttribute,
+  ): DotNetUniquenessTemplateModel {
+    const memberOf = (resolved: ResolvedAttribute): UniqueMember => ({
+      attribute: resolved.attribute.name,
+      property: resolved.propertyName,
+      required: resolved.required,
+    });
+    const byName = new Map(attributes.map((resolved) => [resolved.attribute.name, resolved]));
+    const unique = this.uniqueAttributesOf(attributes, identifier);
+    const groups = (entity.uniqueGroups ?? []).map((group) =>
+      group.map((name) => byName.get(name) as ResolvedAttribute),
+    );
+    const checks: readonly UniqueCheck[] = [
+      ...unique.map((resolved) => ({ members: [memberOf(resolved)] })),
+      ...groups.map((group) => ({ members: group.map(memberOf) })),
+    ];
+    const identifierField = identifier.attribute.name;
+    const fieldsOf = (matching: readonly ResolvedAttribute[]): readonly string[] =>
+      reportedFields(identifierField, checks, new Set(matching.map((resolved) => resolved.attribute.name)));
+    const candidateValue = (
+      resolved: ResolvedAttribute,
+      equal: readonly ResolvedAttribute[],
+      absent: readonly ResolvedAttribute[],
+    ): string => {
+      if (absent.includes(resolved)) return "null";
+
+      return equal.includes(resolved) ? resolved.sampleValue : resolved.secondSampleValue;
+    };
+    const scenario = (
+      methodName: string,
+      equal: readonly ResolvedAttribute[],
+      absent: readonly ResolvedAttribute[] = [],
+    ): DotNetUniquenessScenarioTemplateModel => ({
+      methodName,
+      storedInitializers: attributes.map((resolved) => ({
+        name: resolved.propertyName,
+        value: absent.includes(resolved) ? "null" : resolved.sampleValue,
+      })),
+      candidateInitializers: attributes.map((resolved) => ({
+        name: resolved.propertyName,
+        value: resolved === identifier ? resolved.secondSampleValue : candidateValue(resolved, equal, absent),
+      })),
+      fieldsLiteral: fieldsLiteral(fieldsOf(equal.filter((resolved) => !absent.includes(resolved)))),
+    });
+    const conflictTests = [
+      ...unique.map((resolved) => scenario(`RejectsADuplicateValueOf${resolved.propertyName}`, [resolved])),
+      ...groups.map((group, index) => scenario(`RejectsADuplicateGroup${index + 1}`, group)),
+    ];
+    // One member that is not unique on its own is repeated: no group matches, so the write is accepted.
+    const partialTests = groups.flatMap((group, index) => {
+      const kept = group.find((resolved) => !unique.includes(resolved));
+
+      return kept === undefined ? [] : [scenario(`AcceptsAPartialMatchOfGroup${index + 1}`, [kept])];
+    });
+    const absentAttribute = unique.find((resolved) => !resolved.required);
+    // An absent member keeps its group from matching, unless another repeated member is unique on its own.
+    const absentGroup = groups
+      .map((group, index) => ({ group, index, absent: group.find((resolved) => !resolved.required) }))
+      .find(({ group, absent }) => absent !== undefined && fieldsOf(group.filter((resolved) => resolved !== absent)).length === 0);
+    const acceptTests = [
+      ...partialTests,
+      ...(absentAttribute === undefined
+        ? []
+        : [scenario(`AcceptsAnAbsentValueOf${absentAttribute.propertyName}`, [absentAttribute], [absentAttribute])]),
+      ...(absentGroup === undefined
+        ? []
+        : [scenario(`AcceptsAnAbsentMemberOfGroup${absentGroup.index + 1}`, absentGroup.group, [absentGroup.absent as ResolvedAttribute])]),
+    ];
+    const first = conflictTests[0];
+    const tag = (SUPPORTED_LOCALES.find((locale) => locale.tag !== DEFAULT_LOCALE) as { readonly tag: string }).tag;
+    const localizedField = (commonMessages(tag).find(({ key }) => key === CONFLICT_FIELD_MESSAGE_KEY) as { readonly text: string }).text;
+    const fieldsJson = (fields: readonly string[], message: string): string =>
+      `[${fields.map((field) => `{"name":"${field}","message":"${message}"}`).join(",")}]`;
+    const jsonBody = (valueOf: (resolved: ResolvedAttribute) => string): string =>
+      `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
+    const duplicateFields = fieldsOf(attributes);
+    const firstEqual = [
+      ...unique.map((resolved) => [resolved]),
+      ...groups,
+    ][0] as readonly ResolvedAttribute[] | undefined;
+
+    return {
+      alreadyExistsMessageKey: alreadyExistsMessageKey(typeName),
+      conflictFieldMessageKey: CONFLICT_FIELD_MESSAGE_KEY,
+      conflictFieldMessage: CONFLICT_FIELD_DEFAULT_MESSAGE,
+      identifierField,
+      checks: checks.map((check) => ({
+        condition: conflictCondition(check.members),
+        fieldsLiteral: fieldsLiteral(check.members.map((member) => member.attribute)),
+      })),
+      duplicateIdentifierFieldsLiteral: fieldsLiteral(duplicateFields),
+      conflictTests,
+      acceptTests,
+      ownValueTests: first === undefined ? [] : [{ methodName: "AcceptsTheOwnUniqueValues" }],
+      updateConflictTests: first === undefined ? [] : [{ ...first, methodName: "RejectsTheUniqueValuesOfAnotherEntity" }],
+      httpConflictTests: first === undefined || firstEqual === undefined
+        ? []
+        : [{
+          requestBody: jsonBody((resolved) =>
+            resolved === identifier
+              ? resolved.secondJsonValue
+              : firstEqual.includes(resolved) ? resolved.jsonValue : resolved.secondJsonValue),
+          fieldsJson: fieldsJson(fieldsOf(firstEqual), CONFLICT_FIELD_DEFAULT_MESSAGE),
+          localizedFieldsJson: fieldsJson(fieldsOf(firstEqual), localizedField),
+        }],
+      httpDuplicateFieldsJson: fieldsJson(duplicateFields, CONFLICT_FIELD_DEFAULT_MESSAGE),
+      httpDuplicateLocalizedFieldsJson: fieldsJson(duplicateFields, localizedField),
+    };
+  }
+
   private namespacesOf(rootNamespace: string, featureName: string): DotNetEntityNamespacesTemplateModel {
     const feature = `${rootNamespace}.Core.Domains.${featureName}`;
     const persistence = `${rootNamespace}.Infra.Persistence.Domains.${featureName}`;
@@ -700,6 +864,7 @@ export class DotNetApplicationTransformer {
       webApiTestCommons: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`,
       webApiTests: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Domains.${featureName}.EntryPoints`,
       commonsPaging: `${rootNamespace}.Core.Commons.Paging`,
+      commonsExceptions: `${rootNamespace}.Core.Commons.Exceptions`,
       commonsFilters: `${rootNamespace}.Core.Commons.Filters`,
       persistenceCommonsFilters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
       persistenceCommonsSorting: `${rootNamespace}.Infra.Persistence.Commons.Sorting`,

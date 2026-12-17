@@ -195,6 +195,7 @@ describe("DotNetApplicationTransformer", () => {
       commonsFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
       persistenceCommonsFilters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
       persistenceCommonsSorting: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting",
+      commonsExceptions: "Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions",
     });
     expect(model.entities[0]?.names).toEqual({
       createCommand: "CreateWalletCommand",
@@ -452,6 +453,7 @@ describe("DotNetApplicationTransformer", () => {
         paging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
         filters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
         unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
+        unitTestExceptions: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Exceptions",
       },
       paging: PAGING,
       filterOperators: [
@@ -512,7 +514,7 @@ describe("DotNetApplicationTransformer", () => {
         tiedInitializers: [
           { name: "Id", value: "new Guid(\"00000000-0000-4000-8000-000000000002\")" },
           { name: "Balance", value: "1.5m" },
-          { name: "Note", value: "\"sample\"" },
+          { name: "Note", value: "\"sample-2\"" },
         ],
       }],
       nullSortTests: [{
@@ -704,6 +706,8 @@ describe("DotNetApplicationTransformer", () => {
           '"id|Identificador é obrigatório.", "amount|O campo Amount é obrigatório.", "postedAt|O campo PostedAt é obrigatório."',
         pageSizeTooLargeMessage: "O tamanho da página deve ser menor ou igual a 100.",
         sortFieldUnsupportedMessage: "Campo de ordenação não suportado.",
+        alreadyExistsMessage: "Recurso LedgerEntry já existe.",
+        conflictFieldMessage: "O valor já está em uso.",
       },
     });
     expect(entry?.properties[3]?.requestConverterAttributes).toEqual([
@@ -876,6 +880,13 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       getPageOperationName: "GetWalletPage",
       samplePageBody:
         "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
+      duplicateTestName: "RejectsWalletThatRepeatsAnIdentifier",
+      duplicateBody:
+        '{"code":409,"message":"Wallet already exists.","fields":[{"name":"id","message":"Value is already in use."}]}',
+      duplicateLocalizedBody:
+        '{"code":409,"message":"Recurso Wallet já existe.","fields":[{"name":"id","message":"O valor já está em uso."}]}',
+      localeTag: "pt-BR",
+      uniqueConflictTests: [],
     });
     expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
     expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/{id}", "/accounts", "/accounts/{id}"');
@@ -911,18 +922,25 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       sampleKey: "common.identifier.required",
       sampleText: "Identificador é obrigatório.",
       testInternalServerErrorMessage: "Erro interno do servidor.",
+      conflictFieldKey: "common.conflict.value.duplicate",
+      conflictFieldMessage: "Value is already in use.",
+      testConflictFieldMessage: "O valor já está em uso.",
     });
     expect(webApi.localization.catalogs.map((catalog) => catalog.tag)).toEqual(["en", "pt-BR"]);
     expect(keysOf("en")).toEqual(keysOf("pt-BR"));
-    expect(webApi.localization.catalogs[1]?.entries.slice(-3)).toEqual([
+    expect(webApi.localization.catalogs[1]?.entries.slice(-5)).toEqual([
       { key: "wallet.balance.required", text: "O campo Balance é obrigatório." },
       { key: "wallet.not-found", text: "Recurso Wallet não encontrado." },
+      { key: "wallet.already-exists", text: "Recurso Wallet já existe." },
       { key: "marker.not-found", text: "Recurso Marker não encontrado." },
+      { key: "marker.already-exists", text: "Recurso Marker já existe." },
     ]);
-    expect(webApi.localization.catalogs[0]?.entries.slice(-3)).toEqual([
+    expect(webApi.localization.catalogs[0]?.entries.slice(-5)).toEqual([
       { key: "wallet.balance.required", text: "Balance is required." },
       { key: "wallet.not-found", text: "Wallet was not found." },
+      { key: "wallet.already-exists", text: "Wallet already exists." },
       { key: "marker.not-found", text: "Marker was not found." },
+      { key: "marker.already-exists", text: "Marker already exists." },
     ]);
   });
 
@@ -933,6 +951,7 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
 
     expect(webApi.localization.catalogs[0]?.entries.map(({ key }) => key).filter((key) => key.startsWith("wallet."))).toEqual([
       "wallet.not-found",
+      "wallet.already-exists",
     ]);
   });
 });
@@ -1091,5 +1110,110 @@ describe("DotNetApplicationTransformer update, partial update and delete", () =>
     expect(optionalOnly.web.patchClearTests).toHaveLength(1);
     expect(requiredOnly.web.patchClearTests).toEqual([]);
     expect(requiredOnly.web.updateMissingValueTests).toHaveLength(1);
+  });
+});
+
+describe("DotNetApplicationTransformer uniqueness", () => {
+  const amount: Attribute = { name: "amount", type: "decimal", required: true, identifier: false, unique: true };
+  const code: Attribute = { name: "code", type: "string", required: false, identifier: false, unique: true };
+  const label: Attribute = { name: "label", type: "string", required: true, identifier: false };
+  const day: Attribute = { name: "day", type: "date", required: false, identifier: false };
+  const entry = (attributes: readonly Attribute[], uniqueGroups?: readonly (readonly string[])[]) =>
+    new DotNetApplicationTransformer().transform({
+      ...applicationWith(),
+      entities: [{ name: "Item", attributes: [...attributes], ...(uniqueGroups === undefined ? {} : { uniqueGroups }) }],
+    }).entities[0] as ReturnType<DotNetApplicationTransformer["transform"]>["entities"][number];
+
+  it("checks only the identifier when nothing is unique, and has no uniqueness test", () => {
+    const model = entry([identifier, label]);
+
+    expect(model.uniqueness).toMatchObject({
+      alreadyExistsMessageKey: "item.already-exists",
+      conflictFieldMessageKey: "common.conflict.value.duplicate",
+      identifierField: "id",
+      checks: [],
+      duplicateIdentifierFieldsLiteral: '"id"',
+      conflictTests: [],
+      acceptTests: [],
+      ownValueTests: [],
+      updateConflictTests: [],
+      httpConflictTests: [],
+    });
+    expect(model.uniqueness.httpDuplicateFieldsJson).toBe('[{"name":"id","message":"Value is already in use."}]');
+  });
+
+  it("derives one check per unique attribute and group, with a presence guard only on an optional member", () => {
+    const model = entry([identifier, amount, code, label, day], [["label", "day"]]);
+
+    expect(model.uniqueness.checks).toEqual([
+      { condition: "others.Any(other => other.Amount == candidate.Amount)", fieldsLiteral: '"amount"' },
+      {
+        condition: "candidate.Code is not null && others.Any(other => other.Code == candidate.Code)",
+        fieldsLiteral: '"code"',
+      },
+      {
+        condition:
+          "candidate.Day is not null && others.Any(other => other.Label == candidate.Label && other.Day == candidate.Day)",
+        fieldsLiteral: '"label", "day"',
+      },
+    ]);
+  });
+
+  it("derives a rejection per check, accepted partial and absent scenarios, and the update and HTTP tests from the first rejection", () => {
+    const model = entry([identifier, amount, code, label, day], [["label", "day"]]);
+    const { uniqueness } = model;
+
+    expect(uniqueness.conflictTests.map((test) => [test.methodName, test.fieldsLiteral])).toEqual([
+      ["RejectsADuplicateValueOfAmount", '"amount"'],
+      ["RejectsADuplicateValueOfCode", '"code"'],
+      ["RejectsADuplicateGroup1", '"label", "day"'],
+    ]);
+    expect(uniqueness.acceptTests.map((test) => test.methodName)).toEqual([
+      "AcceptsAPartialMatchOfGroup1",
+      "AcceptsAnAbsentValueOfCode",
+      "AcceptsAnAbsentMemberOfGroup1",
+    ]);
+    // The absent scenario stores the attribute as null and leaves it null in the candidate.
+    const absent = uniqueness.acceptTests[1];
+    expect(absent?.storedInitializers.find((initializer) => initializer.name === "Code")?.value).toBe("null");
+    expect(absent?.candidateInitializers.find((initializer) => initializer.name === "Code")?.value).toBe("null");
+    expect(absent?.candidateInitializers.find((initializer) => initializer.name === "Amount")?.value).toBe("2.5m");
+    expect(uniqueness.ownValueTests).toEqual([{ methodName: "AcceptsTheOwnUniqueValues" }]);
+    expect(uniqueness.updateConflictTests).toHaveLength(1);
+    expect(uniqueness.updateConflictTests[0]).toMatchObject({ fieldsLiteral: '"amount"' });
+    expect(uniqueness.httpConflictTests).toEqual([{
+      requestBody:
+        '{"id":"00000000-0000-4000-8000-000000000002","amount":1.5,"code":"sample-2","label":"sample-2","day":"2025-01-02"}',
+      fieldsJson: '[{"name":"amount","message":"Value is already in use."}]',
+      localizedFieldsJson: '[{"name":"amount","message":"O valor já está em uso."}]',
+    }]);
+    expect(uniqueness.duplicateIdentifierFieldsLiteral).toBe('"id", "amount", "code", "label", "day"');
+  });
+
+  it("skips the partial and absent scenarios a unique member would turn into a conflict", () => {
+    const only = entry([identifier, amount, { ...day, unique: true }], [["amount", "day"]]);
+
+    // Every member is unique on its own: there is nothing to keep alone, and the rest of the group still matches.
+    expect(only.uniqueness.acceptTests.map((test) => test.methodName)).toEqual(["AcceptsAnAbsentValueOfDay"]);
+    expect(only.uniqueness.conflictTests.map((test) => test.fieldsLiteral)).toEqual([
+      '"amount"',
+      '"day"',
+      '"amount", "day"',
+    ]);
+  });
+
+  it("ignores an identifier declared unique, and gives the tie sort test an attribute that is not unique", () => {
+    const model = entry([{ ...identifier, unique: true }, amount, label]);
+
+    expect(model.uniqueness.checks).toHaveLength(1);
+    expect(model.page.tieSortTests).toEqual([{
+      field: "label",
+      tiedInitializers: [
+        { name: "Id", value: 'new Guid("00000000-0000-4000-8000-000000000002")' },
+        { name: "Amount", value: "2.5m" },
+        { name: "Label", value: '"sample"' },
+      ],
+    }]);
+    expect(entry([identifier, amount]).page.tieSortTests).toEqual([]);
   });
 });

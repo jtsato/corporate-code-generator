@@ -1,3 +1,4 @@
+using {{ namespaces.commonsExceptions }};
 using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
 using {{ namespaces.models }};
@@ -47,12 +48,56 @@ public sealed class {{ names.updateProviderTests }}
         await repository.AddAsync(Stored(), cancellationToken);
         await repository.AddAsync(Other(), cancellationToken);
 
-        await provider.ExecuteAsync(Updated(), cancellationToken);
+        await provider.ExecuteAsync(StoredModel(), cancellationToken);
 
         var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
-        Assert.Equal([Updated(), OtherModel()], page.Items);
+        Assert.Equal([StoredModel(), OtherModel()], page.Items);
+    }
+{% for test in uniqueness.ownValueTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync(StoredModel(), cancellationToken);
+
+        Assert.Equal(StoredModel(), result);
+    }
+{% endfor %}
+{%- for test in uniqueness.updateConflictTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+        await repository.AddAsync(Other(), cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(Candidate(), cancellationToken));
+
+        Assert.Equal("{{ uniqueness.alreadyExistsMessageKey }}", exception.MessageKey);
+        Assert.Equal([{{ test.fieldsLiteral }}], exception.Violations.Select(violation => violation.Field));
+        Assert.Equal(Other(), await repository.FindByIdAsync({{ page.sample.secondValue }}, cancellationToken));
     }
 
+    [Fact]
+    public async Task AnswersNullForAnUnknownIdentifierBeforeReportingAConflict()
+    {
+        var repository = new {{ names.repository }}();
+        var provider = new {{ names.updateProvider }}(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(Stored(), cancellationToken);
+
+        var result = await provider.ExecuteAsync(Candidate(), cancellationToken);
+
+        Assert.Null(result);
+    }
+{% endfor %}
     [Fact]
     public async Task StoresNothingWhenCanceled()
     {
@@ -92,6 +137,28 @@ public sealed class {{ names.updateProviderTests }}
         return new {{ names.persistenceEntity }}
         {
 {%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+{%- for test in uniqueness.updateConflictTests %}
+    private static {{ typeName }} Candidate()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in test.candidateInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        };
+    }
+
+{% endfor %}
+    private static {{ typeName }} StoredModel()
+    {
+        return new {{ typeName }}
+        {
+{%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };

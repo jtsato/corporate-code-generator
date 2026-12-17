@@ -46,6 +46,10 @@ templates:
     module: core
     template: core/commons/exceptions/NotFoundException.cs.njk
     output: src/main/Core/Commons/Exceptions/NotFoundException.cs
+  - id: core-conflict-exception
+    module: core
+    template: core/commons/exceptions/ConflictException.cs.njk
+    output: src/main/Core/Commons/Exceptions/ConflictException.cs
   - id: core-page-request
     module: core
     template: core/commons/paging/page-request.cs.njk
@@ -198,6 +202,10 @@ templates:
     module: core
     template: core/test/UnitTest.Core.csproj.njk
     output: src/test/UnitTest.Core/UnitTest.Core.csproj
+  - id: core-conflict-exception-test
+    module: core
+    template: core/test/commons/exceptions/conflict-exception-tests.cs.njk
+    output: src/test/UnitTest.Core/Commons/Exceptions/ConflictExceptionTests.cs
   - id: core-page-request-test
     module: core
     template: core/test/commons/paging/page-request-tests.cs.njk

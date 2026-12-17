@@ -174,6 +174,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ["core-field-violation", {}],
       ["core-validation-exception", {}],
       ["core-not-found-exception", {}],
+      ["core-conflict-exception", {}],
       ["core-page-request", {}],
       ["core-page-result", {}],
       ["core-sort-direction", {}],
@@ -184,12 +185,13 @@ describe("dotnet clean architecture artifact producers", () => {
       ...perEntity("Wallets", "Wallet"),
       ...perEntity("Accounts", "Account"),
       ["core-unit-test-project", {}],
+      ["core-conflict-exception-test", {}],
       ["core-page-request-test", {}],
       ["core-page-result-test", {}],
       ...perEntity("Wallets", "Wallet", true),
       ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations).toHaveLength(5 + 7 + 60 + 1 + 2 + 12);
+    expect(invocations).toHaveLength(6 + 7 + 60 + 1 + 3 + 12);
   });
 
   it("gives the Core templates their namespaces, names and values", () => {
@@ -224,6 +226,7 @@ describe("dotnet clean architecture artifact producers", () => {
         paging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
         filters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
         unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
+        unitTestExceptions: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Exceptions",
       },
       paging: {
         defaultPage: 0,
@@ -258,6 +261,7 @@ describe("dotnet clean architecture artifact producers", () => {
       "core-filter-operator",
       "core-filter-condition",
       "core-filter-expression",
+      "core-conflict-exception-test",
       "core-page-request-test",
       "core-page-result-test",
     ]) {

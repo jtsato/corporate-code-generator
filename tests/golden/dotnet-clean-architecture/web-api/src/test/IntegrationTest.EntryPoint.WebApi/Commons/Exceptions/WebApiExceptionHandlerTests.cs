@@ -1,3 +1,4 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
 using Microsoft.AspNetCore.Builder;
 using Xunit;
 
@@ -59,6 +60,40 @@ public sealed class WebApiExceptionHandlerTests
 
         Assert.Equal("pt-BR", Assert.Single(response.Content.Headers.ContentLanguage));
     }
+
+    [Fact]
+    public async Task ReturnsAConflictWithTheConflictingFieldsAndNoValue()
+    {
+        await using var host = await StartConflictingAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("/conflict", cancellationToken);
+
+        Assert.Equal(409, (int)response.StatusCode);
+        Assert.Equal("""{"code":409,"message":"Conflict text.","fields":[{"name":"field","message":"Value is already in use."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task ReturnsTheConflictingFieldsInTheRequestedLocale()
+    {
+        await using var host = await StartConflictingAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        host.Client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "pt-BR");
+
+        using var response = await host.Client.GetAsync("/conflict", cancellationToken);
+
+        Assert.Equal(409, (int)response.StatusCode);
+        Assert.Equal("pt-BR", Assert.Single(response.Content.Headers.ContentLanguage));
+        Assert.Equal("""{"code":409,"message":"Conflict text.","fields":[{"name":"field","message":"O valor já está em uso."}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    private static Task<WebApiTestHost> StartConflictingAsync() =>
+        WebApiTestHost.StartAsync(
+            _ => { },
+            endpoints => endpoints.MapGet("/conflict", string () => throw new ConflictException(
+                "unlisted.conflict",
+                "Conflict text.",
+                [new FieldViolation("field", "common.conflict.value.duplicate", "Value is already in use.")])));
 
     private static Task<WebApiTestHost> StartFailingAsync() =>
         WebApiTestHost.StartAsync(

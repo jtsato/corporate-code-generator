@@ -28,6 +28,7 @@ public sealed class WebApiExceptionHandler : IExceptionHandler
         var status = exception switch
         {
             ValidationException validation => ToStatus(StatusCodes.Status400BadRequest, validation, locale),
+            ConflictException conflict => ToStatus(StatusCodes.Status409Conflict, conflict, locale),
             NotFoundException notFound => ToStatus(StatusCodes.Status404NotFound, notFound, locale),
             BadHttpRequestException { InnerException: JsonException json } =>
                 ToStatus(StatusCodes.Status400BadRequest, new ValidationException(ViolationsAt(json.Path)), locale),
@@ -55,7 +56,12 @@ public sealed class WebApiExceptionHandler : IExceptionHandler
 
     private static ResponseStatus ToStatus(int code, CoreException exception, string locale)
     {
-        var violations = exception is ValidationException validation ? validation.Violations : [];
+        IReadOnlyList<FieldViolation> violations = exception switch
+        {
+            ValidationException validation => validation.Violations,
+            ConflictException conflict => conflict.Violations,
+            _ => [],
+        };
 
         return new ResponseStatus
         {

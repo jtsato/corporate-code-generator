@@ -54,8 +54,16 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 34, infra-persistence 41, web-api 76 and Bootstrap 6 tests. */
-const WALLET_TEST_COUNT = 157;
+/** The whole wallet profile: Core 37, infra-persistence 44, web-api 78 and Bootstrap 8 tests. */
+const WALLET_TEST_COUNT = 167;
+
+/** The composite-unique-service example (ADR-114): a second project whose Product has a unique group. */
+const compositeModelPath = "examples/composite-unique-service/model.yaml";
+const compositeSolutionFile = "composite-unique-service.slnx";
+const compositeRootNamespace = "Io.Github.Jtsato.Compositeuniqueservice";
+
+/** The whole composite profile, measured on a fresh generation. */
+const COMPOSITE_TEST_COUNT = 174;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -81,35 +89,35 @@ function recordUnavailable(reason: string): false {
   return false;
 }
 
-async function prepare(root: string): Promise<boolean> {
+async function prepare(root: string, solution: string = solutionFile, expectedTests: number = WALLET_TEST_COUNT): Promise<boolean> {
   const sdk = await detectDotNet(root);
   if (!sdk.available) return recordUnavailable(sdk.reason);
   console.log(`.NET SDK resolved by the generated global.json: ${sdk.version}`);
 
-  const restored = await runDotNet(root, ["restore", solutionFile, "--disable-build-servers"]);
+  const restored = await runDotNet(root, ["restore", solution, "--disable-build-servers"]);
   if (isFeedUnavailable(restored)) return recordUnavailable("the NuGet feed could not be reached");
   expect(restored.code, `restore\n${outputOf(restored)}`).toBe(0);
   expect(codedDiagnostics(outputOf(restored)), "restore").toEqual([]);
 
-  const built = await runDotNet(root, ["build", solutionFile, "--no-restore", "--disable-build-servers", "-nologo"]);
+  const built = await runDotNet(root, ["build", solution, "--no-restore", "--disable-build-servers", "-nologo"]);
   expect(built.code, `build\n${outputOf(built)}`).toBe(0);
   expect(codedDiagnostics(outputOf(built)), "build").toEqual([]);
 
   const tested = await runDotNet(root, [
     "test",
     "--solution",
-    solutionFile,
+    solution,
     "--no-build",
     "--no-ansi",
     "--minimum-expected-tests",
-    String(WALLET_TEST_COUNT),
+    String(expectedTests),
   ]);
   expect(tested.code, `test\n${outputOf(tested)}`).toBe(0);
   expect(codedDiagnostics(outputOf(tested)), "test").toEqual([]);
   expect(parseTestSummary(tested.stdout), `test summary\n${tested.stdout}`).toEqual({
-    total: WALLET_TEST_COUNT,
+    total: expectedTests,
     failed: 0,
-    succeeded: WALLET_TEST_COUNT,
+    succeeded: expectedTests,
   });
 
   return true;
@@ -416,7 +424,7 @@ describe(".NET generated project smoke test", () => {
     expect(await stored.json()).toEqual({ id: existing, balance: 8201.5 });
   }, 30_000);
 
-  it("answers a duplicate identifier with the internal server error contract and no detail", async ({ skip }) => {
+  it("answers a duplicate identifier with the conflict contract, the conflicting fields and no value", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }
     const running = server as GeneratedServer;
     const body = JSON.stringify({ id: randomUUID(), balance: 10 });
@@ -425,9 +433,63 @@ describe(".NET generated project smoke test", () => {
     expect(first.status, running.output()).toBe(201);
     await first.text();
 
+    // The repeated body repeats the identifier and the unique balance, so both are reported, by name only.
     const duplicate = await postWallet(running, body);
-    expect(duplicate.status, running.output()).toBe(500);
-    await expect(duplicate.json()).resolves.toEqual({ code: 500, message: "Internal server error.", fields: [] });
+    expect(duplicate.status, running.output()).toBe(409);
+    expect(await duplicate.json()).toEqual({
+      code: 409,
+      message: "Wallet already exists.",
+      fields: [
+        { name: "id", message: "Value is already in use." },
+        { name: "balance", message: "Value is already in use." },
+      ],
+    });
+  }, 30_000);
+
+  it("rejects a balance another wallet holds on create, replace and partial update, and keeps a wallet's own", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = server as GeneratedServer;
+    const [holder, other, rejected, reused] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const conflict = {
+      code: 409,
+      message: "Wallet already exists.",
+      fields: [{ name: "balance", message: "Value is already in use." }],
+    };
+    for (const [id, balance] of [[holder, 9001.5], [other, 9002.5]] as const) {
+      const created = await postWallet(running, JSON.stringify({ id, balance }));
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+
+    const repeated = await postWallet(running, JSON.stringify({ id: rejected, balance: 9001.50 }));
+    expect(repeated.status, running.output()).toBe(409);
+    const repeatedText = await repeated.text();
+    expect(JSON.parse(repeatedText)).toEqual(conflict);
+    expect(repeatedText).not.toContain("9001");
+    expect((await fetch(`${running.baseUrl}/wallets/${rejected}`)).status, running.output()).toBe(404);
+
+    for (const method of ["PUT", "PATCH"] as const) {
+      const response = await sendWallet(running, method, other, JSON.stringify({ balance: 9001.5 }));
+      expect(response.status, `${method}\n${running.output()}`).toBe(409);
+      expect(await response.json(), method).toEqual(conflict);
+    }
+    expect(await (await fetch(`${running.baseUrl}/wallets/${other}`)).json()).toEqual({ id: other, balance: 9002.5 });
+
+    // Keeping its own balance is not a conflict, and an unknown wallet is a 404 before any conflict.
+    for (const method of ["PUT", "PATCH"] as const) {
+      const response = await sendWallet(running, method, holder, JSON.stringify({ balance: 9001.5 }));
+      expect(response.status, `${method} own\n${running.output()}`).toBe(200);
+      expect(await response.json(), method).toEqual({ id: holder, balance: 9001.5 });
+    }
+    const unknown = await sendWallet(running, "PUT", randomUUID(), JSON.stringify({ balance: 9001.5 }));
+    expect(unknown.status, running.output()).toBe(404);
+    await unknown.text();
+
+    // The delete is physical, so the balance is free again.
+    expect((await sendWallet(running, "DELETE", holder)).status, running.output()).toBe(204);
+    const taken = await postWallet(running, JSON.stringify({ id: reused, balance: 9001.5 }));
+    expect(taken.status, running.output()).toBe(201);
+    await taken.text();
   }, 30_000);
 
   it("pages the wallets in creation order inside the documented envelope", async ({ skip }) => {
@@ -449,31 +511,30 @@ describe(".NET generated project smoke test", () => {
     expect(await pageOf(running, `${PAIR_FILTER}&page=2&size=1`)).toEqual({ items: [], page: 2, size: 1, totalItems: 2, totalPages: 2 });
   }, 30_000);
 
-  it("sorts the wallets by balance and identifier, keeps creation order for ties and composes with filtering and paging", async ({ skip }) => {
+  it("sorts the wallets by balance and identifier and composes with filtering and paging", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }
     const running = server as GeneratedServer;
-    const [low, high, tied] = [randomUUID(), randomUUID(), randomUUID()];
-    // The first and the third wallet have the same balance, so only creation order tells them apart.
-    for (const [id, balance] of [[low, 7101.25], [high, 7103.5], [tied, 7101.25]] as const) {
+    // The balance is unique (ADR-114), so no two wallets tie on it; the creation order is told apart by the identifier sort.
+    const [low, high, middle] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [id, balance] of [[low, 7101.25], [high, 7103.5], [middle, 7102.5]] as const) {
       const created = await postWallet(running, JSON.stringify({ id, balance }));
       expect(created.status, running.output()).toBe(201);
       await created.text();
     }
-    const scope = "filter=balance:in:7101.25,7103.5";
+    const scope = "filter=balance:in:7101.25,7102.5,7103.5";
     const idsOf = async (query: string): Promise<readonly string[]> =>
       (await pageOf(running, `${scope}&${query}`)).items.map((item) => item.id);
-    const byId = [low, tied].sort();
 
-    expect(await idsOf("")).toEqual([low, high, tied]);
-    expect(await idsOf("sort=balance:asc")).toEqual([low, tied, high]);
-    expect(await idsOf("sort=balance:desc")).toEqual([high, low, tied]);
-    expect(await idsOf("sort=balance:desc&sort=id:asc")).toEqual([high, ...byId]);
-    expect(await idsOf("sort=balance:asc&sort=id:desc")).toEqual([...byId.reverse(), high]);
-    expect(await idsOf("sort=balance:asc&sort=balance:desc")).toEqual([low, tied, high]);
+    expect(await idsOf("")).toEqual([low, high, middle]);
+    expect(await idsOf("sort=balance:asc")).toEqual([low, middle, high]);
+    expect(await idsOf("sort=balance:desc")).toEqual([high, middle, low]);
+    expect(await idsOf("sort=balance:desc&sort=id:asc")).toEqual([high, middle, low]);
+    expect(await idsOf("sort=id:asc")).toEqual([low, high, middle].sort());
+    expect(await idsOf("sort=balance:asc&sort=balance:desc")).toEqual([low, middle, high]);
     expect(await idsOf(`sort=id:asc&filter=id:in:${low},${high}`)).toEqual([low, high].sort());
 
     const second = await pageOf(running, `${scope}&sort=balance:desc&page=1&size=2`);
-    expect(second).toEqual({ items: [{ id: tied, balance: 7101.25 }], page: 1, size: 2, totalItems: 3, totalPages: 2 });
+    expect(second).toEqual({ items: [{ id: low, balance: 7101.25 }], page: 1, size: 2, totalItems: 3, totalPages: 2 });
     const unsorted = await pageOf(running, scope);
     const sorted = await pageOf(running, `${scope}&sort=balance:desc`);
     expect([sorted.totalItems, sorted.totalPages]).toEqual([unsorted.totalItems, unsorted.totalPages]);
@@ -606,7 +667,7 @@ describe(".NET generated project smoke test", () => {
     }
   }, 30_000);
 
-  it("picks the supported language by quality, answers an internal error in it and collapses a regional tag", async ({ skip }) => {
+  it("picks the supported language by quality, answers a conflict in it and collapses a regional tag", async ({ skip }) => {
     if (skipReason !== undefined) { skip(skipReason); return; }
     const running = server as GeneratedServer;
 
@@ -625,9 +686,16 @@ describe(".NET generated project smoke test", () => {
     await first.text();
 
     const duplicate = await postWallet(running, body, "pt");
-    expect(duplicate.status, running.output()).toBe(500);
+    expect(duplicate.status, running.output()).toBe(409);
     expect(duplicate.headers.get("content-language")).toBe("pt-BR");
-    expect(await duplicate.json()).toEqual({ code: 500, message: "Erro interno do servidor.", fields: [] });
+    expect(await duplicate.json()).toEqual({
+      code: 409,
+      message: "Recurso Wallet já existe.",
+      fields: [
+        { name: "id", message: "O valor já está em uso." },
+        { name: "balance", message: "O valor já está em uso." },
+      ],
+    });
   }, 30_000);
 
   it("falls back to English for an unsupported, malformed or absent language and never echoes the tag", async ({ skip }) => {
@@ -693,5 +761,136 @@ describe(".NET generated project smoke test", () => {
     const bare = await fetch(`${running.baseUrl}/health-check`);
     expect(bare.status, running.output()).toBe(404);
     await bare.text();
+  }, 30_000);
+});
+
+/**
+ * The same gate over the composite-unique-service example (ADR-114): a second generated
+ * project, built, tested and started, whose Product declares a unique group of balance and
+ * externalId. It proves the group over HTTP; the attribute-level checks are the wallet's.
+ */
+describe(".NET generated project smoke test, composite unique group", () => {
+  let compositeRoot: string | undefined;
+  let compositeServer: GeneratedServer | undefined;
+
+  beforeAll(async () => {
+    if (skipReason !== undefined) return;
+
+    compositeRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-composite-"));
+    await execFileAsync(
+      process.execPath,
+      [cliEntryPoint, "generate", compositeModelPath, "--profile", profileId, "--output", compositeRoot],
+      { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+    );
+
+    if (!await prepare(compositeRoot, compositeSolutionFile, COMPOSITE_TEST_COUNT)) return;
+
+    const port = await reserveEphemeralPort();
+    const directory = join(compositeRoot, bootstrapDirectory);
+    compositeServer = spawnGeneratedDotNetServer(`${compositeRootNamespace}.Bootstrap.dll`, directory, port);
+    await awaitServerReadiness(compositeServer);
+  }, 1_320_000);
+
+  afterAll(async () => {
+    await stopGeneratedNodeServer(compositeServer);
+    await removeGeneratedProject(compositeRoot);
+  }, 120_000);
+
+  async function send(
+    running: GeneratedServer,
+    method: "POST" | "PUT" | "PATCH",
+    path: string,
+    body: Record<string, unknown>,
+    acceptLanguage?: string,
+  ): Promise<Response> {
+    return await fetch(`${running.baseUrl}${path}`, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(acceptLanguage === undefined ? {} : { "accept-language": acceptLanguage }),
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it("rejects a repeated group on create, replace and partial update, accepts a partial match and keeps its own values", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = compositeServer as GeneratedServer;
+    const [holder, sameBalance, sameCode, rejected] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const conflict = {
+      code: 409,
+      message: "Product already exists.",
+      fields: [
+        { name: "balance", message: "Value is already in use." },
+        { name: "externalId", message: "Value is already in use." },
+      ],
+    };
+
+    // Repeating one member of the group is not a conflict: both members must repeat.
+    for (const body of [
+      { id: holder, balance: 10.5, externalId: "ext-a" },
+      { id: sameBalance, balance: 10.5, externalId: "ext-b" },
+      { id: sameCode, balance: 20, externalId: "ext-a" },
+    ]) {
+      const created = await send(running, "POST", "/products", body);
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+
+    const repeated = await send(running, "POST", "/products", { id: rejected, balance: 10.50, externalId: "ext-a" });
+    expect(repeated.status, running.output()).toBe(409);
+    const repeatedText = await repeated.text();
+    expect(JSON.parse(repeatedText)).toEqual(conflict);
+    expect(repeatedText).not.toContain("ext-a");
+    expect(repeatedText).not.toContain("10.5");
+    expect((await fetch(`${running.baseUrl}/products/${rejected}`)).status, running.output()).toBe(404);
+
+    const replaced = await send(running, "PUT", `/products/${sameBalance}`, { balance: 10.5, externalId: "ext-a" });
+    expect(replaced.status, running.output()).toBe(409);
+    expect(await replaced.json()).toEqual(conflict);
+    const patched = await send(running, "PATCH", `/products/${sameCode}`, { balance: 10.5 });
+    expect(patched.status, running.output()).toBe(409);
+    expect(await patched.json()).toEqual(conflict);
+
+    // Its own values, and a change that no other product holds, are accepted.
+    const own = await send(running, "PUT", `/products/${sameBalance}`, { balance: 10.5, externalId: "ext-b" });
+    expect(own.status, running.output()).toBe(200);
+    await own.text();
+    const changed = await send(running, "PATCH", `/products/${sameCode}`, { externalId: "ext-c" });
+    expect(changed.status, running.output()).toBe(200);
+    expect(await changed.json()).toEqual({ id: sameCode, balance: 20, externalId: "ext-c" });
+
+    const localized = await send(running, "POST", "/products", { id: rejected, balance: 10.5, externalId: "ext-a" }, "pt-BR");
+    expect(localized.status, running.output()).toBe(409);
+    expect(localized.headers.get("content-language")).toBe("pt-BR");
+    expect(await localized.json()).toEqual({
+      code: 409,
+      message: "Recurso Product já existe.",
+      fields: [
+        { name: "balance", message: "O valor já está em uso." },
+        { name: "externalId", message: "O valor já está em uso." },
+      ],
+    });
+  }, 30_000);
+
+  it("keeps creation order for products that tie on a balance that is not unique on its own", async ({ skip }) => {
+    if (skipReason !== undefined) { skip(skipReason); return; }
+    const running = compositeServer as GeneratedServer;
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [id, balance, externalId] of [[first, 30, "tie-a"], [second, 30, "tie-b"], [third, 31, "tie-c"]] as const) {
+      const created = await send(running, "POST", "/products", { id, balance, externalId });
+      expect(created.status, running.output()).toBe(201);
+      await created.text();
+    }
+    const scope = `filter=id:in:${first},${second},${third}`;
+    const idsOf = async (query: string): Promise<readonly string[]> => {
+      const response = await fetch(`${running.baseUrl}/products?${scope}&${query}`);
+      expect(response.status, running.output()).toBe(200);
+
+      return ((await response.json()) as { readonly items: readonly { readonly id: string }[] }).items.map((item) => item.id);
+    };
+
+    expect(await idsOf("sort=balance:asc")).toEqual([first, second, third]);
+    expect(await idsOf("sort=balance:desc")).toEqual([third, first, second]);
   }, 30_000);
 });

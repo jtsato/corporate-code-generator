@@ -97,6 +97,7 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly webApiTests: string;
   /** Namespace of the shared paging types of Core. */
   readonly commonsPaging: string;
+  readonly commonsExceptions: string;
   /** Namespace of the shared filter types of Core. */
   readonly commonsFilters: string;
   /** Namespace of the shared in-memory filter of Infra.Persistence. */
@@ -280,6 +281,61 @@ export interface DotNetEntityLocalizedTemplateModel {
   readonly pageSizeTooLargeMessage: string;
   /** The text of the unsupported-sort-field violation. */
   readonly sortFieldUnsupportedMessage: string;
+  /** The text of the conflict failure, and of each conflicting field of it. */
+  readonly alreadyExistsMessage: string;
+  readonly conflictFieldMessage: string;
+}
+
+/** One uniqueness check of the repository: a condition over `others` and `candidate`, and the fields it reports. */
+export interface DotNetUniquenessCheckTemplateModel {
+  readonly condition: string;
+  /** The C# string literals of the reported fields, comma-separated. */
+  readonly fieldsLiteral: string;
+}
+
+/** A pair of stored and candidate entities and what a write of the candidate does. */
+export interface DotNetUniquenessScenarioTemplateModel {
+  readonly methodName: string;
+  /** The entity that is stored first. */
+  readonly storedInitializers: readonly DotNetInitializerTemplateModel[];
+  /** The entity that is written next. */
+  readonly candidateInitializers: readonly DotNetInitializerTemplateModel[];
+  /** The fields the conflict reports, as C# string literals; empty for a scenario that is accepted. */
+  readonly fieldsLiteral: string;
+}
+
+/** What an HTTP duplicate sends and expects: the second request body and the 409 body in both locales. */
+export interface DotNetUniquenessHttpTestTemplateModel {
+  readonly requestBody: string;
+  /** The `fields` array of the response, in JSON. */
+  readonly fieldsJson: string;
+  readonly localizedFieldsJson: string;
+}
+
+export interface DotNetUniquenessTemplateModel {
+  /** Key and default text of the conflict, and of each conflicting field. */
+  readonly alreadyExistsMessageKey: string;
+  readonly conflictFieldMessageKey: string;
+  readonly conflictFieldMessage: string;
+  /** The model name of the identifier, reported when a create repeats it. */
+  readonly identifierField: string;
+  /** One check per unique attribute and per composite group, in declaration order. */
+  readonly checks: readonly DotNetUniquenessCheckTemplateModel[];
+  /** What a create of the sample entity twice reports: the identifier and every unique field. */
+  readonly duplicateIdentifierFieldsLiteral: string;
+  /** One scenario per unique attribute and per group: written second, it is rejected. */
+  readonly conflictTests: readonly DotNetUniquenessScenarioTemplateModel[];
+  /** Scenarios that look like a conflict and are accepted: a partial group match and absent values. */
+  readonly acceptTests: readonly DotNetUniquenessScenarioTemplateModel[];
+  /** One test when the entity has a check: replacing the sample entity with its own values is accepted. At most one. */
+  readonly ownValueTests: readonly { readonly methodName: string }[];
+  /** One test when the entity has a check: the first conflict scenario written as an update. At most one. */
+  readonly updateConflictTests: readonly DotNetUniquenessScenarioTemplateModel[];
+  /** One test when the entity has a check: the first conflict scenario over HTTP. At most one. */
+  readonly httpConflictTests: readonly DotNetUniquenessHttpTestTemplateModel[];
+  /** The expectation of a repeated sample body over HTTP. */
+  readonly httpDuplicateFieldsJson: string;
+  readonly httpDuplicateLocalizedFieldsJson: string;
 }
 
 /** A key and its default text; never a value from a request. */
@@ -457,6 +513,7 @@ export interface DotNetEntityTemplateModel {
   };
   /** Message of the failure reported when the identifier is already stored. */
   readonly alreadyExistsMessage: string;
+  readonly uniqueness: DotNetUniquenessTemplateModel;
   readonly page: DotNetPageTemplateModel;
   readonly web: DotNetEntityWebTemplateModel;
 }
@@ -467,6 +524,7 @@ export interface DotNetCoreNamespacesTemplateModel {
   readonly paging: string;
   readonly filters: string;
   readonly unitTestPaging: string;
+  readonly unitTestExceptions: string;
 }
 
 export interface DotNetCoreTemplateModel {
@@ -559,6 +617,10 @@ export interface DotNetLocalizationTemplateModel {
   readonly sampleText: string;
   /** What the 500 response says in the test locale. */
   readonly testInternalServerErrorMessage: string;
+  /** The key of a conflicting field, its default text and its text in the test locale. */
+  readonly conflictFieldKey: string;
+  readonly conflictFieldMessage: string;
+  readonly testConflictFieldMessage: string;
 }
 
 export interface DotNetWebApiTemplateModel {
@@ -623,6 +685,20 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly updatedBody: string;
   /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
   readonly samplePageBody: string;
+  readonly duplicateTestName: string;
+  /** The 409 body of the sample entity created twice, in the default locale and in the test locale. */
+  readonly duplicateBody: string;
+  readonly duplicateLocalizedBody: string;
+  /** The locale tag the localized body is requested in. */
+  readonly localeTag: string;
+  /** One test when the entity has a uniqueness check: another entity that repeats a unique value is rejected. At most one. */
+  readonly uniqueConflictTests: readonly DotNetBootstrapUniqueConflictTestTemplateModel[];
+}
+
+export interface DotNetBootstrapUniqueConflictTestTemplateModel {
+  readonly methodName: string;
+  readonly requestBody: string;
+  readonly responseBody: string;
 }
 
 export interface DotNetBootstrapTemplateModel {

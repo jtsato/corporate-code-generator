@@ -104,6 +104,42 @@ public sealed class CompositionRootTests
         Assert.Equal(404, (int)missing.StatusCode);
     }
 
+    [Fact]
+    public async Task RejectsWalletThatRepeatsAnIdentifier()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
+        using var duplicate = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
+        using var localizedRequest = new HttpRequestMessage(HttpMethod.Post, "/wallets")
+        {
+            Content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"),
+        };
+        localizedRequest.Headers.TryAddWithoutValidation("Accept-Language", "pt-BR");
+        using var localized = await client.SendAsync(localizedRequest, cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(409, (int)duplicate.StatusCode);
+        Assert.Equal("""{"code":409,"message":"Wallet already exists.","fields":[{"name":"id","message":"Value is already in use."},{"name":"balance","message":"Value is already in use."}]}""", await duplicate.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(409, (int)localized.StatusCode);
+        Assert.Equal("""{"code":409,"message":"Recurso Wallet já existe.","fields":[{"name":"id","message":"O valor já está em uso."},{"name":"balance","message":"O valor já está em uso."}]}""", await localized.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task RejectsWalletThatRepeatsAUniqueValue()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
+        using var rejected = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000002","balance":1.5}""", null, "application/json"), cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(409, (int)rejected.StatusCode);
+        Assert.Equal("""{"code":409,"message":"Wallet already exists.","fields":[{"name":"balance","message":"Value is already in use."}]}""", await rejected.Content.ReadAsStringAsync(cancellationToken));
+    }
+
     private static void AssertSingleton<TService, TImplementation>(IServiceProvider first, IServiceProvider second)
         where TService : class
     {

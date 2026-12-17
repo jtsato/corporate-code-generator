@@ -19,7 +19,8 @@ public static class {{ names.endpoints }}
 
         group.MapPost(string.Empty, CreateAsync)
             .WithName("{{ web.createOperationName }}")
-            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest);
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapGet(string.Empty, GetPageAsync)
             .WithName("{{ web.getPageOperationName }}")
@@ -33,12 +34,14 @@ public static class {{ names.endpoints }}
         group.MapPut("/{id}", UpdateAsync)
             .WithName("{{ web.updateOperationName }}")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
-            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapPatch("/{id}", PatchAsync)
             .WithName("{{ web.patchOperationName }}")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
-            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound)
+            .Produces<ResponseStatus>(StatusCodes.Status409Conflict);
 
         group.MapDelete("/{id}", DeleteAsync)
             .WithName("{{ web.deleteOperationName }}")

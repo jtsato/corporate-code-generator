@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Filters;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Paging;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters;
@@ -11,6 +12,9 @@ public sealed class WalletRepository
 {
     private readonly ConcurrentDictionary<Guid, Slot> slots = new();
 
+    // Every write takes this gate, so the uniqueness check and the write happen together (ADR-114).
+    private readonly object gate = new();
+
     private long sequence;
 
     public Task<WalletEntity> AddAsync(WalletEntity entity, CancellationToken cancellationToken)
@@ -20,9 +24,16 @@ public sealed class WalletRepository
             return Task.FromCanceled<WalletEntity>(cancellationToken);
         }
 
-        if (!slots.TryAdd(entity.Id, new Slot(Interlocked.Increment(ref sequence), entity)))
+        lock (gate)
         {
-            return Task.FromException<WalletEntity>(new InvalidOperationException("Wallet already exists."));
+            var violations = ConflictsOf(entity, replacing: false);
+
+            if (violations.Count > 0)
+            {
+                return Task.FromException<WalletEntity>(Conflict(violations));
+            }
+
+            slots[entity.Id] = new Slot(Interlocked.Increment(ref sequence), entity);
         }
 
         return Task.FromResult(entity);
@@ -35,18 +46,25 @@ public sealed class WalletRepository
             return Task.FromCanceled<WalletEntity?>(cancellationToken);
         }
 
-        var id = entity.Id;
-
-        // The slot keeps its sequence, so an update never moves the entity in the page order.
-        while (slots.TryGetValue(id, out var current))
+        lock (gate)
         {
-            if (slots.TryUpdate(id, current with { Entity = entity }, current))
+            if (!slots.TryGetValue(entity.Id, out var current))
             {
-                return Task.FromResult<WalletEntity?>(entity);
+                return Task.FromResult<WalletEntity?>(null);
             }
-        }
 
-        return Task.FromResult<WalletEntity?>(null);
+            var violations = ConflictsOf(entity, replacing: true);
+
+            if (violations.Count > 0)
+            {
+                return Task.FromException<WalletEntity?>(Conflict(violations));
+            }
+
+            // The slot keeps its sequence, so an update never moves the entity in the page order.
+            slots[entity.Id] = current with { Entity = entity };
+
+            return Task.FromResult<WalletEntity?>(entity);
+        }
     }
 
     public Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken)
@@ -56,7 +74,10 @@ public sealed class WalletRepository
             return Task.FromCanceled<bool>(cancellationToken);
         }
 
-        return Task.FromResult(slots.TryRemove(id, out _));
+        lock (gate)
+        {
+            return Task.FromResult(slots.TryRemove(id, out _));
+        }
     }
 
     public Task<WalletEntity?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
@@ -118,6 +139,41 @@ public sealed class WalletRepository
         }
 
         return 0;
+    }
+
+    // The candidate is compared with every other stored entity; a replacement leaves its own entry out.
+    private List<FieldViolation> ConflictsOf(WalletEntity candidate, bool replacing)
+    {
+        var others = slots.Values
+            .Select(slot => slot.Entity)
+            .Where(other => !replacing || other.Id != candidate.Id)
+            .ToList();
+        var violations = new List<FieldViolation>();
+
+        if (others.Any(other => other.Id == candidate.Id))
+        {
+            Report(violations, "id");
+        }
+
+        if (others.Any(other => other.Balance == candidate.Balance))
+        {
+            Report(violations, "balance");
+        }
+
+        return violations;
+    }
+
+    private static void Report(List<FieldViolation> violations, params string[] fields)
+    {
+        foreach (var field in fields.Where(field => violations.TrueForAll(violation => violation.Field != field)))
+        {
+            violations.Add(new FieldViolation(field, "common.conflict.value.duplicate", "Value is already in use."));
+        }
+    }
+
+    private static ConflictException Conflict(List<FieldViolation> violations)
+    {
+        return new ConflictException("wallet.already-exists", "Wallet already exists.", violations);
     }
 
     private static object? ValueOf(WalletEntity entity, string field)

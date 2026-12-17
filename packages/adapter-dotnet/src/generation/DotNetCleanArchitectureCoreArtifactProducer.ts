@@ -25,6 +25,7 @@ const SHARED_CORE_TEMPLATE_IDS: readonly string[] = [
 
 /** The shared UnitTest.Core files, in producer order. */
 const SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
+  "core-conflict-exception-test",
   "core-page-request-test",
   "core-page-result-test",
 ];
@@ -116,6 +117,7 @@ export class DotNetCleanArchitectureCoreArtifactProducer
       { templateId: "core-field-violation", model: commonsModel, outputVariables: {} },
       { templateId: "core-validation-exception", model: commonsModel, outputVariables: {} },
       { templateId: "core-not-found-exception", model: commonsModel, outputVariables: {} },
+      { templateId: "core-conflict-exception", model: commonsModel, outputVariables: {} },
       ...sharedInvocations(SHARED_CORE_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_CORE_FILES),
       {

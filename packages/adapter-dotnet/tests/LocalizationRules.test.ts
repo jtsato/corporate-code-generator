@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { alreadyExistsMessage } from "../src/rules/PersistenceMessageRules.js";
 import { notFoundDefaultMessage, requiredDefaultMessage } from "../src/rules/CoreMessageRules.js";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   catalogOf,
   commonMessages,
+  alreadyExistsText,
   notFoundText,
   requiredText,
 } from "../src/rules/LocalizationRules.js";
@@ -25,6 +27,7 @@ const LEDGER: LocalizationEntity = {
 };
 
 const PORTUGUESE_COMMON: readonly (readonly [string, string])[] = [
+  ["common.conflict.value.duplicate", "O valor já está em uso."],
   ["common.error.internal-server-error", "Erro interno do servidor."],
   ["common.error.invalid-request", "Requisição inválida."],
   ["common.error.invalid-value", "Valor inválido."],
@@ -48,6 +51,7 @@ const PORTUGUESE_COMMON: readonly (readonly [string, string])[] = [
 ];
 
 const ENGLISH_COMMON: readonly (readonly [string, string])[] = [
+  ["common.conflict.value.duplicate", "Value is already in use."],
   ["common.error.internal-server-error", "Internal server error."],
   ["common.error.invalid-request", "Invalid request."],
   ["common.error.invalid-value", "Invalid value."],
@@ -97,38 +101,45 @@ describe("LocalizationRules", () => {
   it("makes the English text the default message of the rule for every entity-specific key", () => {
     expect(requiredText("en", "PostedAt")).toBe(requiredDefaultMessage("PostedAt"));
     expect(notFoundText("en", "Ledger")).toBe(notFoundDefaultMessage("Ledger"));
+    expect(alreadyExistsText("pt-BR", "Wallet")).toBe("Recurso Wallet já existe.");
+    expect(alreadyExistsText("en", "Wallet")).toBe(alreadyExistsMessage("Wallet"));
   });
 
   it("rejects a locale that is not supported", () => {
     expect(() => requiredText("fr", "Balance")).toThrow("Unsupported locale: fr");
     expect(() => notFoundText("fr", "Wallet")).toThrow("Unsupported locale: fr");
+    expect(() => alreadyExistsText("fr", "Wallet")).toThrow("Unsupported locale: fr");
     expect(() => commonMessages("fr")).toThrow("Unsupported locale: fr");
     expect(() => catalogOf("fr", [])).toThrow("Unsupported locale: fr");
   });
 
-  it("lists the common keys, then every entity in model order with its required attributes in attribute order and its not-found message last", () => {
+  it("lists the common keys, then every entity in model order with its required attributes in attribute order then its not-found and already-exists messages", () => {
     const catalog = catalogOf("pt-BR", [WALLET, LEDGER]);
 
     expect(entries(catalog)).toEqual([
       ...PORTUGUESE_COMMON,
       ["wallet.balance.required", "O campo Balance é obrigatório."],
       ["wallet.not-found", "Recurso Wallet não encontrado."],
+      ["wallet.already-exists", "Recurso Wallet já existe."],
       ["ledger.postedAt.required", "O campo PostedAt é obrigatório."],
       ["ledger.amount.required", "O campo Amount é obrigatório."],
       ["ledger.not-found", "Recurso Ledger não encontrado."],
+      ["ledger.already-exists", "Recurso Ledger já existe."],
     ]);
     expect(entries(catalogOf("en", [LEDGER]))).toEqual([
       ...ENGLISH_COMMON,
       ["ledger.postedAt.required", "PostedAt is required."],
       ["ledger.amount.required", "Amount is required."],
       ["ledger.not-found", "Ledger was not found."],
+      ["ledger.already-exists", "Ledger already exists."],
     ]);
   });
 
-  it("contributes only the not-found message for an identifier-only entity and nothing for no entity", () => {
-    expect(catalogOf("en", [{ typeName: "Marker", requiredAttributes: [] }]).map(({ key }) => key).slice(-2)).toEqual([
+  it("contributes only the not-found and already-exists messages for an identifier-only entity and nothing for no entity", () => {
+    expect(catalogOf("en", [{ typeName: "Marker", requiredAttributes: [] }]).map(({ key }) => key).slice(-3)).toEqual([
       "common.sort.field.unsupported",
       "marker.not-found",
+      "marker.already-exists",
     ]);
     expect(catalogOf("en", [])).toEqual(commonMessages("en"));
   });
