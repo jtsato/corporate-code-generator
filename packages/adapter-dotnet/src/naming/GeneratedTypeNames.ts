@@ -10,15 +10,24 @@ export interface EntityTypeNames {
   readonly patchCommandValidator: string;
   readonly deleteCommand: string;
   readonly deleteCommandValidator: string;
+  readonly restoreCommand: string;
+  readonly restoreCommandValidator: string;
   readonly getByIdQuery: string;
   readonly getByIdQueryValidator: string;
   readonly getPageQuery: string;
   readonly getPageQueryValidator: string;
+  readonly getDeletedByIdQuery: string;
+  readonly getDeletedByIdQueryValidator: string;
+  readonly getDeletedPageQuery: string;
+  readonly getDeletedPageQueryValidator: string;
   readonly createGateway: string;
   readonly getByIdGateway: string;
   readonly getPageGateway: string;
   readonly updateGateway: string;
   readonly deleteGateway: string;
+  readonly restoreGateway: string;
+  readonly getDeletedByIdGateway: string;
+  readonly getDeletedPageGateway: string;
   readonly createUseCaseInterface: string;
   readonly createUseCase: string;
   readonly getByIdUseCaseInterface: string;
@@ -31,6 +40,12 @@ export interface EntityTypeNames {
   readonly patchUseCase: string;
   readonly deleteUseCaseInterface: string;
   readonly deleteUseCase: string;
+  readonly restoreUseCaseInterface: string;
+  readonly restoreUseCase: string;
+  readonly getDeletedByIdUseCaseInterface: string;
+  readonly getDeletedByIdUseCase: string;
+  readonly getDeletedPageUseCaseInterface: string;
+  readonly getDeletedPageUseCase: string;
   readonly persistenceEntity: string;
   readonly mapper: string;
   readonly repository: string;
@@ -39,11 +54,16 @@ export interface EntityTypeNames {
   readonly getPageProvider: string;
   readonly updateProvider: string;
   readonly deleteProvider: string;
+  readonly restoreProvider: string;
+  readonly getDeletedByIdProvider: string;
+  readonly getDeletedPageProvider: string;
   readonly createRequest: string;
   readonly updateRequest: string;
   readonly patchRequest: string;
   readonly response: string;
   readonly pageResponse: string;
+  readonly tombstoneResponse: string;
+  readonly tombstonePageResponse: string;
   readonly presenter: string;
   readonly endpoints: string;
 }
@@ -65,15 +85,24 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     patchCommandValidator: `Patch${typeName}CommandValidator`,
     deleteCommand: `Delete${typeName}Command`,
     deleteCommandValidator: `Delete${typeName}CommandValidator`,
+    restoreCommand: `Restore${typeName}Command`,
+    restoreCommandValidator: `Restore${typeName}CommandValidator`,
     getByIdQuery: `Get${typeName}ByIdQuery`,
     getByIdQueryValidator: `Get${typeName}ByIdQueryValidator`,
     getPageQuery: `Get${typeName}PageQuery`,
     getPageQueryValidator: `Get${typeName}PageQueryValidator`,
+    getDeletedByIdQuery: `GetDeleted${typeName}ByIdQuery`,
+    getDeletedByIdQueryValidator: `GetDeleted${typeName}ByIdQueryValidator`,
+    getDeletedPageQuery: `GetDeleted${typeName}PageQuery`,
+    getDeletedPageQueryValidator: `GetDeleted${typeName}PageQueryValidator`,
     createGateway: `ICreate${typeName}Gateway`,
     getByIdGateway: `IGet${typeName}ByIdGateway`,
     getPageGateway: `IGet${typeName}PageGateway`,
     updateGateway: `IUpdate${typeName}Gateway`,
     deleteGateway: `IDelete${typeName}Gateway`,
+    restoreGateway: `IRestore${typeName}Gateway`,
+    getDeletedByIdGateway: `IGetDeleted${typeName}ByIdGateway`,
+    getDeletedPageGateway: `IGetDeleted${typeName}PageGateway`,
     createUseCaseInterface: `ICreate${typeName}UseCase`,
     createUseCase: `Create${typeName}UseCase`,
     getByIdUseCaseInterface: `IGet${typeName}ByIdUseCase`,
@@ -86,6 +115,12 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     patchUseCase: `Patch${typeName}UseCase`,
     deleteUseCaseInterface: `IDelete${typeName}UseCase`,
     deleteUseCase: `Delete${typeName}UseCase`,
+    restoreUseCaseInterface: `IRestore${typeName}UseCase`,
+    restoreUseCase: `Restore${typeName}UseCase`,
+    getDeletedByIdUseCaseInterface: `IGetDeleted${typeName}ByIdUseCase`,
+    getDeletedByIdUseCase: `GetDeleted${typeName}ByIdUseCase`,
+    getDeletedPageUseCaseInterface: `IGetDeleted${typeName}PageUseCase`,
+    getDeletedPageUseCase: `GetDeleted${typeName}PageUseCase`,
     persistenceEntity: `${typeName}Entity`,
     mapper: `${typeName}Mapper`,
     repository: `${typeName}Repository`,
@@ -94,11 +129,16 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     getPageProvider: `Get${typeName}PageProvider`,
     updateProvider: `Update${typeName}Provider`,
     deleteProvider: `Delete${typeName}Provider`,
+    restoreProvider: `Restore${typeName}Provider`,
+    getDeletedByIdProvider: `GetDeleted${typeName}ByIdProvider`,
+    getDeletedPageProvider: `GetDeleted${typeName}PageProvider`,
     createRequest: `Create${typeName}Request`,
     updateRequest: `Update${typeName}Request`,
     patchRequest: `Patch${typeName}Request`,
     response: `${typeName}Response`,
     pageResponse: `${typeName}PageResponse`,
+    tombstoneResponse: `${typeName}TombstoneResponse`,
+    tombstonePageResponse: `${typeName}TombstonePageResponse`,
     presenter: `${typeName}Presenter`,
     endpoints: `${typeName}Endpoints`,
   };
@@ -123,15 +163,24 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
     { name: names.patchCommandValidator, location: `${core}.Commands` },
     { name: names.deleteCommand, location: `${core}.Commands` },
     { name: names.deleteCommandValidator, location: `${core}.Commands` },
+    { name: names.restoreCommand, location: `${core}.Commands` },
+    { name: names.restoreCommandValidator, location: `${core}.Commands` },
     { name: names.getByIdQuery, location: `${core}.Queries` },
     { name: names.getByIdQueryValidator, location: `${core}.Queries` },
     { name: names.getPageQuery, location: `${core}.Queries` },
     { name: names.getPageQueryValidator, location: `${core}.Queries` },
+    { name: names.getDeletedByIdQuery, location: `${core}.Queries` },
+    { name: names.getDeletedByIdQueryValidator, location: `${core}.Queries` },
+    { name: names.getDeletedPageQuery, location: `${core}.Queries` },
+    { name: names.getDeletedPageQueryValidator, location: `${core}.Queries` },
     { name: names.createGateway, location: `${core}.Gateways` },
     { name: names.getByIdGateway, location: `${core}.Gateways` },
     { name: names.getPageGateway, location: `${core}.Gateways` },
     { name: names.updateGateway, location: `${core}.Gateways` },
     { name: names.deleteGateway, location: `${core}.Gateways` },
+    { name: names.restoreGateway, location: `${core}.Gateways` },
+    { name: names.getDeletedByIdGateway, location: `${core}.Gateways` },
+    { name: names.getDeletedPageGateway, location: `${core}.Gateways` },
     { name: names.createUseCaseInterface, location: `${core}.UseCases` },
     { name: names.createUseCase, location: `${core}.UseCases` },
     { name: names.getByIdUseCaseInterface, location: `${core}.UseCases` },
@@ -144,6 +193,12 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
     { name: names.patchUseCase, location: `${core}.UseCases` },
     { name: names.deleteUseCaseInterface, location: `${core}.UseCases` },
     { name: names.deleteUseCase, location: `${core}.UseCases` },
+    { name: names.restoreUseCaseInterface, location: `${core}.UseCases` },
+    { name: names.restoreUseCase, location: `${core}.UseCases` },
+    { name: names.getDeletedByIdUseCaseInterface, location: `${core}.UseCases` },
+    { name: names.getDeletedByIdUseCase, location: `${core}.UseCases` },
+    { name: names.getDeletedPageUseCaseInterface, location: `${core}.UseCases` },
+    { name: names.getDeletedPageUseCase, location: `${core}.UseCases` },
     { name: names.persistenceEntity, location: `${infra}.Models` },
     { name: names.mapper, location: `${infra}.Mappers` },
     { name: names.repository, location: `${infra}.Repositories` },
@@ -152,11 +207,16 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
     { name: names.getPageProvider, location: `${infra}.Providers` },
     { name: names.updateProvider, location: `${infra}.Providers` },
     { name: names.deleteProvider, location: `${infra}.Providers` },
+    { name: names.restoreProvider, location: `${infra}.Providers` },
+    { name: names.getDeletedByIdProvider, location: `${infra}.Providers` },
+    { name: names.getDeletedPageProvider, location: `${infra}.Providers` },
     { name: names.createRequest, location: `${webApi}.Models` },
     { name: names.updateRequest, location: `${webApi}.Models` },
     { name: names.patchRequest, location: `${webApi}.Models` },
     { name: names.response, location: `${webApi}.Models` },
     { name: names.pageResponse, location: `${webApi}.Models` },
+    { name: names.tombstoneResponse, location: `${webApi}.Models` },
+    { name: names.tombstonePageResponse, location: `${webApi}.Models` },
     { name: names.presenter, location: `${webApi}.Presenters` },
     { name: names.endpoints, location: `${webApi}.EntryPoints` },
   ];

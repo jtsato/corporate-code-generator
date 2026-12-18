@@ -54,6 +54,8 @@ const ENTITY_WEB_API_FILES: EntityFiles = [
   ["web-api-presenter", (entity) => entity.names.presenter],
   ["web-api-endpoints", (entity) => entity.names.endpoints],
   ["web-api-page-response", (entity) => entity.names.pageResponse],
+  ["web-api-tombstone-response", (entity) => entity.names.tombstoneResponse],
+  ["web-api-tombstone-page-response", (entity) => entity.names.tombstonePageResponse],
 ];
 
 /** The IntegrationTest.EntryPoint.WebApi files of one entity, in producer order. */

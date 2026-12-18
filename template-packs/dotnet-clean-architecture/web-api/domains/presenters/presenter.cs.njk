@@ -75,6 +75,22 @@ internal static class {{ names.presenter }}
         };
     }
 
+    public static {{ names.restoreCommand }} ToRestoreCommand(string id)
+    {
+        return new {{ names.restoreCommand }}
+        {
+            {{ identifier.name }} = ParseIdentifier(id),
+        };
+    }
+
+    public static {{ names.getDeletedByIdQuery }} ToDeletedByIdQuery(string id)
+    {
+        return new {{ names.getDeletedByIdQuery }}
+        {
+            {{ identifier.name }} = ParseIdentifier(id),
+        };
+    }
+
     public static {{ names.getPageQuery }} ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
         var violations = new List<FieldViolation>();
@@ -97,6 +113,18 @@ internal static class {{ names.presenter }}
         };
     }
 
+    public static {{ names.getDeletedPageQuery }} ToDeletedPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
+    {
+        var query = ToPageQuery(page, size, filter, sort);
+        return new {{ names.getDeletedPageQuery }}
+        {
+            Page = query.Page,
+            Size = query.Size,
+            Filter = query.Filter,
+            Sort = query.Sort,
+        };
+    }
+
     public static {{ names.response }} ToResponse({{ typeName }} model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -116,6 +144,33 @@ internal static class {{ names.presenter }}
         return new {{ names.pageResponse }}
         {
             Items = [.. result.Items.Select(ToResponse)],
+            Page = result.Page,
+            Size = result.Size,
+            TotalItems = result.TotalItems,
+            TotalPages = result.TotalPages,
+        };
+    }
+
+    public static {{ names.tombstoneResponse }} ToTombstoneResponse({{ typeName }}Tombstone model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return new {{ names.tombstoneResponse }}
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toResponseValue }},
+{%- endfor %}
+            DeletedAt = model.DeletedAt,
+        };
+    }
+
+    public static {{ names.tombstonePageResponse }} ToTombstonePageResponse(PageResult<{{ typeName }}Tombstone> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new {{ names.tombstonePageResponse }}
+        {
+            Items = [.. result.Items.Select(ToTombstoneResponse)],
             Page = result.Page,
             Size = result.Size,
             TotalItems = result.TotalItems,

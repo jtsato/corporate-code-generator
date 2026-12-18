@@ -52,10 +52,13 @@ The generated persistence adapter is in memory and needs no external service.
 | --- | --- | --- | --- |
 | `GetWalletPage` | `GET` | `/wallets` | List, filter, sort and page records |
 | `GetWalletById` | `GET` | `/wallets/{id}` | Read one record |
+| `GetDeletedWalletPage` | `GET` | `/wallets/deleted` | List, filter, sort and page tombstones |
+| `GetDeletedWalletById` | `GET` | `/wallets/deleted/{id}` | Read one tombstone |
 | `CreateWallet` | `POST` | `/wallets` | Create a record |
 | `UpdateWallet` | `PUT` | `/wallets/{id}` | Replace a record |
 | `PatchWallet` | `PATCH` | `/wallets/{id}` | Partially update a record |
 | `DeleteWallet` | `DELETE` | `/wallets/{id}` | Delete a record |
+| `RestoreWallet` | `POST` | `/wallets/{id}/restore` | Restore a tombstone |
 
 ### Collection contract
 

@@ -48,7 +48,7 @@ public sealed class WalletRepository
 
         lock (gate)
         {
-            if (!slots.TryGetValue(entity.Id, out var current))
+            if (!slots.TryGetValue(entity.Id, out var current) || current.Entity.DeletedAt is not null)
             {
                 return Task.FromResult<WalletEntity?>(null);
             }
@@ -67,7 +67,7 @@ public sealed class WalletRepository
         }
     }
 
-    public Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken)
+    public Task<bool> SoftDeleteAsync(Guid id, DateTimeOffset deletedAt, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -76,7 +76,45 @@ public sealed class WalletRepository
 
         lock (gate)
         {
-            return Task.FromResult(slots.TryRemove(id, out _));
+            if (!slots.TryGetValue(id, out var current) || current.Entity.DeletedAt is not null)
+            {
+                return Task.FromResult(false);
+            }
+
+            current.Entity.DeletedAt = deletedAt;
+            current.Entity.DeletionScope = id.ToString();
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> RestoreAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<bool>(cancellationToken);
+        }
+
+        lock (gate)
+        {
+            if (!slots.TryGetValue(id, out var current))
+            {
+                return Task.FromResult(false);
+            }
+
+            if (current.Entity.DeletedAt is null)
+            {
+                return Task.FromException<bool>(Conflict([new FieldViolation("id", "common.conflict.value.duplicate", "Value is already in use.")]));
+            }
+
+            var violations = ConflictsOf(current.Entity, replacing: true);
+            if (violations.Count > 0)
+            {
+                return Task.FromException<bool>(Conflict(violations));
+            }
+
+            current.Entity.DeletedAt = null;
+            current.Entity.DeletionScope = "ACTIVE";
+            return Task.FromResult(true);
         }
     }
 
@@ -87,7 +125,17 @@ public sealed class WalletRepository
             return Task.FromCanceled<WalletEntity?>(cancellationToken);
         }
 
-        return Task.FromResult(slots.TryGetValue(id, out var slot) ? slot.Entity : null);
+        return Task.FromResult(slots.TryGetValue(id, out var slot) && slot.Entity.DeletedAt is null ? slot.Entity : null);
+    }
+
+    public Task<WalletEntity?> FindDeletedByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<WalletEntity?>(cancellationToken);
+        }
+
+        return Task.FromResult(slots.TryGetValue(id, out var slot) && slot.Entity.DeletedAt is not null ? slot.Entity : null);
     }
 
     public Task<PageResult<WalletEntity>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
@@ -103,6 +151,30 @@ public sealed class WalletRepository
         var matches = slots.Values
             .OrderBy(slot => slot.Sequence)
             .Select(slot => slot.Entity)
+            .Where(entity => entity.DeletedAt is null)
+            .Where(entity => filter.Conditions.All(condition => InMemoryFilter.Matches(condition, ValueOf(entity, condition.Field))))
+            .ToList();
+        IReadOnlyList<WalletEntity> items = page.Offset >= matches.Count
+            ? []
+            : [.. Sorted(matches, page.Sort).Skip((int)page.Offset).Take(page.Size)];
+
+        return Task.FromResult(new PageResult<WalletEntity>(items, page.Page, page.Size, matches.Count));
+    }
+
+    public Task<PageResult<WalletEntity>> FindDeletedPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<PageResult<WalletEntity>>(cancellationToken);
+        }
+
+        var matches = slots.Values
+            .OrderBy(slot => slot.Sequence)
+            .Select(slot => slot.Entity)
+            .Where(entity => entity.DeletedAt is not null)
             .Where(entity => filter.Conditions.All(condition => InMemoryFilter.Matches(condition, ValueOf(entity, condition.Field))))
             .ToList();
         IReadOnlyList<WalletEntity> items = page.Offset >= matches.Count
@@ -148,6 +220,7 @@ public sealed class WalletRepository
             .Select(slot => slot.Entity)
             .Where(other => !replacing || other.Id != candidate.Id)
             .ToList();
+        var activeOthers = others.Where(other => other.DeletedAt is null).ToList();
         var violations = new List<FieldViolation>();
 
         if (others.Any(other => other.Id == candidate.Id))
@@ -155,7 +228,7 @@ public sealed class WalletRepository
             Report(violations, "id");
         }
 
-        if (others.Any(other => other.Balance == candidate.Balance))
+        if (activeOthers.Any(other => other.Balance == candidate.Balance))
         {
             Report(violations, "balance");
         }

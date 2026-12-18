@@ -49,6 +49,9 @@ const ENTITY_INFRA_FILES: EntityFiles = [
   ["infra-persistence-get-page-provider", (entity) => entity.names.getPageProvider],
   ["infra-persistence-update-provider", (entity) => entity.names.updateProvider],
   ["infra-persistence-delete-provider", (entity) => entity.names.deleteProvider],
+  ["infra-persistence-restore-provider", (entity) => entity.names.restoreProvider],
+  ["infra-persistence-get-deleted-by-id-provider", (entity) => entity.names.getDeletedByIdProvider],
+  ["infra-persistence-get-deleted-page-provider", (entity) => entity.names.getDeletedPageProvider],
 ];
 
 /** The IntegrationTest.Infra.Persistence files of one entity, in producer order. */
@@ -58,6 +61,9 @@ const ENTITY_TEST_FILES: EntityFiles = [
   ["infra-persistence-get-page-provider-test", (entity) => entity.names.getPageProviderTests],
   ["infra-persistence-update-provider-test", (entity) => entity.names.updateProviderTests],
   ["infra-persistence-delete-provider-test", (entity) => entity.names.deleteProviderTests],
+  ["infra-persistence-restore-provider-test", (entity) => entity.names.restoreProviderTests],
+  ["infra-persistence-get-deleted-by-id-provider-test", (entity) => entity.names.getDeletedByIdProviderTests],
+  ["infra-persistence-get-deleted-page-provider-test", (entity) => entity.names.getDeletedPageProviderTests],
 ];
 
 export class DotNetCleanArchitectureInfraPersistenceArtifactProducer

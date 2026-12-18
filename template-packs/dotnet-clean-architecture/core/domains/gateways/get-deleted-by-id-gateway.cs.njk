@@ -1,0 +1,8 @@
+using {{ namespaces.models }};
+
+namespace {{ namespaces.gateways }};
+
+public interface {{ names.getDeletedByIdGateway }}
+{
+    Task<{{ typeName }}Tombstone?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken);
+}

@@ -129,15 +129,27 @@ export interface DotNetEntityNamesTemplateModel {
   readonly patchGatewayFake: string;
   readonly deleteCommand: string;
   readonly deleteCommandValidator: string;
+  readonly restoreCommand: string;
+  readonly restoreCommandValidator: string;
   readonly deleteGateway: string;
   readonly deleteGatewayFake: string;
+  readonly restoreGateway: string;
   readonly deleteUseCaseInterface: string;
   readonly deleteUseCase: string;
   readonly deleteUseCaseTests: string;
+  readonly restoreUseCaseInterface: string;
+  readonly restoreUseCase: string;
+  readonly restoreUseCaseTests: string;
   readonly updateProvider: string;
   readonly updateProviderTests: string;
   readonly deleteProvider: string;
   readonly deleteProviderTests: string;
+  readonly restoreProvider: string;
+  readonly restoreProviderTests: string;
+  readonly getDeletedByIdProvider: string;
+  readonly getDeletedByIdProviderTests: string;
+  readonly getDeletedPageProvider: string;
+  readonly getDeletedPageProviderTests: string;
   readonly updateRequest: string;
   readonly patchRequest: string;
   readonly updateEndpointTests: string;
@@ -147,6 +159,10 @@ export interface DotNetEntityNamesTemplateModel {
   readonly getByIdQueryValidator: string;
   readonly getPageQuery: string;
   readonly getPageQueryValidator: string;
+  readonly getDeletedByIdQuery: string;
+  readonly getDeletedByIdQueryValidator: string;
+  readonly getDeletedPageQuery: string;
+  readonly getDeletedPageQueryValidator: string;
   readonly getByIdGateway: string;
   readonly getByIdGatewayFake: string;
   readonly getByIdUseCaseInterface: string;
@@ -157,6 +173,14 @@ export interface DotNetEntityNamesTemplateModel {
   readonly getPageUseCaseInterface: string;
   readonly getPageUseCase: string;
   readonly getPageUseCaseTests: string;
+  readonly getDeletedByIdGateway: string;
+  readonly getDeletedByIdUseCaseInterface: string;
+  readonly getDeletedByIdUseCase: string;
+  readonly getDeletedByIdUseCaseTests: string;
+  readonly getDeletedPageGateway: string;
+  readonly getDeletedPageUseCaseInterface: string;
+  readonly getDeletedPageUseCase: string;
+  readonly getDeletedPageUseCaseTests: string;
   readonly persistenceEntity: string;
   readonly mapper: string;
   readonly repository: string;
@@ -169,6 +193,8 @@ export interface DotNetEntityNamesTemplateModel {
   readonly createRequest: string;
   readonly response: string;
   readonly pageResponse: string;
+  readonly tombstoneResponse: string;
+  readonly tombstonePageResponse: string;
   readonly presenter: string;
   readonly endpoints: string;
   readonly endpointGatewayFake: string;
@@ -220,9 +246,15 @@ export interface DotNetEntityWebTemplateModel {
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
   readonly getPageOperationName: string;
+  readonly getDeletedByIdOperationName: string;
+  readonly getDeletedPageOperationName: string;
+  readonly restoreOperationName: string;
   readonly updateOperationName: string;
   readonly patchOperationName: string;
   readonly deleteOperationName: string;
+  readonly deletedRoute: string;
+  readonly deletedByIdRoute: string;
+  readonly restoreRoute: string;
   readonly mapMethodName: string;
   /** Namespaces the create request imports besides the JSON serialization one; at most one. */
   readonly requestUsings: readonly string[];
@@ -240,6 +272,8 @@ export interface DotNetEntityWebTemplateModel {
   readonly sampleBody: string;
   /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
   readonly samplePageBody: string;
+  readonly sampleTombstoneBody: string;
+  readonly sampleTombstonePageBody: string;
   /** The same body with a value of the wrong type for the identifier. */
   readonly mistypedBody: string;
   /** The `fields` entries (without brackets) a request with no values is rejected with. */
@@ -681,6 +715,9 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly createOperationName: string;
   readonly getByIdOperationName: string;
   readonly getPageOperationName: string;
+  readonly getDeletedByIdOperationName: string;
+  readonly getDeletedPageOperationName: string;
+  readonly restoreOperationName: string;
   readonly updateOperationName: string;
   readonly patchOperationName: string;
   readonly deleteOperationName: string;
@@ -693,6 +730,8 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly updatedBody: string;
   /** The page of the sample entity alone, as the get-page endpoint answers with default paging. */
   readonly samplePageBody: string;
+  readonly sampleTombstoneBody: string;
+  readonly sampleTombstonePageBody: string;
   readonly duplicateTestName: string;
   /** The 409 body of the sample entity created twice, in the default locale and in the test locale. */
   readonly duplicateBody: string;

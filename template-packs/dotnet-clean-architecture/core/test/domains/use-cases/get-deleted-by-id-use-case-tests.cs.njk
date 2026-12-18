@@ -1,0 +1,32 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.getDeletedByIdUseCaseTests }}
+{
+    [Fact]
+    public async Task ReturnsTheTombstoneFromTheGateway()
+    {
+        var tombstone = new {{ typeName }}Tombstone
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+            DeletedAt = DateTimeOffset.UtcNow,
+        };
+        var gateway = new FakeGateway(tombstone);
+        var result = await new {{ names.getDeletedByIdUseCase }}(gateway).ExecuteAsync(
+            new {{ names.getDeletedByIdQuery }} { {{ identifier.name }} = {{ identifier.sampleValue }} },
+            TestContext.Current.CancellationToken);
+        Assert.Same(tombstone, result);
+    }
+
+    private sealed class FakeGateway({{ typeName }}Tombstone? result) : {{ names.getDeletedByIdGateway }}
+    {
+        public Task<{{ typeName }}Tombstone?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken) => Task.FromResult(result);
+    }
+}

@@ -1,0 +1,17 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.restoreProvider }} : {{ names.restoreGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.restoreProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken) =>
+        repository.RestoreAsync(id, cancellationToken);
+}

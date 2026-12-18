@@ -54,8 +54,8 @@ const subject = ".NET generated project smoke";
 const bootstrapDirectory = join("src", "main", "Bootstrap", "bin", "Debug", "net10.0");
 const bootstrapAssembly = `${rootNamespace}.Bootstrap.dll`;
 
-/** The whole wallet profile: Core 37, infra-persistence 44, web-api 78 and Bootstrap 8 tests. */
-const WALLET_TEST_COUNT = 167;
+/** The whole wallet profile: Core 40, infra-persistence 47, web-api 78 and Bootstrap 9 tests. */
+const WALLET_TEST_COUNT = 174;
 
 /** The composite-unique-service example (ADR-114): a second project whose Product has a unique group. */
 const compositeModelPath = "examples/composite-unique-service/model.yaml";
@@ -63,7 +63,7 @@ const compositeSolutionFile = "composite-unique-service.slnx";
 const compositeRootNamespace = "Io.Github.Jtsato.Compositeuniqueservice";
 
 /** The whole composite profile, measured on a fresh generation. */
-const COMPOSITE_TEST_COUNT = 174;
+const COMPOSITE_TEST_COUNT = 181;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -174,6 +174,14 @@ async function getPage(running: GeneratedServer, query: string): Promise<{ reado
 async function pageOf(running: GeneratedServer, query: string): Promise<PageBody> {
   const { status, text } = await getPage(running, query);
   expect(status, `${query}\n${running.output()}`).toBe(200);
+
+  return JSON.parse(text) as PageBody;
+}
+
+async function deletedPageOf(running: GeneratedServer, query?: string): Promise<PageBody> {
+  const response = await fetch(`${running.baseUrl}/wallets/deleted${query === undefined ? "" : `?${query}`}`);
+  const text = await response.text();
+  expect(response.status, `${query ?? ""}\n${running.output()}`).toBe(200);
 
   return JSON.parse(text) as PageBody;
 }
@@ -369,6 +377,14 @@ describe(".NET generated project smoke test", () => {
     const read = await fetch(`${running.baseUrl}/wallets/${removed}`);
     expect(read.status, running.output()).toBe(404);
     await read.text();
+    const tombstone = await fetch(`${running.baseUrl}/wallets/deleted/${removed}`);
+    expect(tombstone.status, running.output()).toBe(200);
+    const tombstoneBody = (await tombstone.json()) as { id: string; balance: number; deletedAt: string };
+    expect(tombstoneBody.id).toBe(removed);
+    expect(tombstoneBody.balance).toBe(8102.5);
+    expect(tombstoneBody.deletedAt).toMatch(/T/);
+    const deletedPage = await deletedPageOf(running, `filter=id:eq:${removed}`);
+    expect(deletedPage.totalItems).toBe(1);
     const repeated = await sendWallet(running, "DELETE", removed);
     expect(repeated.status, running.output()).toBe(404);
     expect(await repeated.json()).toEqual({ code: 404, message: "Wallet was not found.", fields: [] });
@@ -380,6 +396,13 @@ describe(".NET generated project smoke test", () => {
       totalItems: 1,
       totalPages: 1,
     });
+
+    const restored = await fetch(`${running.baseUrl}/wallets/${removed}/restore`, { method: "POST" });
+    expect(restored.status, running.output()).toBe(204);
+    await expect(restored.text()).resolves.toBe("");
+    await expect((await fetch(`${running.baseUrl}/wallets/${removed}`)).json()).resolves.toEqual({ id: removed, balance: 8102.5 });
+    expect((await pageOf(running, query)).totalItems).toBe(2);
+    expect((await deletedPageOf(running)).totalItems).toBe(0);
   }, 30_000);
 
   it("rejects an unknown wallet, an invalid body and a malformed identifier on replace, update and delete", async ({ skip }) => {
@@ -487,7 +510,7 @@ describe(".NET generated project smoke test", () => {
     expect(unknown.status, running.output()).toBe(404);
     await unknown.text();
 
-    // The delete is physical, so the balance is free again.
+    // Soft delete retains the tombstone but releases the active business value.
     expect((await sendWallet(running, "DELETE", holder)).status, running.output()).toBe(204);
     const taken = await postWallet(running, JSON.stringify({ id: reused, balance: 9001.5 }));
     expect(taken.status, running.output()).toBe(201);
@@ -742,10 +765,19 @@ describe(".NET generated project smoke test", () => {
     };
 
     expect(document.openapi).toBe("3.1.1");
-    expect(Object.keys(document.paths).sort()).toEqual(["/wallets", "/wallets/{id}"]);
+    expect(Object.keys(document.paths).sort()).toEqual([
+      "/wallets",
+      "/wallets/deleted",
+      "/wallets/deleted/{id}",
+      "/wallets/{id}",
+      "/wallets/{id}/restore",
+    ]);
     expect(document.paths["/wallets"]?.["post"]?.operationId).toBe("CreateWallet");
     expect(document.paths["/wallets/{id}"]?.["get"]?.operationId).toBe("GetWalletById");
     expect(document.paths["/wallets"]?.["get"]?.operationId).toBe("GetWalletPage");
+    expect(document.paths["/wallets/deleted"]?.["get"]?.operationId).toBe("GetDeletedWalletPage");
+    expect(document.paths["/wallets/deleted/{id}"]?.["get"]?.operationId).toBe("GetDeletedWalletById");
+    expect(document.paths["/wallets/{id}/restore"]?.["post"]?.operationId).toBe("RestoreWallet");
     expect(document.paths["/wallets/{id}"]?.["put"]?.operationId).toBe("UpdateWallet");
     expect(document.paths["/wallets/{id}"]?.["patch"]?.operationId).toBe("PatchWallet");
     expect(document.paths["/wallets/{id}"]?.["delete"]?.operationId).toBe("DeleteWallet");

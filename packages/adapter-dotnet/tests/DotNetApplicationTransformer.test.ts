@@ -246,6 +246,14 @@ describe("DotNetApplicationTransformer", () => {
       patchGatewayFake: "FakePatchWalletGateways",
       deleteCommand: "DeleteWalletCommand",
       deleteCommandValidator: "DeleteWalletCommandValidator",
+      restoreCommand: "RestoreWalletCommand",
+      restoreCommandValidator: "RestoreWalletCommandValidator",
+      restoreGateway: "IRestoreWalletGateway",
+      restoreUseCaseInterface: "IRestoreWalletUseCase",
+      restoreUseCase: "RestoreWalletUseCase",
+      restoreUseCaseTests: "RestoreWalletUseCaseTests",
+      restoreProvider: "RestoreWalletProvider",
+      restoreProviderTests: "RestoreWalletProviderTests",
       deleteGateway: "IDeleteWalletGateway",
       deleteGatewayFake: "FakeDeleteWalletGateway",
       deleteUseCaseInterface: "IDeleteWalletUseCase",
@@ -264,6 +272,10 @@ describe("DotNetApplicationTransformer", () => {
       getByIdQueryValidator: "GetWalletByIdQueryValidator",
       getPageQuery: "GetWalletPageQuery",
       getPageQueryValidator: "GetWalletPageQueryValidator",
+      getDeletedByIdQuery: "GetDeletedWalletByIdQuery",
+      getDeletedByIdQueryValidator: "GetDeletedWalletByIdQueryValidator",
+      getDeletedPageQuery: "GetDeletedWalletPageQuery",
+      getDeletedPageQueryValidator: "GetDeletedWalletPageQueryValidator",
       getByIdGateway: "IGetWalletByIdGateway",
       getByIdGatewayFake: "FakeGetWalletByIdGateway",
       getByIdUseCaseInterface: "IGetWalletByIdUseCase",
@@ -274,6 +286,18 @@ describe("DotNetApplicationTransformer", () => {
       getPageUseCaseInterface: "IGetWalletPageUseCase",
       getPageUseCase: "GetWalletPageUseCase",
       getPageUseCaseTests: "GetWalletPageUseCaseTests",
+      getDeletedByIdGateway: "IGetDeletedWalletByIdGateway",
+      getDeletedByIdUseCaseInterface: "IGetDeletedWalletByIdUseCase",
+      getDeletedByIdUseCase: "GetDeletedWalletByIdUseCase",
+      getDeletedByIdUseCaseTests: "GetDeletedWalletByIdUseCaseTests",
+      getDeletedByIdProvider: "GetDeletedWalletByIdProvider",
+      getDeletedByIdProviderTests: "GetDeletedWalletByIdProviderTests",
+      getDeletedPageGateway: "IGetDeletedWalletPageGateway",
+      getDeletedPageUseCaseInterface: "IGetDeletedWalletPageUseCase",
+      getDeletedPageUseCase: "GetDeletedWalletPageUseCase",
+      getDeletedPageUseCaseTests: "GetDeletedWalletPageUseCaseTests",
+      getDeletedPageProvider: "GetDeletedWalletPageProvider",
+      getDeletedPageProviderTests: "GetDeletedWalletPageProviderTests",
       persistenceEntity: "WalletEntity",
       mapper: "WalletMapper",
       repository: "WalletRepository",
@@ -286,6 +310,8 @@ describe("DotNetApplicationTransformer", () => {
       createRequest: "CreateWalletRequest",
       response: "WalletResponse",
       pageResponse: "WalletPageResponse",
+      tombstoneResponse: "WalletTombstoneResponse",
+      tombstonePageResponse: "WalletTombstonePageResponse",
       presenter: "WalletPresenter",
       endpoints: "WalletEndpoints",
       endpointGatewayFake: "FakeWalletGateway",
@@ -679,6 +705,12 @@ describe("DotNetApplicationTransformer", () => {
       updateOperationName: "UpdateLedgerEntry",
       patchOperationName: "PatchLedgerEntry",
       deleteOperationName: "DeleteLedgerEntry",
+      getDeletedByIdOperationName: "GetDeletedLedgerEntryById",
+      getDeletedPageOperationName: "GetDeletedLedgerEntryPage",
+      restoreOperationName: "RestoreLedgerEntry",
+      deletedRoute: "/ledger-entrys/deleted",
+      deletedByIdRoute: "/ledger-entrys/deleted/{id}",
+      restoreRoute: "/ledger-entrys/{id}/restore",
       mapMethodName: "MapLedgerEntryEndpoints",
       requestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters"],
       identifierParsers: [{ type: "Guid" }],
@@ -690,6 +722,10 @@ describe("DotNetApplicationTransformer", () => {
         "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
       samplePageBody:
         "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
+      sampleTombstoneBody:
+        "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\",\"deletedAt\":\"2024-01-01T00:00:00+00:00\"}",
+      sampleTombstonePageBody:
+        "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\",\"deletedAt\":\"2024-01-01T00:00:00+00:00\"}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
       mistypedBody:
         "{\"id\":\"rejected-value\",\"amount\":1.5,\"note\":\"sample\",\"postedAt\":\"2025-01-01T00:00:00+00:00\"}",
       missingFields:
@@ -848,12 +884,18 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       { method: "AddSingleton", typeArguments: "IUpdateWalletUseCase, UpdateWalletUseCase" },
       { method: "AddSingleton", typeArguments: "IPatchWalletUseCase, PatchWalletUseCase" },
       { method: "AddSingleton", typeArguments: "IDeleteWalletUseCase, DeleteWalletUseCase" },
+      { method: "AddSingleton", typeArguments: "IRestoreWalletUseCase, RestoreWalletUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedWalletByIdUseCase, GetDeletedWalletByIdUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedWalletPageUseCase, GetDeletedWalletPageUseCase" },
       { method: "AddSingleton", typeArguments: "ICreateAccountUseCase, CreateAccountUseCase" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdUseCase, GetAccountByIdUseCase" },
       { method: "AddSingleton", typeArguments: "IGetAccountPageUseCase, GetAccountPageUseCase" },
       { method: "AddSingleton", typeArguments: "IUpdateAccountUseCase, UpdateAccountUseCase" },
       { method: "AddSingleton", typeArguments: "IPatchAccountUseCase, PatchAccountUseCase" },
       { method: "AddSingleton", typeArguments: "IDeleteAccountUseCase, DeleteAccountUseCase" },
+      { method: "AddSingleton", typeArguments: "IRestoreAccountUseCase, RestoreAccountUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedAccountByIdUseCase, GetDeletedAccountByIdUseCase" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedAccountPageUseCase, GetDeletedAccountPageUseCase" },
     ]);
     expect(bootstrap.infraPersistenceRegistrations).toEqual([
       { method: "AddSingleton", typeArguments: "WalletRepository" },
@@ -862,12 +904,18 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       { method: "AddSingleton", typeArguments: "IGetWalletPageGateway, GetWalletPageProvider" },
       { method: "AddSingleton", typeArguments: "IUpdateWalletGateway, UpdateWalletProvider" },
       { method: "AddSingleton", typeArguments: "IDeleteWalletGateway, DeleteWalletProvider" },
+      { method: "AddSingleton", typeArguments: "IRestoreWalletGateway, RestoreWalletProvider" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedWalletByIdGateway, GetDeletedWalletByIdProvider" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedWalletPageGateway, GetDeletedWalletPageProvider" },
       { method: "AddSingleton", typeArguments: "AccountRepository" },
       { method: "AddSingleton", typeArguments: "ICreateAccountGateway, CreateAccountProvider" },
       { method: "AddSingleton", typeArguments: "IGetAccountByIdGateway, GetAccountByIdProvider" },
       { method: "AddSingleton", typeArguments: "IGetAccountPageGateway, GetAccountPageProvider" },
       { method: "AddSingleton", typeArguments: "IUpdateAccountGateway, UpdateAccountProvider" },
       { method: "AddSingleton", typeArguments: "IDeleteAccountGateway, DeleteAccountProvider" },
+      { method: "AddSingleton", typeArguments: "IRestoreAccountGateway, RestoreAccountProvider" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedAccountByIdGateway, GetDeletedAccountByIdProvider" },
+      { method: "AddSingleton", typeArguments: "IGetDeletedAccountPageGateway, GetDeletedAccountPageProvider" },
     ]);
   });
 
@@ -887,6 +935,9 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       updateOperationName: "UpdateWallet",
       patchOperationName: "PatchWallet",
       deleteOperationName: "DeleteWallet",
+      getDeletedByIdOperationName: "GetDeletedWalletById",
+      getDeletedPageOperationName: "GetDeletedWalletPage",
+      restoreOperationName: "RestoreWallet",
       singletonAssertions: [
         { service: "ICreateWalletUseCase", implementation: "CreateWalletUseCase" },
         { service: "IGetWalletByIdUseCase", implementation: "GetWalletByIdUseCase" },
@@ -897,8 +948,14 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
         { service: "IUpdateWalletUseCase", implementation: "UpdateWalletUseCase" },
         { service: "IPatchWalletUseCase", implementation: "PatchWalletUseCase" },
         { service: "IDeleteWalletUseCase", implementation: "DeleteWalletUseCase" },
+        { service: "IRestoreWalletUseCase", implementation: "RestoreWalletUseCase" },
+        { service: "IGetDeletedWalletByIdUseCase", implementation: "GetDeletedWalletByIdUseCase" },
+        { service: "IGetDeletedWalletPageUseCase", implementation: "GetDeletedWalletPageUseCase" },
         { service: "IUpdateWalletGateway", implementation: "UpdateWalletProvider" },
         { service: "IDeleteWalletGateway", implementation: "DeleteWalletProvider" },
+        { service: "IRestoreWalletGateway", implementation: "RestoreWalletProvider" },
+        { service: "IGetDeletedWalletByIdGateway", implementation: "GetDeletedWalletByIdProvider" },
+        { service: "IGetDeletedWalletPageGateway", implementation: "GetDeletedWalletPageProvider" },
         { service: "WalletRepository", implementation: "WalletRepository" },
       ],
       route: "/wallets",
@@ -909,6 +966,9 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       getPageOperationName: "GetWalletPage",
       samplePageBody:
         "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
+      sampleTombstoneBody: "{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5,\"deletedAt\":\"2024-01-01T00:00:00+00:00\"}",
+      sampleTombstonePageBody:
+        "{\"items\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"balance\":1.5,\"deletedAt\":\"2024-01-01T00:00:00+00:00\"}],\"page\":0,\"size\":20,\"totalItems\":1,\"totalPages\":1}",
       duplicateTestName: "RejectsWalletThatRepeatsAnIdentifier",
       duplicateBody:
         '{"code":409,"message":"Wallet already exists.","fields":[{"name":"id","message":"Value is already in use."}]}',
@@ -918,7 +978,7 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
       uniqueConflictTests: [],
     });
     expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
-    expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/{id}", "/accounts", "/accounts/{id}"');
+    expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/deleted", "/wallets/deleted/{id}", "/wallets/{id}/restore", "/wallets/{id}", "/accounts", "/accounts/deleted", "/accounts/deleted/{id}", "/accounts/{id}/restore", "/accounts/{id}"');
   });
 
   it("derives the localization of the web API: the locales, one catalog per locale and the texts the generated tests expect", () => {
@@ -1175,14 +1235,14 @@ describe("DotNetApplicationTransformer uniqueness", () => {
     const model = entry([identifier, amount, code, label, day], [["label", "day"]]);
 
     expect(model.uniqueness.checks).toEqual([
-      { condition: "others.Any(other => other.Amount == candidate.Amount)", fieldsLiteral: '"amount"' },
+      { condition: "activeOthers.Any(other => other.Amount == candidate.Amount)", fieldsLiteral: '"amount"' },
       {
-        condition: "candidate.Code is not null && others.Any(other => other.Code == candidate.Code)",
+        condition: "candidate.Code is not null && activeOthers.Any(other => other.Code == candidate.Code)",
         fieldsLiteral: '"code"',
       },
       {
         condition:
-          "candidate.Day is not null && others.Any(other => other.Label == candidate.Label && other.Day == candidate.Day)",
+          "candidate.Day is not null && activeOthers.Any(other => other.Label == candidate.Label && other.Day == candidate.Day)",
         fieldsLiteral: '"label", "day"',
       },
     ]);

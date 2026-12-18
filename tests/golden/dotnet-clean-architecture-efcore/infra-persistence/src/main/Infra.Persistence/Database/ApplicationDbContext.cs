@@ -17,6 +17,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         var walletentity = modelBuilder.Entity<WalletEntity>();
         walletentity.HasKey(value => value.Id);
         walletentity.Property(value => value.Id).ValueGeneratedNever();
+        walletentity.Property(value => value.DeletedAt).IsRequired(false);
+        walletentity.Property(value => value.DeletionScope).IsRequired();
 
         walletentity.Property(value => value.Id).IsRequired(true);
 
@@ -27,7 +29,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         walletentity.Property(value => value.Balance).IsRequired(true);
 
 
-        walletentity.HasIndex(value => value.Balance).IsUnique();
+        walletentity.HasIndex(value => new { value.Balance, value.DeletionScope }).IsUnique();
 
 
 

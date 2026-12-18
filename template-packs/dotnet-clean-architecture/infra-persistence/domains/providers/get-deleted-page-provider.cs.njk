@@ -1,0 +1,24 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.getDeletedPageProvider }} : {{ names.getDeletedPageGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.getDeletedPageProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<PageResult<{{ typeName }}Tombstone>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        var result = await repository.FindDeletedPageAsync(page, filter, cancellationToken);
+        return new PageResult<{{ typeName }}Tombstone>(result.Items.Select({{ names.mapper }}.ToTombstone).ToList(), result.Page, result.Size, result.TotalItems);
+    }
+}

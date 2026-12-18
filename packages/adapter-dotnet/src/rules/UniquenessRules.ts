@@ -48,11 +48,11 @@ export function isUniqueComparable(type: PrimitiveType): boolean {
  * on the candidate, so two absent values never conflict; a required member
  * adds none (a guard on a non-nullable value type would be dead code).
  */
-export function conflictCondition(members: readonly UniqueMember[]): string {
+export function conflictCondition(members: readonly UniqueMember[], collection = "others"): string {
   const guards = members.filter((member) => !member.required).map((member) => `candidate.${member.property} is not null`);
   const equality = members.map((member) => `other.${member.property} == candidate.${member.property}`).join(" && ");
 
-  return [...guards, `others.Any(other => ${equality})`].join(" && ");
+  return [...guards, `${collection}.Any(other => ${equality})`].join(" && ");
 }
 
 /** The async EF Core form of a uniqueness condition. */

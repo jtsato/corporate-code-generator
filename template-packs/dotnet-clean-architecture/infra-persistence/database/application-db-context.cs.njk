@@ -18,17 +18,19 @@ public sealed class {{ typeName }}(DbContextOptions<{{ typeName }}> options) : D
         var {{ entity.typeName | lower }} = modelBuilder.Entity<{{ entity.typeName }}>();
         {{ entity.typeName | lower }}.HasKey(value => value.{{ entity.identifier }});
         {{ entity.typeName | lower }}.Property(value => value.{{ entity.identifier }}).ValueGeneratedNever();
+        {{ entity.typeName | lower }}.Property(value => value.DeletedAt).IsRequired(false);
+        {{ entity.typeName | lower }}.Property(value => value.DeletionScope).IsRequired();
 {% for property in entity.properties %}
         {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).IsRequired({% if property.required %}true{% else %}false{% endif %});
 {% if property.primitiveType == "uuid" %}
         {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).HasConversion<Guid>();
 {% endif %}
 {% if property.unique %}
-        {{ entity.typeName | lower }}.HasIndex(value => value.{{ property.name }}).IsUnique();
+        {{ entity.typeName | lower }}.HasIndex(value => new { value.{{ property.name }}, value.DeletionScope }).IsUnique();
 {% endif %}
 {% endfor %}
 {% for group in entity.uniqueGroups %}
-        {{ entity.typeName | lower }}.HasIndex(value => new { {% for member in group %}value.{{ member }}{% if not loop.last %}, {% endif %}{% endfor %} }).IsUnique();
+        {{ entity.typeName | lower }}.HasIndex(value => new { {% for member in group %}value.{{ member }}, {% endfor %}value.DeletionScope }).IsUnique();
 {% endfor %}
 {% endfor %}
     }

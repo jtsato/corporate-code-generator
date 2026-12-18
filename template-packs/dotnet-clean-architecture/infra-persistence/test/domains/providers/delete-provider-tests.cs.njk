@@ -31,6 +31,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
 
         Assert.True(result);
         Assert.Null(await repository.FindByIdAsync({{ identifier.sampleValue }}, cancellationToken));
+        Assert.NotNull(await repository.FindDeletedByIdAsync({{ identifier.sampleValue }}, cancellationToken));
     }
 
     [Fact]
@@ -44,7 +45,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     }
 
     [Fact]
-    public async Task PlacesAnEntityAddedAgainAfterTheOthers()
+    public async Task KeepsTheDeletedIdentifierReserved()
     {
         var repository = {{ repositoryFactory }};
         var provider = new {{ names.deleteProvider }}(repository);
@@ -53,10 +54,11 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
         await repository.AddAsync(Other(), cancellationToken);
 
         await provider.ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
-        await repository.AddAsync(Stored(), cancellationToken);
+        await Assert.ThrowsAsync<{{ namespaces.commonsExceptions }}.ConflictException>(
+            () => repository.AddAsync(Stored(), cancellationToken));
 
         var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
-        Assert.Equal([OtherModel(), StoredModel()], page.Items);
+        Assert.Equal([OtherModel()], page.Items);
     }
 
     [Fact]

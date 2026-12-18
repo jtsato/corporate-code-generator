@@ -1,0 +1,12 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+
+namespace {{ namespaces.queries }};
+
+public sealed record {{ names.getDeletedPageQuery }}
+{
+    public int? Page { get; init; }
+    public int? Size { get; init; }
+    public FilterExpression? Filter { get; init; }
+    public IReadOnlyList<SortOrder>? Sort { get; init; }
+}

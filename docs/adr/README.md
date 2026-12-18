@@ -118,3 +118,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [118](ADR-118-dotnet-container-packaging.md) | .NET Container Packaging | Accepted - Milestone 8.15 | Milestone 8.15 | Not recorded | Not recorded |
 | [119](ADR-119-dotnet-generated-continuous-integration.md) | .NET Generated Continuous Integration | Accepted - Milestone 8.16 | Milestone 8.16 | 101 (in part), 118 (in part) | Not recorded |
 | [120](ADR-120-dotnet-relational-persistence.md) | .NET Relational Persistence | Accepted - Milestone 8.17 | Milestone 8.17 | 016, 056, 092 (in part) | Not recorded |
+| [121](ADR-121-dotnet-soft-delete-and-restore.md) | .NET Soft Delete and Restore | Accepted - Milestone 8.18 | Milestone 8.18 | 052, 053, 093 (mirrors) | Not recorded |

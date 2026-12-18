@@ -25,7 +25,7 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
     {
         ArgumentNullException.ThrowIfNull(entity);
         cancellationToken.ThrowIfCancellationRequested();
-        var current = await entities.SingleOrDefaultAsync(value => value.{{ identifier.name }} == entity.{{ identifier.name }}, cancellationToken);
+        var current = await entities.SingleOrDefaultAsync(value => value.{{ identifier.name }} == entity.{{ identifier.name }} && value.DeletedAt == null, cancellationToken);
         if (current is null) return null;
         await EnsureNoConflictAsync(entity, true, cancellationToken);
         context.Entry(current).CurrentValues.SetValues(entity);
@@ -33,19 +33,40 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
         return entity;
     }
 
-    public async Task<bool> RemoveAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    public async Task<bool> SoftDeleteAsync({{ identifier.type }} id, DateTimeOffset deletedAt, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var current = await entities.SingleOrDefaultAsync(value => value.{{ identifier.name }} == id, cancellationToken);
+        if (current is null || current.DeletedAt is not null) return false;
+        current.DeletedAt = deletedAt;
+        current.DeletionScope = id.ToString()!;
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RestoreAsync({{ identifier.type }} id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var current = await entities.SingleOrDefaultAsync(value => value.{{ identifier.name }} == id, cancellationToken);
         if (current is null) return false;
-        entities.Remove(current);
-        await context.SaveChangesAsync(cancellationToken);
+        if (current.DeletedAt is null)
+            throw Conflict([new FieldViolation("{{ uniqueness.identifierField }}", "{{ uniqueness.conflictFieldMessageKey }}", "{{ uniqueness.conflictFieldMessage }}")]);
+
+        await EnsureNoConflictAsync(current, true, cancellationToken);
+        current.DeletedAt = null;
+        current.DeletionScope = "ACTIVE";
+        await SaveAsync(cancellationToken);
         return true;
     }
 
     public Task<{{ names.persistenceEntity }}?> FindByIdAsync({{ identifier.type }} id, CancellationToken cancellationToken)
     {
-        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.{{ identifier.name }} == id, cancellationToken);
+        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.{{ identifier.name }} == id && value.DeletedAt == null, cancellationToken);
+    }
+
+    public Task<{{ names.persistenceEntity }}?> FindDeletedByIdAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.{{ identifier.name }} == id && value.DeletedAt != null, cancellationToken);
     }
 
     public async Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
@@ -54,7 +75,22 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
         ArgumentNullException.ThrowIfNull(filter);
         cancellationToken.ThrowIfCancellationRequested();
 
-        IQueryable<{{ names.persistenceEntity }}> query = entities.AsNoTracking();
+        IQueryable<{{ names.persistenceEntity }}> query = entities.AsNoTracking().Where(value => value.DeletedAt == null);
+        foreach (var condition in filter.Conditions) query = ApplyFilter(query, condition);
+
+        var totalItems = await query.LongCountAsync(cancellationToken);
+        query = ApplySort(query, page.Sort);
+        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        return new PageResult<{{ names.persistenceEntity }}>(items, page.Page, page.Size, totalItems);
+    }
+
+    public async Task<PageResult<{{ names.persistenceEntity }}>> FindDeletedPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(filter);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IQueryable<{{ names.persistenceEntity }}> query = entities.AsNoTracking().Where(value => value.DeletedAt != null);
         foreach (var condition in filter.Conditions) query = ApplyFilter(query, condition);
 
         var totalItems = await query.LongCountAsync(cancellationToken);
@@ -65,11 +101,12 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
 
     private async Task EnsureNoConflictAsync({{ names.persistenceEntity }} candidate, bool replacing, CancellationToken cancellationToken)
     {
-        var others = entities.AsNoTracking()
+        var allOthers = entities.AsNoTracking()
             .Where(value => !replacing || value.{{ identifier.name }} != candidate.{{ identifier.name }});
+        var others = allOthers.Where(value => value.DeletedAt == null);
         var violations = new List<FieldViolation>();
 
-        if (await others.AnyAsync(value => value.{{ identifier.name }} == candidate.{{ identifier.name }}, cancellationToken))
+        if (await allOthers.AnyAsync(value => value.{{ identifier.name }} == candidate.{{ identifier.name }}, cancellationToken))
             Report(violations, "{{ uniqueness.identifierField }}");
 {% for check in uniqueness.checks %}
         if ({{ check.queryCondition or check.condition }}) Report(violations, {{ check.fieldsLiteral }});

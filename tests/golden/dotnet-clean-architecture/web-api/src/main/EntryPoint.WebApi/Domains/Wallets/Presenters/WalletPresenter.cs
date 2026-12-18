@@ -69,6 +69,22 @@ internal static class WalletPresenter
         };
     }
 
+    public static RestoreWalletCommand ToRestoreCommand(string id)
+    {
+        return new RestoreWalletCommand
+        {
+            Id = ParseIdentifier(id),
+        };
+    }
+
+    public static GetDeletedWalletByIdQuery ToDeletedByIdQuery(string id)
+    {
+        return new GetDeletedWalletByIdQuery
+        {
+            Id = ParseIdentifier(id),
+        };
+    }
+
     public static GetWalletPageQuery ToPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
         var violations = new List<FieldViolation>();
@@ -91,6 +107,18 @@ internal static class WalletPresenter
         };
     }
 
+    public static GetDeletedWalletPageQuery ToDeletedPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
+    {
+        var query = ToPageQuery(page, size, filter, sort);
+        return new GetDeletedWalletPageQuery
+        {
+            Page = query.Page,
+            Size = query.Size,
+            Filter = query.Filter,
+            Sort = query.Sort,
+        };
+    }
+
     public static WalletResponse ToResponse(Wallet model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -109,6 +137,32 @@ internal static class WalletPresenter
         return new WalletPageResponse
         {
             Items = [.. result.Items.Select(ToResponse)],
+            Page = result.Page,
+            Size = result.Size,
+            TotalItems = result.TotalItems,
+            TotalPages = result.TotalPages,
+        };
+    }
+
+    public static WalletTombstoneResponse ToTombstoneResponse(WalletTombstone model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        return new WalletTombstoneResponse
+        {
+            Id = model.Id,
+            Balance = model.Balance,
+            DeletedAt = model.DeletedAt,
+        };
+    }
+
+    public static WalletTombstonePageResponse ToTombstonePageResponse(PageResult<WalletTombstone> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new WalletTombstonePageResponse
+        {
+            Items = [.. result.Items.Select(ToTombstoneResponse)],
             Page = result.Page,
             Size = result.Size,
             TotalItems = result.TotalItems,

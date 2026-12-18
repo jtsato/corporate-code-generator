@@ -22,4 +22,16 @@ internal static class WalletMapper
             Balance = entity.Balance,
         };
     }
+
+    public static WalletTombstone ToTombstone(WalletEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        return new WalletTombstone
+        {
+            Id = entity.Id,
+            Balance = entity.Balance,
+            DeletedAt = entity.DeletedAt ?? throw new InvalidOperationException("A deleted entity must have DeletedAt."),
+        };
+    }
 }

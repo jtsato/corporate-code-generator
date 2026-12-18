@@ -23,9 +23,12 @@ public sealed class OpenApiDocumentTests
         Assert.Equal("{{ entity.createOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.getByIdOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("get").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.getPageOperationName }}", paths.GetProperty("{{ entity.route }}").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.getDeletedPageOperationName }}", paths.GetProperty("{{ entity.route }}/deleted").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.getDeletedByIdOperationName }}", paths.GetProperty("{{ entity.route }}/deleted/{id}").GetProperty("get").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.updateOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("put").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.patchOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("patch").GetProperty("operationId").GetString());
         Assert.Equal("{{ entity.deleteOperationName }}", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("delete").GetProperty("operationId").GetString());
+        Assert.Equal("{{ entity.restoreOperationName }}", paths.GetProperty("{{ entity.route }}/{id}/restore").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Contains("409", paths.GetProperty("{{ entity.route }}").GetProperty("post").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("put").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("{{ entity.route }}/{id}").GetProperty("patch").GetProperty("responses").EnumerateObject().Select(response => response.Name));

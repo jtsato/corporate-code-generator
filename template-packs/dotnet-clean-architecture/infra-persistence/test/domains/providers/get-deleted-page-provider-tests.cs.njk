@@ -1,0 +1,36 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;{% if repositoryTestMode == "efcore" %}
+using Microsoft.Extensions.DependencyInjection;
+using {{ repositoryTestCommonsNamespace }};{% endif %}
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.getDeletedPageProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
+{
+{% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+    private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}    [Fact]
+    public async Task PagesDeletedTombstonesOnly()
+    {
+        var repository = {{ repositoryFactory }};
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.SoftDeleteAsync({{ identifier.sampleValue }}, DateTimeOffset.UtcNow, cancellationToken);
+
+        var result = await new {{ names.getDeletedPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        Assert.Single(result.Items);
+        Assert.Equal({{ identifier.sampleValue }}, result.Items[0].{{ identifier.name }});
+    }
+}

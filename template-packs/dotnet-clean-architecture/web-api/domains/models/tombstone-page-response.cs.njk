@@ -1,0 +1,17 @@
+using System.Text.Json.Serialization;
+
+namespace {{ namespaces.webApiModels }};
+
+public sealed record {{ names.tombstonePageResponse }}
+{
+    [JsonPropertyName("items")]
+    public required IReadOnlyList<{{ names.tombstoneResponse }}> Items { get; init; }
+    [JsonPropertyName("page")]
+    public required int Page { get; init; }
+    [JsonPropertyName("size")]
+    public required int Size { get; init; }
+    [JsonPropertyName("totalItems")]
+    public required long TotalItems { get; init; }
+    [JsonPropertyName("totalPages")]
+    public required long TotalPages { get; init; }
+}

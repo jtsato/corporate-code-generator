@@ -1,0 +1,28 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.getDeletedPageUseCaseTests }}
+{
+    [Fact]
+    public async Task PassesTheDeletedPageToTheGateway()
+    {
+        var expected = new PageResult<{{ typeName }}Tombstone>([], 0, 20, 0);
+        var gateway = new FakeGateway(expected);
+        var result = await new {{ names.getDeletedPageUseCase }}(gateway).ExecuteAsync(
+            new {{ names.getDeletedPageQuery }} { Page = 0, Size = 20 },
+            TestContext.Current.CancellationToken);
+        Assert.Same(expected, result);
+    }
+
+    private sealed class FakeGateway(PageResult<{{ typeName }}Tombstone> result) : {{ names.getDeletedPageGateway }}
+    {
+        public Task<PageResult<{{ typeName }}Tombstone>> ExecuteAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken) => Task.FromResult(result);
+    }
+}

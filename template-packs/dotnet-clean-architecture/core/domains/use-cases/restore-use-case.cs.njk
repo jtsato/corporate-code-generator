@@ -1,0 +1,25 @@
+using {{ namespaces.commands }};
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.restoreUseCase }} : {{ names.restoreUseCaseInterface }}
+{
+    private readonly {{ names.restoreGateway }} gateway;
+
+    public {{ names.restoreUseCase }}({{ names.restoreGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task ExecuteAsync({{ names.restoreCommand }} command, CancellationToken cancellationToken)
+    {
+        {{ names.restoreCommandValidator }}.Validate(command);
+
+        if (!await gateway.ExecuteAsync({{ identifier.commandValue }}, cancellationToken))
+        {
+            throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+        }
+    }
+}

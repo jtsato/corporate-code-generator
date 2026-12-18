@@ -27,8 +27,14 @@ public sealed class CompositionRootTests
         AssertScoped<IUpdateWalletUseCase, UpdateWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertScoped<IPatchWalletUseCase, PatchWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertScoped<IDeleteWalletUseCase, DeleteWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IRestoreWalletUseCase, RestoreWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IGetDeletedWalletByIdUseCase, GetDeletedWalletByIdUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IGetDeletedWalletPageUseCase, GetDeletedWalletPageUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertScoped<IUpdateWalletGateway, UpdateWalletProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertScoped<IDeleteWalletGateway, DeleteWalletProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IRestoreWalletGateway, RestoreWalletProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IGetDeletedWalletByIdGateway, GetDeletedWalletByIdProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertScoped<IGetDeletedWalletPageGateway, GetDeletedWalletPageProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertScoped<WalletRepository, WalletRepository>(first.ServiceProvider, second.ServiceProvider);
     }
 

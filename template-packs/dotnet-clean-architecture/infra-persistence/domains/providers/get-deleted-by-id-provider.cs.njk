@@ -1,0 +1,22 @@
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.getDeletedByIdProvider }} : {{ names.getDeletedByIdGateway }}
+{
+    private readonly {{ names.repository }} repository;
+
+    public {{ names.getDeletedByIdProvider }}({{ names.repository }} repository)
+    {
+        this.repository = repository;
+    }
+
+    public async Task<{{ typeName }}Tombstone?> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        var entity = await repository.FindDeletedByIdAsync(id, cancellationToken);
+        return entity is null ? null : {{ names.mapper }}.ToTombstone(entity);
+    }
+}

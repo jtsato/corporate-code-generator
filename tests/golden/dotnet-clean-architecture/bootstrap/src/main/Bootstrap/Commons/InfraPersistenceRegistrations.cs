@@ -16,6 +16,9 @@ public static class InfraPersistenceRegistrations
         services.AddSingleton<IGetWalletPageGateway, GetWalletPageProvider>();
         services.AddSingleton<IUpdateWalletGateway, UpdateWalletProvider>();
         services.AddSingleton<IDeleteWalletGateway, DeleteWalletProvider>();
+        services.AddSingleton<IRestoreWalletGateway, RestoreWalletProvider>();
+        services.AddSingleton<IGetDeletedWalletByIdGateway, GetDeletedWalletByIdProvider>();
+        services.AddSingleton<IGetDeletedWalletPageGateway, GetDeletedWalletPageProvider>();
 
         return services;
     }

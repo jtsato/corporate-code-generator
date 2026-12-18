@@ -24,4 +24,17 @@ internal static class {{ names.mapper }}
 {%- endfor %}
         };
     }
+
+    public static {{ typeName }}Tombstone ToTombstone({{ names.persistenceEntity }} entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        return new {{ typeName }}Tombstone
+        {
+{%- for property in properties %}
+            {{ property.name }} = {{ property.toModelValue }},
+{%- endfor %}
+            DeletedAt = entity.DeletedAt ?? throw new InvalidOperationException("A deleted entity must have DeletedAt."),
+        };
+    }
 }

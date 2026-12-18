@@ -1,0 +1,24 @@
+using {{ namespaces.commons }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.getDeletedByIdUseCase }} : {{ names.getDeletedByIdUseCaseInterface }}
+{
+    private readonly {{ names.getDeletedByIdGateway }} gateway;
+
+    public {{ names.getDeletedByIdUseCase }}({{ names.getDeletedByIdGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public async Task<{{ typeName }}Tombstone> ExecuteAsync({{ names.getDeletedByIdQuery }} query, CancellationToken cancellationToken)
+    {
+        {{ names.getDeletedByIdQueryValidator }}.Validate(query);
+
+        var tombstone = await gateway.ExecuteAsync({{ identifier.queryValue }}, cancellationToken);
+        return tombstone ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
+    }
+}

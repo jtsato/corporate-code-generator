@@ -27,8 +27,14 @@ public sealed class CompositionRootTests
         AssertSingleton<IUpdateWalletUseCase, UpdateWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IPatchWalletUseCase, PatchWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IDeleteWalletUseCase, DeleteWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IRestoreWalletUseCase, RestoreWalletUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetDeletedWalletByIdUseCase, GetDeletedWalletByIdUseCase>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetDeletedWalletPageUseCase, GetDeletedWalletPageUseCase>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IUpdateWalletGateway, UpdateWalletProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<IDeleteWalletGateway, DeleteWalletProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IRestoreWalletGateway, RestoreWalletProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetDeletedWalletByIdGateway, GetDeletedWalletByIdProvider>(first.ServiceProvider, second.ServiceProvider);
+        AssertSingleton<IGetDeletedWalletPageGateway, GetDeletedWalletPageProvider>(first.ServiceProvider, second.ServiceProvider);
         AssertSingleton<WalletRepository, WalletRepository>(first.ServiceProvider, second.ServiceProvider);
     }
 
@@ -105,6 +111,32 @@ public sealed class CompositionRootTests
     }
 
     [Fact]
+    public async Task RetainsWalletAsATombstoneAndRestoresIt()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json");
+
+        using var created = await client.PostAsync("/wallets", content, cancellationToken);
+        using var deleted = await client.DeleteAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+        using var active = await client.GetAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+        using var tombstone = await client.GetAsync("/wallets/deleted/00000000-0000-4000-8000-000000000001", cancellationToken);
+        using var deletedPage = await client.GetAsync("/wallets/deleted", cancellationToken);
+        using var restored = await client.PostAsync("/wallets/00000000-0000-4000-8000-000000000001/restore", null, cancellationToken);
+        using var read = await client.GetAsync("/wallets/00000000-0000-4000-8000-000000000001", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(204, (int)deleted.StatusCode);
+        Assert.Equal(404, (int)active.StatusCode);
+        Assert.Equal(200, (int)tombstone.StatusCode);
+        Assert.Contains("\"deletedAt\"", await tombstone.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(200, (int)deletedPage.StatusCode);
+        Assert.Equal(204, (int)restored.StatusCode);
+        Assert.Equal(200, (int)read.StatusCode);
+    }
+
+    [Fact]
     public async Task RejectsWalletThatRepeatsAnIdentifier()
     {
         await using var factory = new WebApplicationFactory<Program>();
@@ -112,7 +144,7 @@ public sealed class CompositionRootTests
         var cancellationToken = TestContext.Current.CancellationToken;
         using var created = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
-        using var localizedRequest = new HttpRequestMessage(HttpMethod.Post, "/wallets")
+        using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "/wallets")
         {
             Content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"),
         };

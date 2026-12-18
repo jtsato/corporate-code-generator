@@ -110,6 +110,10 @@ templates:
     module: core
     template: core/domains/models/model.cs.njk
     output: src/main/Core/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: core-tombstone-model
+    module: core
+    template: core/domains/models/tombstone.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Models/{{ className }}Tombstone.cs
   - id: core-create-command
     module: core
     template: core/domains/commands/create-command.cs.njk
@@ -226,6 +230,66 @@ templates:
     module: core
     template: core/domains/use-cases/delete-use-case.cs.njk
     output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-restore-command
+    module: core
+    template: core/domains/commands/restore-command.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-restore-command-validator
+    module: core
+    template: core/domains/commands/restore-command-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Commands/{{ className }}.cs
+  - id: core-restore-gateway
+    module: core
+    template: core/domains/gateways/restore-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-restore-use-case-interface
+    module: core
+    template: core/domains/use-cases/restore-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-restore-use-case
+    module: core
+    template: core/domains/use-cases/restore-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-by-id-query
+    module: core
+    template: core/domains/queries/get-deleted-by-id-query.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-deleted-by-id-query-validator
+    module: core
+    template: core/domains/queries/get-deleted-by-id-query-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-deleted-by-id-gateway
+    module: core
+    template: core/domains/gateways/get-deleted-by-id-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-get-deleted-by-id-use-case-interface
+    module: core
+    template: core/domains/use-cases/get-deleted-by-id-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-by-id-use-case
+    module: core
+    template: core/domains/use-cases/get-deleted-by-id-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-page-query
+    module: core
+    template: core/domains/queries/get-deleted-page-query.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-deleted-page-query-validator
+    module: core
+    template: core/domains/queries/get-deleted-page-query-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-deleted-page-gateway
+    module: core
+    template: core/domains/gateways/get-deleted-page-gateway.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Gateways/{{ className }}.cs
+  - id: core-get-deleted-page-use-case-interface
+    module: core
+    template: core/domains/use-cases/get-deleted-page-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-page-use-case
+    module: core
+    template: core/domains/use-cases/get-deleted-page-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: core-unit-test-project
     module: core
     template: core/test/UnitTest.Core.csproj.njk
@@ -265,6 +329,18 @@ templates:
   - id: core-delete-use-case-test
     module: core
     template: core/test/domains/use-cases/delete-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-restore-use-case-test
+    module: core
+    template: core/test/domains/use-cases/restore-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-by-id-use-case-test
+    module: core
+    template: core/test/domains/use-cases/get-deleted-by-id-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-deleted-page-use-case-test
+    module: core
+    template: core/test/domains/use-cases/get-deleted-page-use-case-tests.cs.njk
     output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
   - id: infra-persistence-project
     module: infra-persistence
@@ -322,6 +398,18 @@ templates:
     module: infra-persistence
     template: infra-persistence/domains/providers/delete-provider.cs.njk
     output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-restore-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/restore-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-deleted-by-id-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/get-deleted-by-id-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-deleted-page-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/get-deleted-page-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: infra-persistence-integration-test-project
     module: infra-persistence
     template: infra-persistence/test/IntegrationTest.Infra.Persistence.csproj.njk
@@ -357,6 +445,18 @@ templates:
   - id: infra-persistence-delete-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/delete-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-restore-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/restore-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-deleted-by-id-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/get-deleted-by-id-provider-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-get-deleted-page-provider-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/get-deleted-page-provider-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
   - id: web-api-project
     module: web-api
@@ -425,6 +525,14 @@ templates:
   - id: web-api-page-response
     module: web-api
     template: web-api/domains/models/page-response.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-tombstone-response
+    module: web-api
+    template: web-api/domains/models/tombstone-response.cs.njk
+    output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
+  - id: web-api-tombstone-page-response
+    module: web-api
+    template: web-api/domains/models/tombstone-page-response.cs.njk
     output: src/main/EntryPoint.WebApi/Domains/{{ featureName }}/Models/{{ className }}.cs
   - id: web-api-presenter
     module: web-api

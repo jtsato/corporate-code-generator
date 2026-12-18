@@ -1,7 +1,7 @@
 # Current State
 
-Verification date: 2026-12-17
-Baseline commit: `ba4cff7`
+Verification date: 2026-12-18
+Baseline commit: `c4ac15d`
 
 This document centralizes current measured facts. Architecture intent and future work are documented separately in the [Solution Specification](../SOLUTION-SPECIFICATION.md), [Generated Java Reference Architecture](../target-architecture/REFERENCE-ARCHITECTURE.md), [Capability Taxonomy](../target-architecture/CAPABILITY-TAXONOMY.md), and [Roadmap](../../ROADMAP.md).
 
@@ -75,15 +75,19 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm --module bootstrap` | 113 CREATE |
 | `nestjs-clean-architecture` full profile, audited example | 130 CREATE |
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
-| `dotnet-clean-architecture` full profile | 126 CREATE |
+| `dotnet-clean-architecture` full profile | 153 CREATE |
+| `dotnet-clean-architecture --option persistence=efcore` full profile | 156 CREATE |
 | `dotnet-clean-architecture --module build` | 10 CREATE |
-| `dotnet-clean-architecture --module core` | 53 CREATE |
-| `dotnet-clean-architecture --module infra-persistence` | 72 CREATE |
-| `dotnet-clean-architecture --module web-api` | 87 CREATE |
-| `dotnet-clean-architecture --module bootstrap` | 115 CREATE |
-| `dotnet-clean-architecture --module build --module infra-persistence` | 82 CREATE |
-| `dotnet-clean-architecture --module build --module web-api` | 97 CREATE |
-| `dotnet-clean-architecture --module build --module bootstrap` | 126 CREATE |
+| `dotnet-clean-architecture --module core` | 72 CREATE |
+| `dotnet-clean-architecture --module infra-persistence` | 97 CREATE |
+| `dotnet-clean-architecture --module web-api` | 108 CREATE |
+| `dotnet-clean-architecture --module bootstrap` | 142 CREATE |
+| `dotnet-clean-architecture --module build --module core` | 82 CREATE |
+| `dotnet-clean-architecture --module build --module infra-persistence` | 107 CREATE |
+| `dotnet-clean-architecture --module build --module web-api` | 118 CREATE |
+| `dotnet-clean-architecture --module build --module bootstrap` | 153 CREATE |
+| `dotnet-clean-architecture --option persistence=efcore --module infra-persistence` | 99 CREATE |
+| `dotnet-clean-architecture --option persistence=efcore --module bootstrap` | 145 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
 
@@ -493,7 +497,7 @@ Measured on branch `feat/dotnet-8.11-sorting` ([ADR-111](../adr/ADR-111-dotnet-s
 
 ## Milestone 8.12 Validation
 
-The implementation closes parity gap X6 and finding F1 from the [.NET Parity Gap Plan](DOTNET-PARITY-GAP-PLAN.md), under [ADR-114](../adr/ADR-114-dotnet-uniqueness.md). The generated in-memory repository checks the identifier, `unique` attributes and `uniqueGroups` on create, `PUT` and `PATCH` under one write lock. Conflicts are represented by Core `ConflictException` and answered as `409` with field names only; absent values do not conflict and an entity may retain its own values on update. Soft-delete behavior remains assigned to 8.18 and relational constraints to 8.17.
+The implementation closes parity gap X6 and finding F1 from the [.NET Parity Gap Plan](DOTNET-PARITY-GAP-PLAN.md), under [ADR-114](../adr/ADR-114-dotnet-uniqueness.md). The generated in-memory repository checks the identifier, `unique` attributes and `uniqueGroups` on create, `PUT` and `PATCH` under one write lock. Conflicts are represented by Core `ConflictException` and answered as `409` with field names only; absent values do not conflict and an entity may retain its own values on update. Soft-delete behavior was delivered in 8.18 and relational constraints in 8.17.
 
 - Measured dry-run counts for `examples/wallet-service/model.yaml`: full profile 120 `CREATE`; `--module build` 6; `--module core` 53; `--module infra-persistence` 72; `--module web-api` 87; `--module bootstrap` 114; `--module build --module infra-persistence` 78; `--module build --module web-api` 93; and `--module build --module bootstrap` 120. The .NET pack contains 120 templates and the build precompiled 427 templates across four packs.
 - Measured generated test targets: wallet totals are 0, 37, 81, 115, 159 and 167 for the build, core, infra-persistence, web-api, combined project modules and full selections; the primitives model target is 436 tests; the composite-unique-service target is 174 tests.
@@ -547,6 +551,15 @@ Milestone 8.17 closes relational-persistence gap X11 and decisions XD1--XD3 unde
 - The EF Core variant adds the generated `ApplicationDbContext`, asynchronous parameterized repository, SQLite test-database fixture and EF Core web factory; its Compose file declares PostgreSQL `18-alpine`, a `pg_isready` health check and an app dependency on `service_healthy`. Generated `Core` and the semantic model/IR remain free of EF/provider references.
 - Default and EF Core full goldens were regenerated from the built CLI and compare byte-for-byte with fresh output. Two runs are deterministic for both options; the default golden has 126 files and the EF Core golden has 129 files. The adapter suite passed `26/26`, the EF Core structural smoke passed `2/2`, and the default and EF Core golden integrations passed `8/8` and `7/7`.
 - `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (`111` files, `1340` passed, `1` skipped), `npm run test:coverage` (98.08% statements, 93.35% branches, 99.29% functions, 98.68% lines) and `git diff --check` passed. The generated EF Core wallet project restored successfully, built with `0` warnings and `0` errors, and passed `167/167` native tests. Docker runtime verification was not run because local `docker info` remains blocked by WSL `E_ACCESSDENIED`; the generated workflow remains the environment-gated verification for the PostgreSQL/Compose runtime.
+
+## Milestone 8.18 Validation
+
+Milestone 8.18 closes soft-delete and restore gap X12 under [ADR-121](../adr/ADR-121-dotnet-soft-delete-and-restore.md). Both persistence options now retain deleted rows as tombstones, hide them from ordinary reads, expose explicit deleted-only routes, and restore them with conflict-safe identifier and business-uniqueness semantics.
+
+- Measured CLI counts for `examples/wallet-service/model.yaml`: default full profile `153` CREATE operations; default module counts `build` `10`, `core` `72`, `infra-persistence` `97`, `web-api` `108`, `bootstrap` `142`; `build+core` `82`, `build+infra-persistence` `107`, `build+web-api` `118`, and `build+bootstrap` `153`. The EF Core full profile is `156`; its `infra-persistence` and `bootstrap` selections are `99` and `145`. The pack precompiles `166` templates across four packs.
+- The generated contract adds `DELETE` tombstones, `GET /{entities}/deleted`, `GET /{entities}/deleted/{id}`, and `POST /{entities}/{id}/restore`. Identifiers remain reserved by tombstones; active unique attributes and groups are reusable while deleted, and restore rejects active collisions with `409`.
+- Default and EF Core goldens were regenerated from the built CLI and compare byte-for-byte with fresh output. Their inventories are `153` and `156` files, respectively; the focused adapter/golden suite passed `29` files and `568` tests, the generation smoke passed `14/14`, persistence passed `2/2`, and structural container packaging passed `1/1` with its Docker case skipped.
+- Generated memory output restored and built with `0` warnings and `0` errors and passed `174/174` native tests. Generated EF Core output restored and built with `0` warnings and `0` errors and passed `173/173` native tests. CI/CD was not awaited; Docker runtime remains environment-gated by the generated workflow.
 
 ## Milestone 7.7 Validation
 

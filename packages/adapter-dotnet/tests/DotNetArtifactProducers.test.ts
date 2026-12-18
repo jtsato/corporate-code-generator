@@ -335,6 +335,22 @@ describe("dotnet clean architecture artifact producers", () => {
         ["core-delete-gateway", `IDelete${typeName}Gateway`],
         ["core-delete-use-case-interface", `IDelete${typeName}UseCase`],
         ["core-delete-use-case", `Delete${typeName}UseCase`],
+        ["core-tombstone-model", typeName],
+        ["core-restore-command", `Restore${typeName}Command`],
+        ["core-restore-command-validator", `Restore${typeName}CommandValidator`],
+        ["core-restore-gateway", `IRestore${typeName}Gateway`],
+        ["core-restore-use-case-interface", `IRestore${typeName}UseCase`],
+        ["core-restore-use-case", `Restore${typeName}UseCase`],
+        ["core-get-deleted-by-id-query", `GetDeleted${typeName}ByIdQuery`],
+        ["core-get-deleted-by-id-query-validator", `GetDeleted${typeName}ByIdQueryValidator`],
+        ["core-get-deleted-by-id-gateway", `IGetDeleted${typeName}ByIdGateway`],
+        ["core-get-deleted-by-id-use-case-interface", `IGetDeleted${typeName}ByIdUseCase`],
+        ["core-get-deleted-by-id-use-case", `GetDeleted${typeName}ByIdUseCase`],
+        ["core-get-deleted-page-query", `GetDeleted${typeName}PageQuery`],
+        ["core-get-deleted-page-query-validator", `GetDeleted${typeName}PageQueryValidator`],
+        ["core-get-deleted-page-gateway", `IGetDeleted${typeName}PageGateway`],
+        ["core-get-deleted-page-use-case-interface", `IGetDeleted${typeName}PageUseCase`],
+        ["core-get-deleted-page-use-case", `GetDeleted${typeName}PageUseCase`],
       ];
       const testFiles: [string, string][] = [
         ["core-create-use-case-test", `Create${typeName}UseCaseTests`],
@@ -343,6 +359,9 @@ describe("dotnet clean architecture artifact producers", () => {
         ["core-update-use-case-test", `Update${typeName}UseCaseTests`],
         ["core-patch-use-case-test", `Patch${typeName}UseCaseTests`],
         ["core-delete-use-case-test", `Delete${typeName}UseCaseTests`],
+        ["core-restore-use-case-test", `Restore${typeName}UseCaseTests`],
+        ["core-get-deleted-by-id-use-case-test", `GetDeleted${typeName}ByIdUseCaseTests`],
+        ["core-get-deleted-page-use-case-test", `GetDeleted${typeName}PageUseCaseTests`],
       ];
 
       return (testsOnly ? testFiles : entityFiles).map(([id, className]) => [id, { featureName, className }]);
@@ -371,7 +390,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...perEntity("Wallets", "Wallet", true),
       ...perEntity("Accounts", "Account", true),
     ]);
-    expect(invocations).toHaveLength(6 + 7 + 60 + 1 + 3 + 12);
+    expect(invocations).toHaveLength(6 + 7 + 92 + 1 + 3 + 18);
   });
 
   it("gives the Core templates their namespaces, names and values", () => {
@@ -476,6 +495,9 @@ describe("dotnet clean architecture artifact producers", () => {
       ["infra-persistence-get-page-provider", { featureName, className: `Get${typeName}PageProvider` }],
       ["infra-persistence-update-provider", { featureName, className: `Update${typeName}Provider` }],
       ["infra-persistence-delete-provider", { featureName, className: `Delete${typeName}Provider` }],
+      ["infra-persistence-restore-provider", { featureName, className: `Restore${typeName}Provider` }],
+      ["infra-persistence-get-deleted-by-id-provider", { featureName, className: `GetDeleted${typeName}ByIdProvider` }],
+      ["infra-persistence-get-deleted-page-provider", { featureName, className: `GetDeleted${typeName}PageProvider` }],
     ];
     const testFiles = (featureName: string, typeName: string): [string, object][] => [
       ["infra-persistence-create-provider-test", { featureName, className: `Create${typeName}ProviderTests` }],
@@ -483,6 +505,9 @@ describe("dotnet clean architecture artifact producers", () => {
       ["infra-persistence-get-page-provider-test", { featureName, className: `Get${typeName}PageProviderTests` }],
       ["infra-persistence-update-provider-test", { featureName, className: `Update${typeName}ProviderTests` }],
       ["infra-persistence-delete-provider-test", { featureName, className: `Delete${typeName}ProviderTests` }],
+      ["infra-persistence-restore-provider-test", { featureName, className: `Restore${typeName}ProviderTests` }],
+      ["infra-persistence-get-deleted-by-id-provider-test", { featureName, className: `GetDeleted${typeName}ByIdProviderTests` }],
+      ["infra-persistence-get-deleted-page-provider-test", { featureName, className: `GetDeleted${typeName}PageProviderTests` }],
     ];
 
     expect(invocations.map((invocation) => [invocation.templateId, invocation.outputVariables])).toEqual([
@@ -497,7 +522,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 2 + 16 + 1 + 2 + 10);
+    expect(invocations).toHaveLength(1 + 2 + 22 + 1 + 2 + 16);
   });
 
   it("gives the persistence templates their projects, namespaces, names and values", () => {
@@ -580,6 +605,8 @@ describe("dotnet clean architecture artifact producers", () => {
       ["web-api-presenter", { featureName, className: `${typeName}Presenter` }],
       ["web-api-endpoints", { featureName, className: `${typeName}Endpoints` }],
       ["web-api-page-response", { featureName, className: `${typeName}PageResponse` }],
+      ["web-api-tombstone-response", { featureName, className: `${typeName}TombstoneResponse` }],
+      ["web-api-tombstone-page-response", { featureName, className: `${typeName}TombstonePageResponse` }],
     ];
     const testFiles = (featureName: string, typeName: string): [string, object][] => [
       ["web-api-create-endpoint-test", { featureName, className: `Create${typeName}EndpointTests` }],
@@ -617,7 +644,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ...testFiles("Wallets", "Wallet"),
       ...testFiles("Accounts", "Account"),
     ]);
-    expect(invocations).toHaveLength(1 + 9 + 3 + 14 + 1 + 6 + 14);
+    expect(invocations).toHaveLength(1 + 9 + 3 + 18 + 1 + 6 + 14);
   });
 
   it("gives the web API templates their projects, namespaces, names and values", () => {

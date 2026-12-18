@@ -25,7 +25,7 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
     {
         ArgumentNullException.ThrowIfNull(entity);
         cancellationToken.ThrowIfCancellationRequested();
-        var current = await entities.SingleOrDefaultAsync(value => value.Id == entity.Id, cancellationToken);
+        var current = await entities.SingleOrDefaultAsync(value => value.Id == entity.Id && value.DeletedAt == null, cancellationToken);
         if (current is null) return null;
         await EnsureNoConflictAsync(entity, true, cancellationToken);
         context.Entry(current).CurrentValues.SetValues(entity);
@@ -33,19 +33,40 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
         return entity;
     }
 
-    public async Task<bool> RemoveAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<bool> SoftDeleteAsync(Guid id, DateTimeOffset deletedAt, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var current = await entities.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+        if (current is null || current.DeletedAt is not null) return false;
+        current.DeletedAt = deletedAt;
+        current.DeletionScope = id.ToString()!;
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RestoreAsync(Guid id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var current = await entities.SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
         if (current is null) return false;
-        entities.Remove(current);
-        await context.SaveChangesAsync(cancellationToken);
+        if (current.DeletedAt is null)
+            throw Conflict([new FieldViolation("id", "common.conflict.value.duplicate", "Value is already in use.")]);
+
+        await EnsureNoConflictAsync(current, true, cancellationToken);
+        current.DeletedAt = null;
+        current.DeletionScope = "ACTIVE";
+        await SaveAsync(cancellationToken);
         return true;
     }
 
     public Task<WalletEntity?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.Id == id && value.DeletedAt == null, cancellationToken);
+    }
+
+    public Task<WalletEntity?> FindDeletedByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return entities.AsNoTracking().SingleOrDefaultAsync(value => value.Id == id && value.DeletedAt != null, cancellationToken);
     }
 
     public async Task<PageResult<WalletEntity>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
@@ -54,7 +75,22 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
         ArgumentNullException.ThrowIfNull(filter);
         cancellationToken.ThrowIfCancellationRequested();
 
-        IQueryable<WalletEntity> query = entities.AsNoTracking();
+        IQueryable<WalletEntity> query = entities.AsNoTracking().Where(value => value.DeletedAt == null);
+        foreach (var condition in filter.Conditions) query = ApplyFilter(query, condition);
+
+        var totalItems = await query.LongCountAsync(cancellationToken);
+        query = ApplySort(query, page.Sort);
+        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        return new PageResult<WalletEntity>(items, page.Page, page.Size, totalItems);
+    }
+
+    public async Task<PageResult<WalletEntity>> FindDeletedPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(filter);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IQueryable<WalletEntity> query = entities.AsNoTracking().Where(value => value.DeletedAt != null);
         foreach (var condition in filter.Conditions) query = ApplyFilter(query, condition);
 
         var totalItems = await query.LongCountAsync(cancellationToken);
@@ -65,11 +101,12 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
 
     private async Task EnsureNoConflictAsync(WalletEntity candidate, bool replacing, CancellationToken cancellationToken)
     {
-        var others = entities.AsNoTracking()
+        var allOthers = entities.AsNoTracking()
             .Where(value => !replacing || value.Id != candidate.Id);
+        var others = allOthers.Where(value => value.DeletedAt == null);
         var violations = new List<FieldViolation>();
 
-        if (await others.AnyAsync(value => value.Id == candidate.Id, cancellationToken))
+        if (await allOthers.AnyAsync(value => value.Id == candidate.Id, cancellationToken))
             Report(violations, "id");
 
         if (await others.AnyAsync(other => other.Balance == candidate.Balance, cancellationToken)) Report(violations, "balance");

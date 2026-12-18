@@ -1,0 +1,10 @@
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public interface {{ names.getDeletedPageUseCaseInterface }}
+{
+    Task<PageResult<{{ typeName }}Tombstone>> ExecuteAsync({{ names.getDeletedPageQuery }} query, CancellationToken cancellationToken);
+}

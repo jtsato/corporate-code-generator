@@ -1,0 +1,10 @@
+namespace {{ namespace }};
+
+/// <summary>Payload exposed only by the deleted-record queries.</summary>
+public sealed record {{ typeName }}Tombstone
+{
+{%- for property in properties %}
+    {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
+{%- endfor %}
+    public required DateTimeOffset DeletedAt { get; init; }
+}

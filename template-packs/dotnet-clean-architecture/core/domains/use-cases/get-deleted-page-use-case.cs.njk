@@ -1,0 +1,24 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+
+namespace {{ namespaces.useCases }};
+
+public sealed class {{ names.getDeletedPageUseCase }} : {{ names.getDeletedPageUseCaseInterface }}
+{
+    private readonly {{ names.getDeletedPageGateway }} gateway;
+
+    public {{ names.getDeletedPageUseCase }}({{ names.getDeletedPageGateway }} gateway)
+    {
+        this.gateway = gateway;
+    }
+
+    public Task<PageResult<{{ typeName }}Tombstone>> ExecuteAsync({{ names.getDeletedPageQuery }} query, CancellationToken cancellationToken)
+    {
+        {{ names.getDeletedPageQueryValidator }}.Validate(query);
+        var page = new PageRequest(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize, query.Sort);
+        return gateway.ExecuteAsync(page, query.Filter ?? FilterExpression.Empty, cancellationToken);
+    }
+}

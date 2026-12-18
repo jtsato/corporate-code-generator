@@ -1,0 +1,6 @@
+namespace {{ namespaces.gateways }};
+
+public interface {{ names.restoreGateway }}
+{
+    Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken);
+}

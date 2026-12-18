@@ -48,6 +48,21 @@ export function deleteEndpointName(typeName: string): string {
   return `Delete${typeName}`;
 }
 
+/** `GetDeletedWalletById`: the operation name of the deleted-by-id endpoint. */
+export function getDeletedByIdEndpointName(typeName: string): string {
+  return `GetDeleted${typeName}ById`;
+}
+
+/** `GetDeletedWalletPage`: the operation name of the deleted-page endpoint. */
+export function getDeletedPageEndpointName(typeName: string): string {
+  return `GetDeleted${typeName}Page`;
+}
+
+/** `RestoreWallet`: the operation name of the restore endpoint. */
+export function restoreEndpointName(typeName: string): string {
+  return `Restore${typeName}`;
+}
+
 /** `MapWalletEndpoints`: the extension method that maps both endpoints. */
 export function mapEndpointsMethodName(typeName: string): string {
   return `Map${typeName}Endpoints`;
@@ -65,4 +80,19 @@ export const HEALTH_READY_PATH = "/health-check/ready";
 /** `/wallets/{id}`: the route template of an entity's get-by-id endpoint. */
 export function getByIdPath(typeName: string): string {
   return `${collectionPath(typeName)}/{id}`;
+}
+
+/** `/wallets/deleted`: the route of the deleted-only collection endpoint. */
+export function deletedCollectionPath(typeName: string): string {
+  return `${collectionPath(typeName)}/deleted`;
+}
+
+/** `/wallets/deleted/{id}`: the route of the deleted-by-id endpoint. */
+export function deletedByIdPath(typeName: string): string {
+  return `${deletedCollectionPath(typeName)}/{id}`;
+}
+
+/** `/wallets/{id}/restore`: the route of the restore endpoint. */
+export function restorePath(typeName: string): string {
+  return `${getByIdPath(typeName)}/restore`;
 }

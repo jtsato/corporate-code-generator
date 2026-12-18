@@ -22,6 +22,7 @@ public sealed class DeleteWalletProviderTests
 
         Assert.True(result);
         Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+        Assert.NotNull(await repository.FindDeletedByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class DeleteWalletProviderTests
     }
 
     [Fact]
-    public async Task PlacesAnEntityAddedAgainAfterTheOthers()
+    public async Task KeepsTheDeletedIdentifierReserved()
     {
         var repository = new WalletRepository();
         var provider = new DeleteWalletProvider(repository);
@@ -44,10 +45,11 @@ public sealed class DeleteWalletProviderTests
         await repository.AddAsync(Other(), cancellationToken);
 
         await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken);
-        await repository.AddAsync(Stored(), cancellationToken);
+        await Assert.ThrowsAsync<Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions.ConflictException>(
+            () => repository.AddAsync(Stored(), cancellationToken));
 
         var page = await new GetWalletPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
-        Assert.Equal([OtherModel(), StoredModel()], page.Items);
+        Assert.Equal([OtherModel()], page.Items);
     }
 
     [Fact]

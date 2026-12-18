@@ -62,6 +62,22 @@ const ENTITY_CORE_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-delete-gateway", (entity) => entity.names.deleteGateway],
   ["core-delete-use-case-interface", (entity) => entity.names.deleteUseCaseInterface],
   ["core-delete-use-case", (entity) => entity.names.deleteUseCase],
+  ["core-tombstone-model", (entity) => entity.typeName],
+  ["core-restore-command", (entity) => entity.names.restoreCommand],
+  ["core-restore-command-validator", (entity) => entity.names.restoreCommandValidator],
+  ["core-restore-gateway", (entity) => entity.names.restoreGateway],
+  ["core-restore-use-case-interface", (entity) => entity.names.restoreUseCaseInterface],
+  ["core-restore-use-case", (entity) => entity.names.restoreUseCase],
+  ["core-get-deleted-by-id-query", (entity) => entity.names.getDeletedByIdQuery],
+  ["core-get-deleted-by-id-query-validator", (entity) => entity.names.getDeletedByIdQueryValidator],
+  ["core-get-deleted-by-id-gateway", (entity) => entity.names.getDeletedByIdGateway],
+  ["core-get-deleted-by-id-use-case-interface", (entity) => entity.names.getDeletedByIdUseCaseInterface],
+  ["core-get-deleted-by-id-use-case", (entity) => entity.names.getDeletedByIdUseCase],
+  ["core-get-deleted-page-query", (entity) => entity.names.getDeletedPageQuery],
+  ["core-get-deleted-page-query-validator", (entity) => entity.names.getDeletedPageQueryValidator],
+  ["core-get-deleted-page-gateway", (entity) => entity.names.getDeletedPageGateway],
+  ["core-get-deleted-page-use-case-interface", (entity) => entity.names.getDeletedPageUseCaseInterface],
+  ["core-get-deleted-page-use-case", (entity) => entity.names.getDeletedPageUseCase],
 ];
 
 /** The UnitTest.Core files of one entity, in producer order. */
@@ -72,6 +88,9 @@ const ENTITY_TEST_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-update-use-case-test", (entity) => entity.names.updateUseCaseTests],
   ["core-patch-use-case-test", (entity) => entity.names.patchUseCaseTests],
   ["core-delete-use-case-test", (entity) => entity.names.deleteUseCaseTests],
+  ["core-restore-use-case-test", (entity) => entity.names.restoreUseCaseTests],
+  ["core-get-deleted-by-id-use-case-test", (entity) => entity.names.getDeletedByIdUseCaseTests],
+  ["core-get-deleted-page-use-case-test", (entity) => entity.names.getDeletedPageUseCaseTests],
 ];
 
 export class DotNetCleanArchitectureCoreArtifactProducer

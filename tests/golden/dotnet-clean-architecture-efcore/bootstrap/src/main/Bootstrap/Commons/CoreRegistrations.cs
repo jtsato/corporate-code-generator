@@ -14,6 +14,9 @@ public static class CoreRegistrations
         services.AddScoped<IUpdateWalletUseCase, UpdateWalletUseCase>();
         services.AddScoped<IPatchWalletUseCase, PatchWalletUseCase>();
         services.AddScoped<IDeleteWalletUseCase, DeleteWalletUseCase>();
+        services.AddScoped<IRestoreWalletUseCase, RestoreWalletUseCase>();
+        services.AddScoped<IGetDeletedWalletByIdUseCase, GetDeletedWalletByIdUseCase>();
+        services.AddScoped<IGetDeletedWalletPageUseCase, GetDeletedWalletPageUseCase>();
         return services;
     }
 }

@@ -5,4 +5,6 @@ public sealed record {{ names.persistenceEntity }}
 {%- for property in properties %}
     {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
 {%- endfor %}
+    public DateTimeOffset? DeletedAt { get; set; }
+    public string DeletionScope { get; set; } = "ACTIVE";
 }

@@ -21,13 +21,16 @@ public sealed class OpenApiDocumentTests
         Assert.Equal(200, (int)response.StatusCode);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         var paths = document.RootElement.GetProperty("paths");
-        Assert.Equal(["/wallets", "/wallets/{id}"], paths.EnumerateObject().Select(path => path.Name));
+        Assert.Equal(["/wallets", "/wallets/deleted", "/wallets/deleted/{id}", "/wallets/{id}/restore", "/wallets/{id}"], paths.EnumerateObject().Select(path => path.Name));
         Assert.Equal("CreateWallet", paths.GetProperty("/wallets").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Equal("GetWalletById", paths.GetProperty("/wallets/{id}").GetProperty("get").GetProperty("operationId").GetString());
         Assert.Equal("GetWalletPage", paths.GetProperty("/wallets").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("GetDeletedWalletPage", paths.GetProperty("/wallets/deleted").GetProperty("get").GetProperty("operationId").GetString());
+        Assert.Equal("GetDeletedWalletById", paths.GetProperty("/wallets/deleted/{id}").GetProperty("get").GetProperty("operationId").GetString());
         Assert.Equal("UpdateWallet", paths.GetProperty("/wallets/{id}").GetProperty("put").GetProperty("operationId").GetString());
         Assert.Equal("PatchWallet", paths.GetProperty("/wallets/{id}").GetProperty("patch").GetProperty("operationId").GetString());
         Assert.Equal("DeleteWallet", paths.GetProperty("/wallets/{id}").GetProperty("delete").GetProperty("operationId").GetString());
+        Assert.Equal("RestoreWallet", paths.GetProperty("/wallets/{id}/restore").GetProperty("post").GetProperty("operationId").GetString());
         Assert.Contains("409", paths.GetProperty("/wallets").GetProperty("post").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("put").GetProperty("responses").EnumerateObject().Select(response => response.Name));
         Assert.Contains("409", paths.GetProperty("/wallets/{id}").GetProperty("patch").GetProperty("responses").EnumerateObject().Select(response => response.Name));

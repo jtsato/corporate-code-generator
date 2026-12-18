@@ -14,9 +14,9 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
 const modelPath = join(repoRoot, "examples", "wallet-service", "model.yaml");
 const profileId = "dotnet-clean-architecture";
-const fullExpectedCount = 126;
+const fullExpectedCount = 153;
 const buildExpectedCount = 10;
-const buildCoreExpectedCount = 63;
+const buildCoreExpectedCount = 82;
 
 interface GeneratedProject {
   readonly root: string;

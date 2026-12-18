@@ -1,0 +1,29 @@
+using {{ namespaces.commands }};
+using {{ namespaces.gateways }};
+using {{ namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.restoreUseCaseTests }}
+{
+    [Fact]
+    public async Task RestoresThroughTheGateway()
+    {
+        var gateway = new FakeGateway(true);
+        await new {{ names.restoreUseCase }}(gateway).ExecuteAsync(
+            new {{ names.restoreCommand }} { {{ identifier.name }} = {{ identifier.sampleValue }} },
+            TestContext.Current.CancellationToken);
+        Assert.Equal([{{ identifier.sampleValue }}], gateway.Received);
+    }
+
+    private sealed class FakeGateway(bool result) : {{ names.restoreGateway }}
+    {
+        public List<{{ identifier.type }}> Received { get; } = [];
+        public Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+        {
+            Received.Add(id);
+            return Task.FromResult(result);
+        }
+    }
+}

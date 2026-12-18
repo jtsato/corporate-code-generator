@@ -14,6 +14,6 @@ public sealed class DeleteWalletProvider : IDeleteWalletGateway
 
     public async Task<bool> ExecuteAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await repository.RemoveAsync(id, cancellationToken);
+        return await repository.SoftDeleteAsync(id, DateTimeOffset.UtcNow, cancellationToken);
     }
 }

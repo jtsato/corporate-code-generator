@@ -4,4 +4,6 @@ public sealed record WalletEntity
 {
     public required Guid Id { get; init; }
     public required decimal Balance { get; init; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public string DeletionScope { get; set; } = "ACTIVE";
 }

@@ -12,7 +12,7 @@ describe("golden tree dotnet-clean-architecture-efcore", () => {
   beforeAll(async () => { await golden.generate(); }, 120_000);
 
   it("has the measured EF Core golden inventory", () => {
-    expect(golden.goldenFileCount).toBe(129);
+    expect(golden.goldenFileCount).toBe(156);
   });
 
   it.each(golden.modules)("matches every golden file of module %s", (module) => {

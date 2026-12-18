@@ -46,13 +46,13 @@ describe("dotnet EF Core persistence smoke test", () => {
       expect(await generate(memoryRoot, "persistence=memory")).toBe(0);
       const defaultSnapshot = await snapshot(defaultRoot);
       expect(await snapshot(memoryRoot)).toEqual(defaultSnapshot);
-      expect(defaultSnapshot.size).toBe(126);
+      expect(defaultSnapshot.size).toBe(153);
 
       expect(await generate(firstEfRoot, "persistence=efcore")).toBe(0);
       expect(await generate(secondEfRoot, "persistence=efcore")).toBe(0);
       const efSnapshot = await snapshot(firstEfRoot);
       expect(await snapshot(secondEfRoot)).toEqual(efSnapshot);
-      expect(efSnapshot.size).toBe(129);
+      expect(efSnapshot.size).toBe(156);
 
       await expect(access(join(firstEfRoot, "src/main/Infra.Persistence/Database/ApplicationDbContext.cs"))).resolves.toBeUndefined();
       await expect(access(join(firstEfRoot, "src/test/IntegrationTest.Infra.Persistence/Commons/EfCoreTestDatabase.cs"))).resolves.toBeUndefined();

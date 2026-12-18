@@ -1,0 +1,35 @@
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+using {{ namespaces.persistenceRepositories }};
+using Xunit;{% if repositoryTestMode == "efcore" %}
+using Microsoft.Extensions.DependencyInjection;
+using {{ repositoryTestCommonsNamespace }};{% endif %}
+
+namespace {{ namespaces.integrationTests }};
+
+public sealed class {{ names.getDeletedByIdProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
+{
+{% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+    private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}    [Fact]
+    public async Task ReturnsTheDeletedTombstone()
+    {
+        var repository = {{ repositoryFactory }};
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.SoftDeleteAsync({{ identifier.sampleValue }}, DateTimeOffset.UtcNow, cancellationToken);
+
+        var result = await new {{ names.getDeletedByIdProvider }}(repository).ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
+
+        Assert.NotNull(result);
+        Assert.Equal({{ identifier.sampleValue }}, result.{{ identifier.name }});
+        Assert.NotEqual(default, result.DeletedAt);
+    }
+}

@@ -1,0 +1,30 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+
+namespace {{ namespaces.queries }};
+
+internal static class {{ names.getDeletedPageQueryValidator }}
+{
+    private static readonly HashSet<string> FilterFields = new([{{ page.filterFieldNamesLiteral }}], StringComparer.Ordinal);
+    private static readonly HashSet<string> SortFields = new([{{ page.sortFieldNamesLiteral }}], StringComparer.Ordinal);
+
+    public static void Validate({{ names.getDeletedPageQuery }} query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var violations = new List<FieldViolation>(PageRequest.Violations(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize));
+        var conditions = (query.Filter ?? FilterExpression.Empty).Conditions;
+        for (var index = 0; index < conditions.Count; index++)
+        {
+            if (!FilterFields.Contains(conditions[index].Field))
+                violations.Add(new FieldViolation($"filter[{index}]", "{{ page.unsupportedFilterField.key }}", "{{ page.unsupportedFilterField.message }}"));
+        }
+        var orders = query.Sort ?? [];
+        for (var index = 0; index < orders.Count; index++)
+        {
+            if (!SortFields.Contains(orders[index].Field))
+                violations.Add(new FieldViolation($"sort[{index}]", "{{ page.unsupportedSortField.key }}", "{{ page.unsupportedSortField.message }}"));
+        }
+        if (violations.Count > 0) throw new ValidationException(violations);
+    }
+}
