@@ -31,7 +31,7 @@ public sealed class CompositionRootTests
         Assert.Equal(201, (int)created.StatusCode);
         Assert.Equal("{{ entity.route }}/{{ entity.sampleRouteValue }}", created.Headers.Location?.OriginalString);
         Assert.Equal(200, (int)read.StatusCode);
-        Assert.Equal("""{{ entity.sampleBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));
+{% if entity.audited %}        AssertAuditedResponse(read);{% else %}        Assert.Equal("""{{ entity.sampleBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));{% endif %}
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class CompositionRootTests
 
         Assert.Equal(201, (int)created.StatusCode);
         Assert.Equal(200, (int)page.StatusCode);
-        Assert.Equal("""{{ entity.samplePageBody }}""", await page.Content.ReadAsStringAsync(cancellationToken));
+{% if entity.audited %}        AssertAuditedPage(page);{% else %}        Assert.Equal("""{{ entity.samplePageBody }}""", await page.Content.ReadAsStringAsync(cancellationToken));{% endif %}
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class CompositionRootTests
 
         Assert.Equal(201, (int)created.StatusCode);
         Assert.Equal(200, (int)sorted.StatusCode);
-        Assert.Equal("""{{ entity.samplePageBody }}""", await sorted.Content.ReadAsStringAsync(cancellationToken));
+{% if entity.audited %}        AssertAuditedPage(sorted);{% else %}        Assert.Equal("""{{ entity.samplePageBody }}""", await sorted.Content.ReadAsStringAsync(cancellationToken));{% endif %}
         Assert.Equal(400, (int)rejected.StatusCode);
     }
 
@@ -82,9 +82,9 @@ public sealed class CompositionRootTests
 
         Assert.Equal(201, (int)created.StatusCode);
         Assert.Equal(200, (int)replaced.StatusCode);
-        Assert.Equal("""{{ entity.updatedBody }}""", await replaced.Content.ReadAsStringAsync(cancellationToken));
+{% if entity.audited %}        AssertAuditedResponse(replaced);{% else %}        Assert.Equal("""{{ entity.updatedBody }}""", await replaced.Content.ReadAsStringAsync(cancellationToken));{% endif %}
         Assert.Equal(200, (int)read.StatusCode);
-        Assert.Equal("""{{ entity.updatedBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));
+{% if entity.audited %}        AssertAuditedResponse(read);{% else %}        Assert.Equal("""{{ entity.updatedBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));{% endif %}
         Assert.Equal(204, (int)deleted.StatusCode);
         Assert.Equal(404, (int)missing.StatusCode);
     }
@@ -151,6 +151,22 @@ public sealed class CompositionRootTests
         Assert.Equal("""{{ test.responseBody }}""", await rejected.Content.ReadAsStringAsync(cancellationToken));
     }
 {% endfor %}{% endfor %}
+{%- if hasAuditedEntities %}
+    private static void AssertAuditedResponse(HttpResponseMessage response)
+    {
+        using var body = global::System.Text.Json.JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+        Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+    }
+
+    private static void AssertAuditedPage(HttpResponseMessage response)
+    {
+        using var body = global::System.Text.Json.JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        var item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+        Assert.True(item.GetProperty("createdAt").GetDateTimeOffset() != default);
+        Assert.True(item.GetProperty("updatedAt").GetDateTimeOffset() != default);
+    }
+{%- endif %}
     private static void AssertSingleton<TService, TImplementation>(IServiceProvider first, IServiceProvider second)
         where TService : class
     {

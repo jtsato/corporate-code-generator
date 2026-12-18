@@ -1,8 +1,10 @@
 schemaVersion: "1.0"
 
+# Deliberately the same application and attributes as
+# `examples/wallet-service`, differing only in `audited: true`.
 application:
-  name: audited-wallet-service
-  namespace: io.github.jtsato.auditedwalletservice
+  name: wallet-service
+  namespace: io.github.jtsato.walletservice
 
 entities:
   - name: Wallet
@@ -16,3 +18,4 @@ entities:
       - name: balance
         type: decimal
         required: true
+        unique: true

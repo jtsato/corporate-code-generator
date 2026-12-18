@@ -14,6 +14,9 @@ public sealed class {{ names.getByIdEndpointTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         });
         await using var host = await gateway.StartAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -21,7 +24,13 @@ public sealed class {{ names.getByIdEndpointTests }}
         using var response = await host.Client.GetAsync("{{ web.route }}/{{ web.sampleRouteValue }}", cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ web.sampleBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ web.sampleBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
     }
 
     [Fact]

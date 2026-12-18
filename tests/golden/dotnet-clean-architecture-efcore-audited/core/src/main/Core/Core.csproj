@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Github.Jtsato.Walletservice.Core</RootNamespace>
+    <AssemblyName>Io.Github.Jtsato.Walletservice.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>

@@ -427,6 +427,8 @@ describe("dotnet clean architecture artifact producers", () => {
         unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
         unitTestExceptions: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Exceptions",
       },
+      timeNamespace: "Io.Github.Jtsato.Walletservice.Core.Commons.Time",
+      clockTypeName: "IClock",
       paging: {
         defaultPage: 0,
         defaultSize: 20,

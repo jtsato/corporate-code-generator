@@ -28,6 +28,8 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
         var current = await entities.SingleOrDefaultAsync(value => value.{{ identifier.name }} == entity.{{ identifier.name }} && value.DeletedAt == null, cancellationToken);
         if (current is null) return null;
         await EnsureNoConflictAsync(entity, true, cancellationToken);
+{%- if audited %}        entity.CreatedAt = current.CreatedAt;
+{%- endif %}
         context.Entry(current).CurrentValues.SetValues(entity);
         await SaveAsync(cancellationToken);
         return entity;

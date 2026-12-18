@@ -97,6 +97,8 @@ export interface DotNetEntityNamespacesTemplateModel {
   readonly webApiTests: string;
   /** Namespace of the shared paging types of Core. */
   readonly commonsPaging: string;
+  /** Namespace of the Core clock port used only by audited entities. */
+  readonly commonsTime: string;
   readonly commonsExceptions: string;
   /** Namespace of the shared filter types of Core. */
   readonly commonsFilters: string;
@@ -504,6 +506,8 @@ export interface DotNetEntityTemplateModel {
   readonly name: string;
   readonly typeName: string;
   readonly featureName: string;
+  /** Whether this entity opts into server-managed creation and update timestamps. */
+  readonly audited: boolean;
   /** Namespace of the domain model; the other namespaces are in `namespaces`. */
   readonly namespace: string;
   readonly namespaces: DotNetEntityNamespacesTemplateModel;
@@ -542,6 +546,8 @@ export interface DotNetEntityTemplateModel {
   readonly patchMissingIdentifierTest: DotNetPatchRejectionTestTemplateModel;
   /** Every property with its sample value: the input of the happy-path create test. */
   readonly sampleInitializers: readonly DotNetInitializerTemplateModel[];
+  /** Fixed server-managed timestamps used by generated persistence fixtures. */
+  readonly auditTestInitializers: readonly DotNetInitializerTemplateModel[];
   readonly createMissingValueTests: readonly DotNetMissingValueTestTemplateModel[];
   readonly getByIdMissingValueTest: {
     readonly methodName: string;
@@ -569,6 +575,8 @@ export interface DotNetCoreNamespacesTemplateModel {
 
 export interface DotNetCoreTemplateModel {
   readonly namespaces: DotNetCoreNamespacesTemplateModel;
+  readonly timeNamespace: string;
+  readonly clockTypeName: string;
   readonly paging: DotNetPagingTemplateModel;
   /** The members of `FilterOperator`, in declaration order. */
   readonly filterOperators: readonly string[];
@@ -692,6 +700,8 @@ export interface DotNetRegistrationTemplateModel {
   readonly method: string;
   /** What goes between the angle brackets, for example `ICreateWalletUseCase, CreateWalletUseCase`. */
   readonly typeArguments: string;
+  /** Optional constructor/factory argument for registrations such as TimeProvider.System. */
+  readonly value?: string;
 }
 
 export interface DotNetSingletonAssertionTemplateModel {
@@ -703,6 +713,7 @@ export interface DotNetSingletonAssertionTemplateModel {
 
 export interface DotNetBootstrapEntityTemplateModel {
   readonly typeName: string;
+  readonly audited: boolean;
   readonly singletonTestName: string;
   readonly roundTripTestName: string;
   readonly singletonAssertions: readonly DotNetSingletonAssertionTemplateModel[];
@@ -757,6 +768,9 @@ export interface DotNetBootstrapTemplateModel {
   readonly integrationTestRootNamespace: string;
   /** Namespace of the IntegrationTest.Bootstrap tests. */
   readonly testCommonsNamespace: string;
+  readonly hasAuditedEntities: boolean;
+  readonly clockNamespace: string;
+  readonly timeProviderClockTypeName: string;
   readonly programUsings: readonly string[];
   readonly coreRegistrationsUsings: readonly string[];
   readonly infraPersistenceRegistrationsUsings: readonly string[];

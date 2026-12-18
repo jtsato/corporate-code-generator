@@ -1,5 +1,7 @@
 using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using {{ namespaces.models }};
 using {{ namespaces.persistenceModels }};
 using {{ namespaces.persistenceProviders }};
@@ -23,7 +25,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task RemovesTheStoredEntity()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository);
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
 
@@ -37,7 +39,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     [Fact]
     public async Task ReturnsFalseForAnUnknownIdentifier()
     {
-        var provider = new {{ names.deleteProvider }}({{ repositoryFactory }});
+        var provider = new {{ names.deleteProvider }}({{ repositoryFactory }}{% if audited %}, new FixedClock(){% endif %});
 
         var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken);
 
@@ -48,7 +50,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task KeepsTheDeletedIdentifierReserved()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository);
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
         await repository.AddAsync(Other(), cancellationToken);
@@ -65,7 +67,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task RemovesNothingWhenCanceled()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository);
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
 
@@ -82,6 +84,9 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         };
     }
 
@@ -90,6 +95,9 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
         return new {{ names.persistenceEntity }}
         {
 {%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };
@@ -102,6 +110,9 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         };
     }
 
@@ -112,6 +123,15 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in page.secondSampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         };
     }
+{%- if audited %}
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset GetUtcNow() => new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    }
+{%- endif %}
 }

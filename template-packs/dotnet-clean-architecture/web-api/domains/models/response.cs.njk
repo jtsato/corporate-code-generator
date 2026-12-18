@@ -8,4 +8,10 @@ public sealed record {{ names.response }}
     [JsonPropertyName("{{ property.jsonName }}")]
     {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
 {%- endfor %}
+{%- if audited %}
+    [JsonPropertyName("createdAt")]
+    public required DateTimeOffset CreatedAt { get; init; }
+    [JsonPropertyName("updatedAt")]
+    public required DateTimeOffset UpdatedAt { get; init; }
+{%- endif %}
 }

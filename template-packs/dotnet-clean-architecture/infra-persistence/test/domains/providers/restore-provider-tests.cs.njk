@@ -33,5 +33,8 @@ public sealed class {{ names.restoreProviderTests }}{% if repositoryTestMode == 
 {%- for initializer in sampleInitializers %}
         {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
     };
 }

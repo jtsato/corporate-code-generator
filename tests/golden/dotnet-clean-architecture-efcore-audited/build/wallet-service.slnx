@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/main/">
+    <Project Path="src/main/Bootstrap/Bootstrap.csproj" />
+    <Project Path="src/main/Core/Core.csproj" />
+    <Project Path="src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj" />
+    <Project Path="src/main/Infra.Persistence/Infra.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/test/">
+    <Project Path="src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj" />
+    <Project Path="src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj" />
+    <Project Path="src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj" />
+    <Project Path="src/test/UnitTest.Core/UnitTest.Core.csproj" />
+  </Folder>
+</Solution>

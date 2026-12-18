@@ -89,6 +89,11 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
         outputVariables: {},
       },
       ...sharedInvocations(persistence === "efcore" ? EFCORE_BOOTSTRAP_TEMPLATE_IDS : BOOTSTRAP_TEMPLATE_IDS),
+      ...(application.bootstrap.hasAuditedEntities
+        ? [
+          { templateId: "bootstrap-time-provider-clock", model: application.bootstrap, outputVariables: {} },
+        ]
+        : []),
       {
         templateId: "bootstrap-integration-test-project",
         model: {
@@ -102,6 +107,11 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
         outputVariables: {},
       },
       ...sharedInvocations(persistence === "efcore" ? EFCORE_BOOTSTRAP_TEST_TEMPLATE_IDS : BOOTSTRAP_TEST_TEMPLATE_IDS),
+      ...(application.bootstrap.hasAuditedEntities
+        ? [
+          { templateId: "bootstrap-time-provider-clock-test", model: application.bootstrap, outputVariables: {} },
+        ]
+        : []),
     ];
   }
 }

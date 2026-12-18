@@ -1,4 +1,6 @@
 using {{ namespaces.models }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using Xunit;
 
 namespace {{ namespaces.webApiTests }};
@@ -17,13 +19,22 @@ public sealed class {{ names.createEndpointTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         };
 
         using var response = await host.Client.PostAsync("{{ web.route }}", content, cancellationToken);
 
         Assert.Equal(201, (int)response.StatusCode);
         Assert.Equal("{{ web.route }}/{{ web.sampleRouteValue }}", response.Headers.Location?.OriginalString);
-        Assert.Equal("""{{ web.sampleBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ web.sampleBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
         Assert.Equal([expected], gateway.Stored);
     }
 

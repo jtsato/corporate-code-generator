@@ -1,19 +1,25 @@
 using {{ namespaces.gateways }};
 using {{ namespaces.persistenceRepositories }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 
 namespace {{ namespaces.persistenceProviders }};
 
 public sealed class {{ names.deleteProvider }} : {{ names.deleteGateway }}
 {
     private readonly {{ names.repository }} repository;
+{%- if audited %}    private readonly IClock clock;
+{%- endif %}
 
-    public {{ names.deleteProvider }}({{ names.repository }} repository)
+    public {{ names.deleteProvider }}({{ names.repository }} repository{% if audited %}, IClock clock{% endif %})
     {
         this.repository = repository;
+{%- if audited %}        this.clock = clock;
+{%- endif %}
     }
 
     public async Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
     {
-        return await repository.SoftDeleteAsync(id, DateTimeOffset.UtcNow, cancellationToken);
+        return await repository.SoftDeleteAsync(id, {% if audited %}clock.GetUtcNow(){%- else -%}DateTimeOffset.UtcNow{% endif %}, cancellationToken);
     }
 }

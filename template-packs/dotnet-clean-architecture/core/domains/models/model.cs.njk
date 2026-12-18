@@ -5,4 +5,8 @@ public sealed record {{ typeName }}
 {%- for property in properties %}
     {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
 {%- endfor %}
+{%- if audited %}
+    public DateTimeOffset? CreatedAt { get; init; }
+    public DateTimeOffset? UpdatedAt { get; init; }
+{%- endif %}
 }

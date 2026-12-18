@@ -1,0 +1,21 @@
+using {{ commonsNamespace }};
+using Xunit;
+
+namespace {{ testCommonsNamespace }};
+
+public sealed class {{ timeProviderClockTypeName }}Tests
+{
+    [Fact]
+    public void ReadsTheInjectedTimeProvider()
+    {
+        var expected = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        var clock = new {{ commonsNamespace }}.{{ timeProviderClockTypeName }}(new FixedTimeProvider(expected));
+
+        Assert.Equal(expected, clock.GetUtcNow());
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset value) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => value;
+    }
+}

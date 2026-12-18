@@ -78,6 +78,10 @@ templates:
     module: core
     template: core/commons/exceptions/ConflictException.cs.njk
     output: src/main/Core/Commons/Exceptions/ConflictException.cs
+  - id: core-clock
+    module: core
+    template: core/commons/time/clock.cs.njk
+    output: src/main/Core/Commons/Time/IClock.cs
   - id: core-page-request
     module: core
     template: core/commons/paging/page-request.cs.njk
@@ -638,6 +642,10 @@ templates:
     module: bootstrap
     template: bootstrap/commons/core-registrations-efcore.cs.njk
     output: src/main/Bootstrap/Commons/CoreRegistrations.cs
+  - id: bootstrap-time-provider-clock
+    module: bootstrap
+    template: bootstrap/commons/time-provider-clock.cs.njk
+    output: src/main/Bootstrap/Commons/TimeProviderClock.cs
   - id: bootstrap-infra-persistence-registrations
     module: bootstrap
     template: bootstrap/commons/infra-persistence-registrations.cs.njk
@@ -666,3 +674,7 @@ templates:
     module: bootstrap
     template: bootstrap/test/commons/open-api-document-tests.cs.njk
     output: src/test/IntegrationTest.Bootstrap/Commons/OpenApiDocumentTests.cs
+  - id: bootstrap-time-provider-clock-test
+    module: bootstrap
+    template: bootstrap/test/commons/time-provider-clock-tests.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/TimeProviderClockTests.cs

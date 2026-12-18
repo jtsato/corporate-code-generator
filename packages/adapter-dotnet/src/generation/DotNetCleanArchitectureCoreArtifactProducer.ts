@@ -137,6 +137,13 @@ export class DotNetCleanArchitectureCoreArtifactProducer
       { templateId: "core-validation-exception", model: commonsModel, outputVariables: {} },
       { templateId: "core-not-found-exception", model: commonsModel, outputVariables: {} },
       { templateId: "core-conflict-exception", model: commonsModel, outputVariables: {} },
+      ...(application.core.timeNamespace && application.entities.some((entity) => entity.audited)
+        ? [{
+          templateId: "core-clock",
+          model: application.core,
+          outputVariables: {},
+        }]
+        : []),
       ...sharedInvocations(SHARED_CORE_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_CORE_FILES),
       {

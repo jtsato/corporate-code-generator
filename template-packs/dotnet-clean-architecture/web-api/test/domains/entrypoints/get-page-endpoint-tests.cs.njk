@@ -18,7 +18,14 @@ public sealed class {{ names.getPageEndpointTests }}
         using var response = await host.Client.GetAsync("{{ web.route }}", cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ web.samplePageBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            var item = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray());
+            Assert.True(item.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(item.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ web.samplePageBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
     }
 
     [Fact]
@@ -301,6 +308,9 @@ public sealed class {{ names.getPageEndpointTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         };
     }
 }

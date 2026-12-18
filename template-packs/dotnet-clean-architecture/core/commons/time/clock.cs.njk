@@ -1,0 +1,7 @@
+namespace {{ timeNamespace }};
+
+/// <summary>Application clock port used by audited use cases.</summary>
+public interface {{ clockTypeName }}
+{
+    DateTimeOffset GetUtcNow();
+}

@@ -381,6 +381,8 @@ export class DotNetApplicationTransformer {
 
   private coreOf(rootNamespace: string): DotNetCoreTemplateModel {
     return {
+      timeNamespace: `${rootNamespace}.Core.Commons.Time`,
+      clockTypeName: "IClock",
       namespaces: {
         exceptions: `${rootNamespace}.Core.Commons.Exceptions`,
         paging: `${rootNamespace}.Core.Commons.Paging`,
@@ -460,14 +462,21 @@ export class DotNetApplicationTransformer {
       method: persistence === "efcore" ? "AddScoped" : REGISTRATION_METHOD,
       typeArguments: typeArguments.join(", "),
     });
+    const hasAuditedEntities = entities.some((entity) => entity.audited);
 
     return {
       rootNamespace: bootstrap,
       commonsNamespace: `${bootstrap}.Commons`,
       integrationTestRootNamespace: test,
       testCommonsNamespace: `${test}.Commons`,
+      hasAuditedEntities,
+      clockNamespace: `${rootNamespace}.Core.Commons.Time`,
+      timeProviderClockTypeName: "TimeProviderClock",
       programUsings: orderUsings([`${bootstrap}.Commons`, webApiCommons]),
-      coreRegistrationsUsings: orderUsings(namespacesOf((entity) => [entity.namespaces.useCases])),
+      coreRegistrationsUsings: orderUsings([
+        ...namespacesOf((entity) => [entity.namespaces.useCases]),
+        ...(hasAuditedEntities ? [`${rootNamespace}.Core.Commons.Time`] : []),
+      ]),
       infraPersistenceRegistrationsUsings: orderUsings(namespacesOf((entity) => [
         entity.namespaces.gateways,
         entity.namespaces.persistenceProviders,
@@ -492,7 +501,12 @@ export class DotNetApplicationTransformer {
         "Microsoft.AspNetCore.Mvc.Testing",
         "Xunit",
       ]),
-      coreRegistrations: entities.flatMap(({ names }) => [
+      coreRegistrations: [
+        ...(hasAuditedEntities ? [
+          { method: "AddSingleton", typeArguments: "TimeProvider", value: "TimeProvider.System" },
+          { method: "AddSingleton", typeArguments: "IClock, TimeProviderClock" },
+        ] : []),
+        ...entities.flatMap(({ names }) => [
         registration(names.createUseCaseInterface, names.createUseCase),
         registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
         registration(names.getPageUseCaseInterface, names.getPageUseCase),
@@ -502,7 +516,8 @@ export class DotNetApplicationTransformer {
         registration(names.restoreUseCaseInterface, names.restoreUseCase),
         registration(names.getDeletedByIdUseCaseInterface, names.getDeletedByIdUseCase),
         registration(names.getDeletedPageUseCaseInterface, names.getDeletedPageUseCase),
-      ]),
+        ]),
+      ],
       infraPersistenceRegistrations: entities.flatMap(({ names }) => [
         registration(names.repository),
         registration(names.createGateway, names.createProvider),
@@ -516,6 +531,7 @@ export class DotNetApplicationTransformer {
       ]),
       entities: entities.map((entity) => ({
         typeName: entity.typeName,
+        audited: entity.audited,
         singletonTestName: persistence === "efcore"
           ? `RegistersThe${entity.typeName}ServicesWithScopedLifetimes`
           : `RegistersThe${entity.typeName}ServicesAsSingletons`,
@@ -729,6 +745,7 @@ export class DotNetApplicationTransformer {
       name: entity.name,
       typeName,
       featureName,
+      audited: entity.audited === true,
       namespace: namespaces.models,
       namespaces,
       names: this.namesOf(typeName),
@@ -747,6 +764,12 @@ export class DotNetApplicationTransformer {
       })),
       ...this.patchTestsOf(typeName, attributes, identifier, mutable),
       sampleInitializers,
+      auditTestInitializers: entity.audited === true
+        ? [
+          { name: "CreatedAt", value: "new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)" },
+          { name: "UpdatedAt", value: "new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero)" },
+        ]
+        : [],
       createMissingValueTests: createViolations.map(({ resolved, violation }) => ({
         methodName: `RejectsAMissing${resolved.propertyName}`,
         initializers: this.initializers(attributes, resolved),
@@ -1100,6 +1123,7 @@ export class DotNetApplicationTransformer {
       webApiTestCommons: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Commons`,
       webApiTests: `${rootNamespace}.IntegrationTest.EntryPoint.WebApi.Domains.${featureName}.EntryPoints`,
       commonsPaging: `${rootNamespace}.Core.Commons.Paging`,
+      commonsTime: `${rootNamespace}.Core.Commons.Time`,
       commonsExceptions: `${rootNamespace}.Core.Commons.Exceptions`,
       commonsFilters: `${rootNamespace}.Core.Commons.Filters`,
       persistenceCommonsFilters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,

@@ -17,7 +17,13 @@ public sealed class {{ names.updateEndpointTests }}
         using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
         Assert.Equal([Updated()], gateway.Stored);
     }
 
@@ -33,7 +39,13 @@ public sealed class {{ names.updateEndpointTests }}
         using var response = await host.Client.PutAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ web.updatedBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
         Assert.Equal([Updated()], gateway.Stored);
     }
 
@@ -107,6 +119,9 @@ public sealed class {{ names.updateEndpointTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         };
     }
 
@@ -117,6 +132,9 @@ public sealed class {{ names.updateEndpointTests }}
 {%- for initializer in updatedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         };
     }
 }

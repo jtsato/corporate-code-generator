@@ -12,6 +12,10 @@ internal static class {{ names.mapper }}
 {%- for property in properties %}
             {{ property.name }} = {{ property.toEntityValue }},
 {%- endfor %}
+{%- if audited %}
+            CreatedAt = model.CreatedAt,
+            UpdatedAt = model.UpdatedAt,
+{%- endif %}
         };
     }
 
@@ -22,6 +26,10 @@ internal static class {{ names.mapper }}
 {%- for property in properties %}
             {{ property.name }} = {{ property.toModelValue }},
 {%- endfor %}
+{%- if audited %}
+            CreatedAt = entity.CreatedAt,
+            UpdatedAt = entity.UpdatedAt,
+{%- endif %}
         };
     }
 

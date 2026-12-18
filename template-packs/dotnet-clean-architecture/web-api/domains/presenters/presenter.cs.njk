@@ -134,6 +134,10 @@ internal static class {{ names.presenter }}
 {%- for property in properties %}
             {{ property.name }} = {{ property.toResponseValue }},
 {%- endfor %}
+{%- if audited %}
+            CreatedAt = model.CreatedAt ?? throw new InvalidOperationException("An audited model must have CreatedAt."),
+            UpdatedAt = model.UpdatedAt ?? throw new InvalidOperationException("An audited model must have UpdatedAt."),
+{%- endif %}
         };
     }
 

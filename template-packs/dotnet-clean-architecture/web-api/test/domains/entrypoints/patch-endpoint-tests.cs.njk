@@ -18,7 +18,13 @@ public sealed class {{ names.patchEndpointTests }}
         using var response = await host.Client.PatchAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ test.responseBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ test.responseBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
         Assert.Single(gateway.Stored);
     }
 
@@ -50,7 +56,13 @@ public sealed class {{ names.patchEndpointTests }}
         using var response = await host.Client.PatchAsync("{{ web.route }}/{{ web.sampleRouteValue }}", content, cancellationToken);
 
         Assert.Equal(200, (int)response.StatusCode);
-        Assert.Equal("""{{ test.responseBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{% if audited -%}        using (var body = global::System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            Assert.True(body.RootElement.GetProperty("createdAt").GetDateTimeOffset() != default);
+            Assert.True(body.RootElement.GetProperty("updatedAt").GetDateTimeOffset() != default);
+        }
+{%- else %}        Assert.Equal("""{{ test.responseBody }}""", await response.Content.ReadAsStringAsync(cancellationToken));
+{%- endif %}
     }
 {% endfor %}
 {%- for test in web.patchRejectNullTests %}
@@ -107,6 +119,9 @@ public sealed class {{ names.patchEndpointTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+{%- endif %}
         };
     }
 }

@@ -134,6 +134,7 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
           typeName: entity.names.persistenceEntity,
           namespace: entity.namespaces.persistenceModels,
           dbSetName: `${entity.typeName}s`,
+          audited: entity.audited,
           identifier: entity.identifier.name,
           properties: entity.properties.map((property) => ({
             name: property.name,

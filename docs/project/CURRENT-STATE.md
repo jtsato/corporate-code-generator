@@ -1,7 +1,7 @@
 # Current State
 
 Verification date: 2026-12-18
-Baseline commit: `c4ac15d`
+Baseline commit: `c5e617c`
 
 This document centralizes current measured facts. Architecture intent and future work are documented separately in the [Solution Specification](../SOLUTION-SPECIFICATION.md), [Generated Java Reference Architecture](../target-architecture/REFERENCE-ARCHITECTURE.md), [Capability Taxonomy](../target-architecture/CAPABILITY-TAXONOMY.md), and [Roadmap](../../ROADMAP.md).
 
@@ -77,6 +77,8 @@ NestJS dependencies:
 | `nestjs-clean-architecture --option persistence=typeorm` full profile, audited example | 132 CREATE |
 | `dotnet-clean-architecture` full profile | 153 CREATE |
 | `dotnet-clean-architecture --option persistence=efcore` full profile | 156 CREATE |
+| `dotnet-clean-architecture` full profile, audited example | 156 CREATE |
+| `dotnet-clean-architecture --option persistence=efcore` full profile, audited example | 159 CREATE |
 | `dotnet-clean-architecture --module build` | 10 CREATE |
 | `dotnet-clean-architecture --module core` | 72 CREATE |
 | `dotnet-clean-architecture --module infra-persistence` | 97 CREATE |
@@ -87,6 +89,8 @@ NestJS dependencies:
 | `dotnet-clean-architecture --module build --module web-api` | 118 CREATE |
 | `dotnet-clean-architecture --module build --module bootstrap` | 153 CREATE |
 | `dotnet-clean-architecture --option persistence=efcore --module infra-persistence` | 99 CREATE |
+| `dotnet-clean-architecture` audited example: `--module build`, `--module core`, `--module infra-persistence`, `--module web-api`, `--module bootstrap` | 10, 73, 98, 109, 145 CREATE |
+| `dotnet-clean-architecture --option persistence=efcore` audited example: `--module infra-persistence`, `--module bootstrap` | 100, 148 CREATE |
 | `dotnet-clean-architecture --option persistence=efcore --module bootstrap` | 145 CREATE |
 
 The `entrypoints-rest` and `infra-database` selections include `core` transitively. The `configuration` selection includes all required modules transitively.
@@ -111,6 +115,8 @@ Measured and documented implemented capabilities in the current Java multi-modul
 - Explicit i18n policy: generated `LocaleConfiguration` selects English by default, allows only `en` and `pt-BR` through `Accept-Language`, loads UTF-8 message bundles, and disables JVM system-locale fallback; generated locale tests cover Portuguese, unsupported, and missing-header negotiation.
 - Generated `java-spring-clean-multimodule` projects depend on `io.github.openfeign.querydsl:querydsl-jpa:7.0` rather than `com.querydsl:querydsl-jpa:5.1.0`, which has no patched release for CVE-2024-49203. Generated Java source is unchanged, because the fork keeps the `com.querydsl.*` package names; only Maven coordinates moved, and the parent POM's property is `openfeign-querydsl.version` so that Spring Boot's own `com.querydsl:querydsl-bom` import is left alone. See [ADR-089](../adr/ADR-089-querydsl-fork-migration-for-cve-2024-49203.md).
 - The NestJS Golden Path now generates framework-free Core validation exceptions and per-use-case validators, colocated Jest tests, transport-level HTTP response envelopes, zero-based pagination with `eq`/`ne` filters, deterministic collection sorting, full replacement and partial update use cases, soft delete with explicit deleted-only and restore routes, opt-in per-entity auditing, liveness/readiness endpoints, package-backed `nestjs-i18n` English/Portuguese JSON catalogs, localized validation/not-found/conflict filters, HTTP 409 uniqueness conflicts, identifier uniqueness, attribute-level uniqueness, composite uniqueness with nullish-member handling, and a generated Jest/Supertest e2e suite, plus an unconditional `.gitignore`, a model-derived `README.md`, an ESLint layer-boundary configuration, `NODE_ENV`-selected environment files with boot-time validation, environment-driven CORS, an explicit `Accept-Language` negotiation policy honouring quality weights, multi-stage container packaging with a non-root runtime and a readiness `HEALTHCHECK`, and a generated GitHub Actions workflow that lints, builds, tests, then builds and probes the container image. Its full-profile example emits 127 CREATE operations and its Core remains free of NestJS, `nestjs-i18n`, and `class-validator` imports. Persistence is selectable through the `persistence` profile option: the default remains in memory, and `typeorm` emits TypeORM entities and repositories behind the same mapper boundary, with PostgreSQL as the configured runtime and an in-process SQLite engine for the generated suites. PostgreSQL itself has never been connected to — no container runtime or database server was available on the build machine, so every TypeORM assertion so far ran against SQLite. `DELETE` is a soft delete under both options: the row is retained and hidden from every active read, `GET /{entities}/deleted` and `GET /{entities}/deleted/{id}` expose tombstones through a dedicated `{Entity}Tombstone` model, `POST /{entities}/{id}/restore` brings one back, and a unique value is released while its row is deleted. Uniqueness remains provider-enforced rather than constraint-enforced, so nothing at the database level backs it; a soft-deleted row keeps its identifier, so creating over a tombstone is a conflict and restore is the way back. An entity may opt into `createdAt`/`updatedAt` with `audited: true`, driven by a Core clock port rather than ORM timestamp columns: creation takes one clock reading for both fields, updates supply none and the adapter preserves the stored one, and neither is accepted as request input. A model that does not declare `audited` generates exactly what it generated before, which is asserted rather than assumed. A multi-module NestJS variant (milestone 7.29) was delivered and then removed by [ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md): the NestJS Golden Path is the single `nestjs-clean-architecture` profile, and the [NestJS Parity Gap Plan](NESTJS-PARITY-GAP-PLAN.md) is closed.
+
+- The .NET Golden Path now covers the `memory` and `efcore` persistence variants, soft delete/restore, and opt-in per-entity auditing. Audited output uses a Core `IClock` with a Bootstrap `TimeProvider` adapter, preserves `CreatedAt` across updates and persistence, exposes timestamps only in read responses, and leaves non-audited output byte-identical. The audited wallet example emits 156 CREATE operations in memory and 159 with EF Core.
 
 Current documented Java multi-module REST surface:
 
@@ -139,7 +145,7 @@ Current documented NestJS REST surface, measured from the generated controllers 
 
 ### Scripts, tests, and smokes
 
-The root `package.json` declares 52 scripts:
+The root `package.json` declares 55 scripts:
 
 - `typecheck`;
 - `build`;
@@ -151,14 +157,14 @@ The root `package.json` declares 52 scripts:
 - `mutation` (Stryker with a break threshold of 85, see [Quality Gates](QUALITY-GATES.md#mutation-testing));
 - `bench` (informational benchmark: `validate`, `--help` and four `generate --dry-run` profiles);
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
-- 42 smoke scripts.
+- 45 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 427 templates in 4 packs, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 476 templates in 4 packs, including 169 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
-- 42 `*.smoke.test.ts` files directly under `tests/smoke`, of which 34 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
-- 11 files under `tests/integration`: 5 flow tests and 6 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
+- 45 `*.smoke.test.ts` files directly under `tests/smoke`, of which 34 form the Vitest `toolchain` project declared in `vitest.config.ts`, plus shared support modules under `tests/smoke/support` that declare no tests of their own;
+- 14 files under `tests/integration`: 5 flow tests and 9 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
 - Core reads files only through the `FileSystemReader` port ([ADR-097](../adr/ADR-097-core-filesystem-port.md)): `packages/core/src` imports neither `node:fs` nor `node:url`, the lint gate has no deviation list, and `NodeFileSystemReader` lives in `packages/file-writer-node`. The model schema ships as `packages/core/src/schema/1.0/model.schema.json` and is emitted to `packages/core/dist/schema/1.0/`. Measured after ADR-097: 69 Vitest files and 417 tests passing; coverage Statements 94.62%, Branches 86.31%, Functions 96.61%, Lines 95.56%.
 - Start-up performance ([ADR-098](../adr/ADR-098-startup-performance.md)): the model schema validator is precompiled with Ajv standalone, the CLI loads `GenerateCommand`/`ValidateCommand` lazily, and pack templates are precompiled at build time. Median ms, `npm run bench -- --iterations 15`, before (after ADR-097) / after: validate 194.5 / 92.1, --help 160.8 / 41.1, java-spring-clean 207.9 / 151.0, java-spring-clean-multimodule 335.0 / 229.3, nestjs-clean-architecture 287.1 / 193.5, nestjs typeorm 286.0 / 196.8 (a `nestjs multimodule` case, 295.3 / 214.8, was also measured and has since been removed with ADR-099). Measured after ADR-098: 71 Vitest files and 436 tests passing; coverage Statements 94.49%, Branches 86.25%, Functions 96.64%, Lines 95.42%.
 - After removing the NestJS multi-module variant ([ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md)): `npm test` 75 Vitest files and 494 tests passing; `npm run test:coverage` Statements 97.71%, Branches 91.02%, Functions 99.82%, Lines 98.41%; precompiled templates 307 in 3 packs; `nestjs-clean-architecture` dry-run counts unchanged (127 full, 129 TypeORM, 130 audited, 132 TypeORM audited). These figures supersede the earlier test-file and test counts in the bullets that follow.
@@ -560,6 +566,14 @@ Milestone 8.18 closes soft-delete and restore gap X12 under [ADR-121](../adr/ADR
 - The generated contract adds `DELETE` tombstones, `GET /{entities}/deleted`, `GET /{entities}/deleted/{id}`, and `POST /{entities}/{id}/restore`. Identifiers remain reserved by tombstones; active unique attributes and groups are reusable while deleted, and restore rejects active collisions with `409`.
 - Default and EF Core goldens were regenerated from the built CLI and compare byte-for-byte with fresh output. Their inventories are `153` and `156` files, respectively; the focused adapter/golden suite passed `29` files and `568` tests, the generation smoke passed `14/14`, persistence passed `2/2`, and structural container packaging passed `1/1` with its Docker case skipped.
 - Generated memory output restored and built with `0` warnings and `0` errors and passed `174/174` native tests. Generated EF Core output restored and built with `0` warnings and `0` errors and passed `173/173` native tests. CI/CD was not awaited; Docker runtime remains environment-gated by the generated workflow.
+
+## Milestone 8.19 Validation
+
+Milestone 8.19 closes auditing gap X13 and decision XD7 under [ADR-122](../adr/ADR-122-dotnet-auditing.md). The .NET profile now accepts `audited: true` per entity. Core owns `IClock`; Bootstrap adapts the BCL `TimeProvider`; create/update/PATCH use one clock read per operation, persistence preserves `CreatedAt`, responses expose timestamps read-only, and requests and tombstones remain timestamp-free.
+
+- Measured audited wallet counts are `156` CREATE operations for memory and `159` for EF Core. Audited module counts are memory `build` `10`, `core` `73`, `infra-persistence` `98`, `web-api` `109`, `bootstrap` `145`; EF Core `infra-persistence` `100` and `bootstrap` `148`. The .NET pack contains `169` templates and the build precompiled `476` templates across four packs.
+- Audited golden trees were regenerated from the built CLI and contain `156` and `159` files; their integrations pass `14/14`. The non-audited golden trees remain byte-identical and pass `29/29`; `smoke:dotnet` passes `14/14`.
+- `smoke:auditing:dotnet` passes `3/3`, including native generated memory tests `171/171` and EF Core tests `170/170`. `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,357` passed, `1` skipped) and `git diff --check` passed. CI/CD was not awaited; Docker runtime remains environment-gated by the generated workflow.
 
 ## Milestone 7.7 Validation
 

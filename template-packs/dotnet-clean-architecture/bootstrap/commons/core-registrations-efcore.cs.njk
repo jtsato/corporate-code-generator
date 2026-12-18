@@ -9,7 +9,7 @@ public static class CoreRegistrations
     {
         ArgumentNullException.ThrowIfNull(services);
 {% for registration in coreRegistrations %}
-        services.AddScoped<{{ registration.typeArguments }}>();
+        services.{{ registration.method }}<{{ registration.typeArguments }}>{% if registration.value is defined %}({{ registration.value }}){% else %}(){% endif %};
 {%- endfor %}
         return services;
     }

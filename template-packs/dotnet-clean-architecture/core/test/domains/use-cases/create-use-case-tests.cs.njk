@@ -3,6 +3,8 @@ using {{ namespaces.commands }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
 using {{ namespaces.useCases }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using Xunit;
 
 namespace {{ namespaces.unitTests }};
@@ -13,7 +15,7 @@ public sealed class {{ names.createUseCaseTests }}
     public async Task CreatesTheEntityThroughTheGateway()
     {
         var gateway = new {{ names.createGatewayFake }}();
-        var useCase = new {{ names.createUseCase }}(gateway);
+        var useCase = new {{ names.createUseCase }}(gateway{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         var command = new {{ names.createCommand }}
         {
@@ -26,6 +28,9 @@ public sealed class {{ names.createUseCaseTests }}
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = FixedClock.Timestamp,
+            UpdatedAt = FixedClock.Timestamp,
+{%- endif %}
         };
 
         var result = await useCase.ExecuteAsync(command, cancellationToken);
@@ -39,7 +44,7 @@ public sealed class {{ names.createUseCaseTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.createGatewayFake }}();
-        var useCase = new {{ names.createUseCase }}(gateway);
+        var useCase = new {{ names.createUseCase }}(gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.createCommand }}
         {
 {%- for initializer in test.initializers %}
@@ -69,4 +74,12 @@ public sealed class {{ names.createUseCaseTests }}
             return Task.FromResult(entity);
         }
     }
+{%- if audited %}
+    private sealed class FixedClock : IClock
+    {
+        public static readonly DateTimeOffset Timestamp = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+        public DateTimeOffset GetUtcNow() => Timestamp;
+    }
+{%- endif %}
 }

@@ -25,6 +25,9 @@ public sealed class {{ names.getDeletedPageProviderTests }}{% if repositoryTestM
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
         await repository.SoftDeleteAsync({{ identifier.sampleValue }}, DateTimeOffset.UtcNow, cancellationToken);
 

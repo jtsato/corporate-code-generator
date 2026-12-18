@@ -151,10 +151,16 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 {%- for initializer in test.tiedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
         await repository.AddAsync(new {{ names.persistenceEntity }}
         {
 {%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         }, cancellationToken);
@@ -179,10 +185,16 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 {%- for initializer in test.absentInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
         await repository.AddAsync(new {{ names.persistenceEntity }}
         {
 {%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         }, cancellationToken);
@@ -216,10 +228,16 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 {%- for initializer in page.secondSampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
         await repository.AddAsync(new {{ names.persistenceEntity }}
         {
 {%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         }, cancellationToken);
@@ -234,6 +252,9 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         };
     }
 
@@ -242,6 +263,9 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
         return new {{ typeName }}
         {
 {%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };

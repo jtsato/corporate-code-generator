@@ -3,6 +3,8 @@ using {{ namespaces.commands }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
 using {{ namespaces.useCases }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using Xunit;
 
 namespace {{ namespaces.unitTests }};
@@ -13,7 +15,7 @@ public sealed class {{ names.updateUseCaseTests }}
     public async Task ReplacesTheEntityThroughTheGateway()
     {
         var gateway = new {{ names.updateGatewayFake }}(found: true);
-        var useCase = new {{ names.updateUseCase }}(gateway);
+        var useCase = new {{ names.updateUseCase }}(gateway{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         var command = new {{ names.updateCommand }}
         {
@@ -26,6 +28,9 @@ public sealed class {{ names.updateUseCaseTests }}
 {%- for initializer in updatedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = null,
+            UpdatedAt = FixedClock.Timestamp,
+{%- endif %}
         };
 
         var result = await useCase.ExecuteAsync(command, cancellationToken);
@@ -39,7 +44,7 @@ public sealed class {{ names.updateUseCaseTests }}
     public async Task ThrowsNotFoundWhenTheGatewayReplacesNothing()
     {
         var gateway = new {{ names.updateGatewayFake }}(found: false);
-        var useCase = new {{ names.updateUseCase }}(gateway);
+        var useCase = new {{ names.updateUseCase }}(gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.updateCommand }}
         {
 {%- for initializer in sampleInitializers %}
@@ -58,7 +63,7 @@ public sealed class {{ names.updateUseCaseTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.updateGatewayFake }}(found: true);
-        var useCase = new {{ names.updateUseCase }}(gateway);
+        var useCase = new {{ names.updateUseCase }}(gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.updateCommand }}
         {
 {%- for initializer in test.initializers %}
@@ -95,4 +100,12 @@ public sealed class {{ names.updateUseCaseTests }}
             return Task.FromResult<{{ typeName }}?>(found ? entity : null);
         }
     }
+{%- if audited %}
+    private sealed class FixedClock : IClock
+    {
+        public static readonly DateTimeOffset Timestamp = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+        public DateTimeOffset GetUtcNow() => Timestamp;
+    }
+{%- endif %}
 }

@@ -1,0 +1,9 @@
+using {{ clockNamespace }};
+
+namespace {{ commonsNamespace }};
+
+/// <summary>Adapter that keeps the Core independent of the .NET time provider.</summary>
+public sealed class {{ timeProviderClockTypeName }}(TimeProvider timeProvider) : {{ clockNamespace }}.{{ "IClock" }}
+{
+    public DateTimeOffset GetUtcNow() => timeProvider.GetUtcNow();
+}

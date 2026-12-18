@@ -29,10 +29,16 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in sampleInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         };
         var expected = new {{ names.persistenceEntity }}
         {
 {%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };
@@ -52,6 +58,9 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
         var model = new {{ typeName }}
         {
 {%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };
@@ -77,12 +86,18 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in test.storedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
 
         var exception = await Assert.ThrowsAsync<ConflictException>(
             () => provider.ExecuteAsync(new {{ typeName }}
             {
 {%- for initializer in test.candidateInitializers %}
+                {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
                 {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
             }, cancellationToken));
@@ -103,11 +118,17 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
 {%- for initializer in test.storedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
         }, cancellationToken);
 
         var result = await provider.ExecuteAsync(new {{ typeName }}
         {
 {%- for initializer in test.candidateInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         }, cancellationToken);
@@ -124,6 +145,9 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
         var model = new {{ typeName }}
         {
 {%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
         };

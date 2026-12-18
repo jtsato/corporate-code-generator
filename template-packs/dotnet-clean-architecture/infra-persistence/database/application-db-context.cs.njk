@@ -20,8 +20,12 @@ public sealed class {{ typeName }}(DbContextOptions<{{ typeName }}> options) : D
         {{ entity.typeName | lower }}.Property(value => value.{{ entity.identifier }}).ValueGeneratedNever();
         {{ entity.typeName | lower }}.Property(value => value.DeletedAt).IsRequired(false);
         {{ entity.typeName | lower }}.Property(value => value.DeletionScope).IsRequired();
+{%- if entity.audited %}
+        {{ entity.typeName | lower }}.Property(value => value.CreatedAt).IsRequired();
+        {{ entity.typeName | lower }}.Property(value => value.UpdatedAt).IsRequired();
+{%- endif %}
 {% for property in entity.properties %}
-        {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).IsRequired({% if property.required %}true{% else %}false{% endif %});
+        {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).IsRequired({% if property.required %}true{%- else -%}false{% endif %});
 {% if property.primitiveType == "uuid" %}
         {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).HasConversion<Guid>();
 {% endif %}

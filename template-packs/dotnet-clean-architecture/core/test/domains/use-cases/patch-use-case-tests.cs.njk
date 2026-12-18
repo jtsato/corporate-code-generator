@@ -3,6 +3,8 @@ using {{ namespaces.commands }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
 using {{ namespaces.useCases }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using Xunit;
 
 namespace {{ namespaces.unitTests }};
@@ -14,7 +16,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.patchGatewayFake }}(Stored());
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var cancellationToken = TestContext.Current.CancellationToken;
         var command = new {{ names.patchCommand }}
         {
@@ -27,6 +29,9 @@ public sealed class {{ names.patchUseCaseTests }}
 {%- for initializer in test.expectedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = null,
+            UpdatedAt = FixedClock.Timestamp,
+{%- endif %}
         };
 
         var result = await useCase.ExecuteAsync(command, cancellationToken);
@@ -41,7 +46,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.patchGatewayFake }}(Stored());
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.patchCommand }}
         {
 {%- for initializer in test.commandInitializers %}
@@ -66,7 +71,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task {{ test.methodName }}()
     {
         var gateway = new {{ names.patchGatewayFake }}(Stored());
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.patchCommand }}
         {
 {%- for initializer in test.commandInitializers %}
@@ -92,7 +97,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task {{ patchEmptyTest.methodName }}()
     {
         var gateway = new {{ names.patchGatewayFake }}(Stored());
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.patchCommand }}
         {
 {%- for initializer in patchEmptyTest.commandInitializers %}
@@ -118,7 +123,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task {{ patchMissingIdentifierTest.methodName }}()
     {
         var gateway = new {{ names.patchGatewayFake }}(Stored());
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.patchCommand }}
         {
 {%- for initializer in patchMissingIdentifierTest.commandInitializers %}
@@ -144,7 +149,7 @@ public sealed class {{ names.patchUseCaseTests }}
     public async Task ThrowsNotFoundWhenTheEntityIsNotStored()
     {
         var gateway = new {{ names.patchGatewayFake }}(null);
-        var useCase = new {{ names.patchUseCase }}(gateway, gateway);
+        var useCase = new {{ names.patchUseCase }}(gateway, gateway{% if audited %}, new FixedClock(){% endif %});
         var command = new {{ names.patchCommand }}
         {
 {%- for initializer in test.commandInitializers %}
@@ -196,4 +201,12 @@ public sealed class {{ names.patchUseCaseTests }}
             return Task.FromResult<{{ typeName }}?>(entity);
         }
     }
+{%- if audited %}
+    private sealed class FixedClock : IClock
+    {
+        public static readonly DateTimeOffset Timestamp = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+        public DateTimeOffset GetUtcNow() => Timestamp;
+    }
+{%- endif %}
 }

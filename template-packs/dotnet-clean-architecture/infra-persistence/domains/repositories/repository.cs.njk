@@ -61,9 +61,9 @@ public sealed class {{ names.repository }}
             }
 
             // The slot keeps its sequence, so an update never moves the entity in the page order.
-            slots[{{ identifier.entityValue }}] = current with { Entity = entity };
+            slots[{{ identifier.entityValue }}] = current with { Entity = {% if audited %}entity with { CreatedAt = current.Entity.CreatedAt }{% else %}entity{% endif %} };
 
-            return Task.FromResult<{{ names.persistenceEntity }}?>(entity);
+            return Task.FromResult<{{ names.persistenceEntity }}?>({% if audited %}slots[{{ identifier.entityValue }}].Entity{% else %}entity{% endif %});
         }
     }
 

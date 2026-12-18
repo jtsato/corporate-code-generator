@@ -2,27 +2,38 @@ using {{ namespaces.commands }};
 using {{ namespaces.commons }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 
 namespace {{ namespaces.useCases }};
 
 public sealed class {{ names.updateUseCase }} : {{ names.updateUseCaseInterface }}
 {
     private readonly {{ names.updateGateway }} gateway;
+{%- if audited %}    private readonly IClock clock;
+{%- endif %}
 
-    public {{ names.updateUseCase }}({{ names.updateGateway }} gateway)
+    public {{ names.updateUseCase }}({{ names.updateGateway }} gateway{% if audited %}, IClock clock{% endif %})
     {
         this.gateway = gateway;
+{%- if audited %}        this.clock = clock;
+{%- endif %}
     }
 
     public async Task<{{ typeName }}> ExecuteAsync({{ names.updateCommand }} command, CancellationToken cancellationToken)
     {
         {{ names.updateCommandValidator }}.Validate(command);
+{%- if audited %}        var updatedAt = clock.GetUtcNow();
+{%- endif %}
 
         var entity = new {{ typeName }}
         {
 {%- for property in properties %}
             {{ property.name }} = {{ property.commandValue }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = null,
+            UpdatedAt = updatedAt,
+{%- endif %}
         };
         var updated = await gateway.ExecuteAsync(entity, cancellationToken);
 

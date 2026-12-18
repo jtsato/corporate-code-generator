@@ -2,6 +2,8 @@ using {{ namespaces.commonsFilters }};
 using {{ namespaces.commonsPaging }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 using {{ namespaces.useCases }};
 using {{ namespaces.webApiEntryPoints }};
 using {{ namespaces.webApiTestCommons }};
@@ -24,11 +26,11 @@ internal sealed class {{ names.endpointGatewayFake }} : {{ names.createGateway }
         WebApiTestHost.StartAsync(
             services =>
             {
-                services.AddSingleton<{{ names.createUseCaseInterface }}>(new {{ names.createUseCase }}(this));
+                services.AddSingleton<{{ names.createUseCaseInterface }}>(new {{ names.createUseCase }}(this{% if audited %}, new FixedClock(){% endif %}));
                 services.AddSingleton<{{ names.getByIdUseCaseInterface }}>(new {{ names.getByIdUseCase }}(this));
                 services.AddSingleton<{{ names.getPageUseCaseInterface }}>(new {{ names.getPageUseCase }}(this));
-                services.AddSingleton<{{ names.updateUseCaseInterface }}>(new {{ names.updateUseCase }}(this));
-                services.AddSingleton<{{ names.patchUseCaseInterface }}>(new {{ names.patchUseCase }}(this, this));
+                services.AddSingleton<{{ names.updateUseCaseInterface }}>(new {{ names.updateUseCase }}(this{% if audited %}, new FixedClock(){% endif %}));
+                services.AddSingleton<{{ names.patchUseCaseInterface }}>(new {{ names.patchUseCase }}(this, this{% if audited %}, new FixedClock(){% endif %}));
                 services.AddSingleton<{{ names.deleteUseCaseInterface }}>(new {{ names.deleteUseCase }}(this));
             },
             endpoints => endpoints.{{ web.mapMethodName }}());
@@ -62,13 +64,19 @@ internal sealed class {{ names.endpointGatewayFake }} : {{ names.createGateway }
             return Task.FromResult<{{ typeName }}?>(null);
         }
 
-        Stored[index] = entity;
+        Stored[index] = {% if audited %}entity with { CreatedAt = Stored[index].CreatedAt }{% else %}entity{% endif %};
 
-        return Task.FromResult<{{ typeName }}?>(entity);
+        return Task.FromResult<{{ typeName }}?>({% if audited %}Stored[index]{% else %}entity{% endif %});
     }
 
     Task<bool> {{ names.deleteGateway }}.ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
     {
         return Task.FromResult(Stored.RemoveAll(stored => stored.{{ identifier.name }} == id) > 0);
     }
+{%- if audited %}
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset GetUtcNow() => new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    }
+{%- endif %}
 }

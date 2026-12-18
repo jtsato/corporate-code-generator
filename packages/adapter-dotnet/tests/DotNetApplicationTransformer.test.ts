@@ -218,6 +218,7 @@ describe("DotNetApplicationTransformer", () => {
       webApiTestCommons: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Commons",
       webApiTests: "Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi.Domains.Wallets.EntryPoints",
       commonsPaging: "Io.Github.Jtsato.Walletservice.Core.Commons.Paging",
+      commonsTime: "Io.Github.Jtsato.Walletservice.Core.Commons.Time",
       commonsFilters: "Io.Github.Jtsato.Walletservice.Core.Commons.Filters",
       persistenceCommonsFilters: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Filters",
       persistenceCommonsSorting: "Io.Github.Jtsato.Walletservice.Infra.Persistence.Commons.Sorting",
@@ -509,6 +510,8 @@ describe("DotNetApplicationTransformer", () => {
         unitTestPaging: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Paging",
         unitTestExceptions: "Io.Github.Jtsato.Walletservice.UnitTest.Core.Commons.Exceptions",
       },
+      timeNamespace: "Io.Github.Jtsato.Walletservice.Core.Commons.Time",
+      clockTypeName: "IClock",
       paging: PAGING,
       filterOperators: [
         "Equal",
@@ -925,6 +928,7 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
     expect(bootstrap.entities).toHaveLength(2);
     expect(bootstrap.entities[0]).toEqual({
       typeName: "Wallet",
+      audited: false,
       singletonTestName: "RegistersTheWalletServicesAsSingletons",
       roundTripTestName: "CreatesWalletThenReadsItBack",
       pageTestName: "PagesWalletsAfterCreatingOne",

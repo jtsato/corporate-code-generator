@@ -2,6 +2,8 @@ using {{ namespaces.commands }};
 using {{ namespaces.commons }};
 using {{ namespaces.gateways }};
 using {{ namespaces.models }};
+{%- if audited %}using {{ namespaces.commonsTime }};
+{%- endif %}
 
 namespace {{ namespaces.useCases }};
 
@@ -10,16 +12,22 @@ public sealed class {{ names.patchUseCase }} : {{ names.patchUseCaseInterface }}
     private readonly {{ names.getByIdGateway }} getByIdGateway;
 
     private readonly {{ names.updateGateway }} updateGateway;
+{%- if audited %}    private readonly IClock clock;
+{%- endif %}
 
-    public {{ names.patchUseCase }}({{ names.getByIdGateway }} getByIdGateway, {{ names.updateGateway }} updateGateway)
+    public {{ names.patchUseCase }}({{ names.getByIdGateway }} getByIdGateway, {{ names.updateGateway }} updateGateway{% if audited %}, IClock clock{% endif %})
     {
         this.getByIdGateway = getByIdGateway;
         this.updateGateway = updateGateway;
+{%- if audited %}        this.clock = clock;
+{%- endif %}
     }
 
     public async Task<{{ typeName }}> ExecuteAsync({{ names.patchCommand }} command, CancellationToken cancellationToken)
     {
         {{ names.patchCommandValidator }}.Validate(command);
+{%- if audited %}        var updatedAt = clock.GetUtcNow();
+{%- endif %}
 
         var current = await getByIdGateway.ExecuteAsync({{ identifier.commandValue }}, cancellationToken)
             ?? throw new NotFoundException("{{ notFound.messageKey }}", "{{ notFound.defaultMessage }}");
@@ -28,6 +36,9 @@ public sealed class {{ names.patchUseCase }} : {{ names.patchUseCaseInterface }}
 {%- for property in mutableProperties %}
             {{ property.name }} = {{ property.patchValue }},
 {%- endfor %}
+{%- if audited %}            CreatedAt = null,
+            UpdatedAt = updatedAt,
+{%- endif %}
         };
         var updated = await updateGateway.ExecuteAsync(merged, cancellationToken);
 
