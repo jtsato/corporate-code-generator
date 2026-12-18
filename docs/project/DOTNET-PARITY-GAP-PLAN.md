@@ -122,21 +122,31 @@ reference services do, and the milestone that closes it. Milestone numbers refer
 | X11 | Relational persistence | Closed by milestone 8.17 ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md)): `persistence=efcore` generates EF Core/Npgsql PostgreSQL persistence, SQLite in-memory tests and a healthy PostgreSQL Compose dependency; `memory` remains the default | [ADR-016](../adr/ADR-016-spring-data-repository-foundation.md), 6.36 / [ADR-056](../adr/ADR-056-default-runtime-datasource.md) | 7.26 / [ADR-092](../adr/ADR-092-nestjs-orm-persistence-foundation.md) | Dapper over Npgsql in `fms-transaction-api-netcore`; MongoDB in the other three | 8.17 |
 | X12 | Soft delete and restore | Closed by milestone 8.18 ([ADR-121](../adr/ADR-121-dotnet-soft-delete-and-restore.md)): unconditional tombstones, active-row filtering, deleted-only queries and restore under both persistence options; identifiers stay reserved and active business unique values are reusable | 6.32 / ADR-052, 6.33 / [ADR-053](../adr/ADR-053-restore-include-deleted-queries.md) | 7.27 / [ADR-093](../adr/ADR-093-nestjs-soft-delete-and-restore.md) | Absent | 8.18 |
 | X13 | Auditing | Closed by milestone 8.19 ([ADR-122](../adr/ADR-122-dotnet-auditing.md)): opt-in `audited` entities, Core `IClock`, Bootstrap `TimeProvider` adapter, deterministic timestamps and read-only REST exposure | 6.35 / [ADR-055](../adr/ADR-055-auditing-created-updated-at.md) | 7.28 / [ADR-094](../adr/ADR-094-nestjs-auditing.md) | A clock port, per the reference analysis | 8.19 |
-| X14 | Module boundary enforcement | Project references make an illegal layer dependency a compile error; the build smoke builds each module selection | 6.2 / [ADR-024](../adr/ADR-024-archunit-as-default-architecture-guardrail.md), 6.47 / [ADR-068](../adr/ADR-068-generated-archunit-suite-split.md) | 7.21 / [ADR-086](../adr/ADR-086-nestjs-module-boundary-validation.md) | Absent: project references only | 8.20 |
+| X14 | Module boundary enforcement | Closed by milestone 8.20 ([ADR-123](../adr/ADR-123-dotnet-module-boundary-gate.md)): repo-side selection, project-reference and namespace/import gate over memory/EF Core and ordinary/audited output; native build smoke remains the compiler proof | 6.2 / [ADR-024](../adr/ADR-024-archunit-as-default-architecture-guardrail.md), 6.47 / [ADR-068](../adr/ADR-068-generated-archunit-suite-split.md) | 7.21 / [ADR-086](../adr/ADR-086-nestjs-module-boundary-validation.md) | Project references only; no generated architecture suite | 8.20 |
 
 The per-project claims in the .NET references column were checked by listing the four reference
 projects and reading their C# sources during this audit; their configuration and secrets files were
 not opened. Claims that could not be checked that way are cited through the
 [.NET reference architecture](../target-architecture/DOTNET-REFERENCE-ARCHITECTURE.md).
 
-On X14, the foundation already covers more than the row suggests. A project reference that is not
-declared is a compile error, and `smoke:build:dotnet` builds every module selection. The generator
-side also already has tests for the two properties worth keeping:
+On X14, the foundation already covered more than the original row suggested. A project reference that
+is not declared is a compile error, and `smoke:build:dotnet` builds every module selection. Milestone
+8.20 closes the remaining generator-side gap with a matrix gate that:
+
+* generates every declared module selection for `memory` and `efcore`, and for ordinary and audited
+  models;
+* checks the selected project set, complete-profile solution project set and direct references; and
+* checks production namespace/import direction, including the EF-specific allowance and the Core/
+  Bootstrap `TimeProvider` boundary.
+
+The gate is proven non-vacuous by temporary Web API to Infra.Persistence project-reference and
+namespace-import mutations, plus a non-EF `Microsoft.Extensions` import in EF Core persistence.
+The generator side already had tests for the two properties worth keeping:
 `tests/smoke/dotnet-clean-architecture.smoke.test.ts` asserts that `EntryPoint.WebApi` references
 only the shared framework and Core and never `Infra.Persistence`, and that only `Bootstrap`
 references `Infra.Persistence`; and `packages/adapter-dotnet/tests/DotNetArtifactProducers.test.ts` pins the package references per project. What
-8.20 still has to decide is whether that repo-side coverage is enough, or whether the generated
-solution should also carry its own architecture tests (decision XD8).
+8.20 decides is that this repo-side coverage is sufficient for the current .NET module graph; the
+generated solution does not carry an architecture-test project (decision XD8).
 
 ## Already at or ahead of the references
 
@@ -171,7 +181,7 @@ that they cannot collide with the gap rows `X1` to `X14`.
 | XD5 | Health checks | None (decided and implemented by 8.8, [ADR-108](../adr/ADR-108-dotnet-health-checks.md)) | ASP.NET Core HealthChecks at `/health-check/live` and `/health-check/ready`, the paths NestJS generates and the references use. The 8.15 container probe targets the ready path. | None |
 | XD6 | Identifier-conflict contract | Decided and implemented by 8.12 ([ADR-114](../adr/ADR-114-dotnet-uniqueness.md)); was a 500 (F1) | `ConflictException` in Core, mapped to 409 in the existing `ResponseStatus` contract, never echoing the identifier value. | None |
 | XD7 | Clock | Closed by milestone 8.19 ([ADR-122](../adr/ADR-122-dotnet-auditing.md)) | Core owns `IClock`; Bootstrap adapts BCL `TimeProvider` and registers `TimeProvider.System`; the port is emitted and injected only for audited entities. | Open decision 19 |
-| XD8 | Architecture tests | Project references plus repo-side assertions (X14) | Stays open. Choose between repo-side validation only, as above, and a generated architecture-test project. The evidence for the repo-side option is the existing smoke assertions; the 8.20 ADR must say what a generated suite would catch that they do not. | Open decision 18 |
+| XD8 | Architecture tests | Closed by 8.20 ([ADR-123](../adr/ADR-123-dotnet-module-boundary-gate.md)) | Repo-side selection/reference/import assertions plus compiler enforcement; no generated architecture-test project. Revisit only if the profile gains sublayers within a project or consumer-side post-generation enforcement becomes a requirement. | Open decision 18 |
 | XD9 | Mutation testing and coverage gates | None | **Not adopted.** Stryker.NET and a coverage threshold are the references' own authoring choices, not requirements for generated output, as the NestJS plan concluded. | None |
 
 ## Proposed milestones
@@ -196,7 +206,7 @@ gate that matches the capability.
 | 8.17 | Relational Persistence (Done, [ADR-120](../adr/ADR-120-dotnet-relational-persistence.md)) | A `persistence` profile option beside the in-memory adapter; EF Core/Npgsql PostgreSQL runtime, SQLite in-memory tests, healthy Compose dependency and external schema management close XD1, XD2 and XD3 (X11) | 8.14, 8.15 |
 | 8.18 | Soft Delete (Done, [ADR-121](../adr/ADR-121-dotnet-soft-delete-and-restore.md)) | Tombstones, active-row filtering, deleted-only queries and restore, mirroring the Java contract (X12) | 8.17 |
 | 8.19 | Auditing (Done, [ADR-122](../adr/ADR-122-dotnet-auditing.md)) | `audited` entities with creation and update timestamps from the Core clock port and Bootstrap `TimeProvider` adapter, per XD7 (X13) | 8.17 |
-| 8.20 | Module Boundary Gate | Settles XD8 and, per X14, adds only what the existing repo-side assertions and the build smoke do not already prove (X14) | 8.17 |
+| 8.20 | Module Boundary Gate (Done, [ADR-123](../adr/ADR-123-dotnet-module-boundary-gate.md)) | Repo-side selection, project-reference and namespace/import gate for ordinary/audited output and both persistence options; resolves XD8 without generating an architecture-test project (X14) | 8.17 |
 
 Sequencing rationale: 8.7 to 8.9 and 8.13 depend on nothing but this plan and each closes a gap
 without new runtime infrastructure. 8.10 and 8.11 extend the collection read of 8.7. 8.12 follows

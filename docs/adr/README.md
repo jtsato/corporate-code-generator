@@ -120,3 +120,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [120](ADR-120-dotnet-relational-persistence.md) | .NET Relational Persistence | Accepted - Milestone 8.17 | Milestone 8.17 | 016, 056, 092 (in part) | Not recorded |
 | [121](ADR-121-dotnet-soft-delete-and-restore.md) | .NET Soft Delete and Restore | Accepted - Milestone 8.18 | Milestone 8.18 | 052, 053, 093 (mirrors) | Not recorded |
 | [122](ADR-122-dotnet-auditing.md) | .NET Auditing | Accepted - Milestone 8.19 | Milestone 8.19 | 055, 094 (mirrors) | Not recorded |
+| [123](ADR-123-dotnet-module-boundary-gate.md) | .NET Module Boundary Gate | Accepted - Milestone 8.20 | Milestone 8.20 | 086 (precedent), 101 (open decision 18) | Not recorded |

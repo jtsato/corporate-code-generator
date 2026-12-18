@@ -14,6 +14,84 @@ const modelPath = "examples/wallet-service/model.yaml";
 
 /** Every module the profile declares, so a new module cannot silently skip this gate. */
 const MODULE_IDS = ["build", "core", "infra-persistence", "web-api", "bootstrap"] as const;
+type BoundaryModuleId = (typeof MODULE_IDS)[number];
+type PersistenceOption = "memory" | "efcore";
+type ModelVariantId = "default" | "audited";
+
+const PERSISTENCE_OPTIONS: readonly PersistenceOption[] = ["memory", "efcore"];
+const MODEL_VARIANTS: readonly { readonly id: ModelVariantId; readonly path: string }[] = [
+  { id: "default", path: modelPath },
+  { id: "audited", path: "examples/audited-wallet-service/model.yaml" },
+];
+
+const PROJECTS_BY_MODULE: Readonly<Record<BoundaryModuleId, readonly string[]>> = {
+  build: [],
+  core: [
+    "src/main/Core/Core.csproj",
+    "src/test/UnitTest.Core/UnitTest.Core.csproj",
+  ],
+  "infra-persistence": [
+    "src/main/Infra.Persistence/Infra.Persistence.csproj",
+    "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj",
+  ],
+  "web-api": [
+    "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+    "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj",
+  ],
+  bootstrap: [
+    "src/main/Bootstrap/Bootstrap.csproj",
+    "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj",
+  ],
+};
+
+const MODULE_REQUIREMENTS: Readonly<Record<BoundaryModuleId, readonly BoundaryModuleId[]>> = {
+  build: [],
+  core: [],
+  "infra-persistence": ["core"],
+  "web-api": ["core"],
+  bootstrap: ["core", "infra-persistence", "web-api"],
+};
+
+const EXPECTED_PROJECT_REFERENCES: Readonly<Record<string, readonly string[]>> = {
+  "src/main/Core/Core.csproj": [],
+  "src/main/Infra.Persistence/Infra.Persistence.csproj": ["../Core/Core.csproj"],
+  "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj": ["../Core/Core.csproj"],
+  "src/main/Bootstrap/Bootstrap.csproj": [
+    "../Core/Core.csproj",
+    "../EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+    "../Infra.Persistence/Infra.Persistence.csproj",
+  ],
+  "src/test/UnitTest.Core/UnitTest.Core.csproj": ["../../main/Core/Core.csproj"],
+  "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj": [
+    "../../main/Infra.Persistence/Infra.Persistence.csproj",
+  ],
+  "src/test/IntegrationTest.EntryPoint.WebApi/IntegrationTest.EntryPoint.WebApi.csproj": [
+    "../../main/EntryPoint.WebApi/EntryPoint.WebApi.csproj",
+  ],
+  "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj": [
+    "../../main/Bootstrap/Bootstrap.csproj",
+  ],
+};
+
+const EXPECTED_BOUNDARY_COUNTS: Readonly<{
+  readonly [variant in ModelVariantId]: Readonly<{
+    readonly [persistence in PersistenceOption]: Readonly<Record<BoundaryModuleId, number>>;
+  }>;
+}> = {
+  default: {
+    memory: { build: 10, core: 72, "infra-persistence": 97, "web-api": 108, bootstrap: 142 },
+    efcore: { build: 10, core: 72, "infra-persistence": 99, "web-api": 108, bootstrap: 145 },
+  },
+  audited: {
+    memory: { build: 10, core: 73, "infra-persistence": 98, "web-api": 109, bootstrap: 145 },
+    efcore: { build: 10, core: 73, "infra-persistence": 100, "web-api": 109, bootstrap: 148 },
+  },
+};
+
+const EXPECTED_FULL_COUNTS: Readonly<Record<ModelVariantId, Readonly<Record<PersistenceOption, number>>>> = {
+  default: { memory: 153, efcore: 156 },
+  audited: { memory: 156, efcore: 159 },
+};
 
 const BUILD_PATHS = [
   "global.json",
@@ -251,6 +329,129 @@ async function listFiles(root: string): Promise<readonly string[]> {
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1).replaceAll("\\", "/"))
     .sort();
+}
+
+function closureOf(moduleId: BoundaryModuleId): readonly BoundaryModuleId[] {
+  const selected = new Set<BoundaryModuleId>([moduleId]);
+  const pending: BoundaryModuleId[] = [moduleId];
+
+  while (pending.length > 0) {
+    const current = pending.pop() as BoundaryModuleId;
+    for (const required of MODULE_REQUIREMENTS[current]) {
+      if (selected.has(required)) continue;
+      selected.add(required);
+      pending.push(required);
+    }
+  }
+
+  return MODULE_IDS.filter((candidate) => selected.has(candidate));
+}
+
+function projectPathsOf(moduleIds: readonly BoundaryModuleId[]): readonly string[] {
+  return [...new Set(moduleIds.flatMap((moduleId) => PROJECTS_BY_MODULE[moduleId]))].sort();
+}
+
+function expectedProjectsFor(moduleId: BoundaryModuleId): readonly string[] {
+  return projectPathsOf(closureOf(moduleId));
+}
+
+async function projectFiles(root: string): Promise<readonly string[]> {
+  return (await listFiles(root)).filter((path) => path.endsWith(".csproj"));
+}
+
+function projectReferencesOf(source: string): readonly string[] {
+  return [...source.matchAll(/<ProjectReference\s+Include="([^"]+)"\s*\/>/g)]
+    .map((match) => match[1] as string);
+}
+
+function solutionProjectsOf(source: string): readonly string[] {
+  return [...source.matchAll(/<Project\s+Path="([^"]+)"\s*\/>/g)]
+    .map((match) => (match[1] as string).replaceAll("\\", "/"))
+    .sort();
+}
+
+function productionModuleOf(path: string): BoundaryModuleId | undefined {
+  if (path.startsWith("src/main/Core/")) return "core";
+  if (path.startsWith("src/main/Infra.Persistence/")) return "infra-persistence";
+  if (path.startsWith("src/main/EntryPoint.WebApi/")) return "web-api";
+  if (path.startsWith("src/main/Bootstrap/")) return "bootstrap";
+
+  return undefined;
+}
+
+function forbiddenImportsOf(moduleId: BoundaryModuleId, persistence: PersistenceOption): readonly string[] {
+  if (moduleId === "core") {
+    return [
+      "Microsoft.",
+      "Io.Github.Jtsato.Walletservice.Infra.Persistence",
+      "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi",
+      "Io.Github.Jtsato.Walletservice.Bootstrap",
+    ];
+  }
+
+  if (moduleId === "infra-persistence") {
+    return [
+      "Microsoft.",
+      "Io.Github.Jtsato.Walletservice.EntryPoint.WebApi",
+      "Io.Github.Jtsato.Walletservice.Bootstrap",
+    ];
+  }
+
+  if (moduleId === "web-api") {
+    return [
+      "Io.Github.Jtsato.Walletservice.Infra.Persistence",
+      "Io.Github.Jtsato.Walletservice.Bootstrap",
+    ];
+  }
+
+  return [];
+}
+
+async function boundaryViolations(root: string, persistence: PersistenceOption): Promise<readonly string[]> {
+  const violations: string[] = [];
+  const files = await listFiles(root);
+
+  for (const project of await projectFiles(root)) {
+    const expected = EXPECTED_PROJECT_REFERENCES[project];
+    if (expected === undefined) {
+      violations.push(`unexpected project '${project}'`);
+      continue;
+    }
+
+    const actual = projectReferencesOf(await readFile(join(root, project), "utf8"));
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      violations.push(
+        `${project} ProjectReference graph was ${JSON.stringify(actual)}; expected ${JSON.stringify(expected)}`,
+      );
+    }
+  }
+
+  for (const sourcePath of files.filter((path) => path.startsWith("src/main/") && path.endsWith(".cs"))) {
+    const moduleId = productionModuleOf(sourcePath);
+    if (moduleId === undefined) continue;
+
+    const source = await readFile(join(root, sourcePath), "utf8");
+    const forbidden = forbiddenImportsOf(moduleId, persistence);
+    for (const line of source.split(/\r?\n/).map((candidate) => candidate.trim()).filter((candidate) => candidate.startsWith("using "))) {
+      const imported = line.slice("using ".length).replace(/;$/, "");
+      for (const prefix of forbidden) {
+        const isAllowedEfCoreNamespace =
+          moduleId === "infra-persistence" &&
+          persistence === "efcore" &&
+          prefix === "Microsoft." &&
+          (imported === "Microsoft.EntityFrameworkCore" || imported.startsWith("Microsoft.EntityFrameworkCore."));
+        if (imported.startsWith(prefix) && !isAllowedEfCoreNamespace) {
+          violations.push(`${sourcePath} imports forbidden namespace '${imported}'`);
+        }
+      }
+    }
+
+    if (moduleId !== "bootstrap" && source.includes("TimeProvider")) {
+      violations.push(`${sourcePath} references TimeProvider outside Bootstrap`);
+    }
+  }
+
+  return violations;
 }
 
 describe("dotnet clean architecture smoke test", () => {
@@ -644,6 +845,145 @@ describe("dotnet clean architecture smoke test", () => {
       await rm(workRoot, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("proves module boundaries for every selection, persistence option and audited variant", async () => {
+    for (const variant of MODEL_VARIANTS) {
+      for (const persistence of PERSISTENCE_OPTIONS) {
+        for (const moduleId of MODULE_IDS) {
+          const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-boundary-selection-"));
+          try {
+            const generation = await runCli([
+              "generate",
+              variant.path,
+              "--profile",
+              profileId,
+              "--option",
+              `persistence=${persistence}`,
+              "--module",
+              moduleId,
+              "--output",
+              outputRoot,
+            ]);
+            expect(generation.code, `${variant.id}/${persistence}/${moduleId}: ${generation.stderr}`).toBe(0);
+            expect(await listFiles(outputRoot), `${variant.id}/${persistence}/${moduleId} inventory`).toHaveLength(
+              EXPECTED_BOUNDARY_COUNTS[variant.id][persistence][moduleId],
+            );
+            expect(await projectFiles(outputRoot), `${variant.id}/${persistence}/${moduleId} projects`).toEqual(
+              expectedProjectsFor(moduleId),
+            );
+            expect(
+              await boundaryViolations(outputRoot, persistence),
+              `${variant.id}/${persistence}/${moduleId} boundary violations`,
+            ).toEqual([]);
+          } finally {
+            await rm(outputRoot, { recursive: true, force: true });
+          }
+        }
+
+        const fullRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-boundary-full-"));
+        try {
+          const generation = await runCli([
+            "generate",
+            variant.path,
+            "--profile",
+            profileId,
+            "--option",
+            `persistence=${persistence}`,
+            "--output",
+            fullRoot,
+          ]);
+          expect(generation.code, `${variant.id}/${persistence}/full: ${generation.stderr}`).toBe(0);
+          expect(await listFiles(fullRoot), `${variant.id}/${persistence}/full inventory`).toHaveLength(
+            EXPECTED_FULL_COUNTS[variant.id][persistence],
+          );
+          const expectedProjects = projectPathsOf(MODULE_IDS);
+          expect(await projectFiles(fullRoot), `${variant.id}/${persistence}/full projects`).toEqual(expectedProjects);
+          expect(await boundaryViolations(fullRoot, persistence), `${variant.id}/${persistence}/full boundaries`).toEqual([]);
+          expect(
+            solutionProjectsOf(await readFile(join(fullRoot, "wallet-service.slnx"), "utf8")),
+            `${variant.id}/${persistence}/full solution projects`,
+          ).toEqual(expectedProjects);
+        } finally {
+          await rm(fullRoot, { recursive: true, force: true });
+        }
+      }
+    }
+
+    const mutationRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-boundary-mutation-"));
+    try {
+      const generation = await runCli([
+        "generate",
+        modelPath,
+        "--profile",
+        profileId,
+        "--option",
+        "persistence=memory",
+        "--output",
+        mutationRoot,
+      ]);
+      expect(generation.code, generation.stderr).toBe(0);
+
+      const webApiProject = join(mutationRoot, "src/main/EntryPoint.WebApi/EntryPoint.WebApi.csproj");
+      const originalProject = await readFile(webApiProject, "utf8");
+      await writeFile(
+        webApiProject,
+        originalProject.replace(
+          "</Project>",
+          '  <ItemGroup><ProjectReference Include="../Infra.Persistence/Infra.Persistence.csproj" /></ItemGroup>\n\n</Project>',
+        ),
+      );
+      const projectMutationViolations = await boundaryViolations(mutationRoot, "memory");
+      expect(projectMutationViolations.some((violation) => violation.includes("EntryPoint.WebApi.csproj") && violation.includes("ProjectReference"))).toBe(true);
+      await writeFile(webApiProject, originalProject);
+
+      const webApiSource = join(mutationRoot, "src/main/EntryPoint.WebApi/Commons/WebApiRegistrations.cs");
+      const originalSource = await readFile(webApiSource, "utf8");
+      await writeFile(
+        webApiSource,
+        `using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;\n${originalSource}`,
+      );
+      const namespaceMutationViolations = await boundaryViolations(mutationRoot, "memory");
+      expect(namespaceMutationViolations.some((violation) => violation.includes("WebApiRegistrations.cs") && violation.includes("forbidden namespace"))).toBe(true);
+
+      const efCoreMutationRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-boundary-efcore-mutation-"));
+      try {
+        const efCoreGeneration = await runCli([
+          "generate",
+          modelPath,
+          "--profile",
+          profileId,
+          "--option",
+          "persistence=efcore",
+          "--module",
+          "infra-persistence",
+          "--output",
+          efCoreMutationRoot,
+        ]);
+        expect(efCoreGeneration.code, efCoreGeneration.stderr).toBe(0);
+
+        const efCoreSource = join(
+          efCoreMutationRoot,
+          "src/main/Infra.Persistence/Database/ApplicationDbContext.cs",
+        );
+        const originalEfCoreSource = await readFile(efCoreSource, "utf8");
+        await writeFile(
+          efCoreSource,
+          `using Microsoft.Extensions.DependencyInjection;\n${originalEfCoreSource}`,
+        );
+        const efCoreNamespaceMutationViolations = await boundaryViolations(efCoreMutationRoot, "efcore");
+        expect(
+          efCoreNamespaceMutationViolations.some(
+            (violation) =>
+              violation.includes("ApplicationDbContext.cs") && violation.includes("Microsoft.Extensions.DependencyInjection"),
+          ),
+        ).toBe(true);
+      } finally {
+        await rm(efCoreMutationRoot, { recursive: true, force: true });
+      }
+    } finally {
+      await rm(mutationRoot, { recursive: true, force: true });
+    }
+  }, 180_000);
 
   it("covers every module the profile declares", async () => {
     const profile = await readFile(join(repoRoot, "profiles", profileId, "profile.yaml"), "utf8");

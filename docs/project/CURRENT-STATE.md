@@ -575,6 +575,15 @@ Milestone 8.19 closes auditing gap X13 and decision XD7 under [ADR-122](../adr/A
 - Audited golden trees were regenerated from the built CLI and contain `156` and `159` files; their integrations pass `14/14`. The non-audited golden trees remain byte-identical and pass `29/29`; `smoke:dotnet` passes `14/14`.
 - `smoke:auditing:dotnet` passes `3/3`, including native generated memory tests `171/171` and EF Core tests `170/170`; it is also an explicit step in the repository .NET workflow. The container builder uses the published `10.0-alpine` SDK image tag, while `global.json` retains the `10.0.115` SDK minimum with `latestFeature` roll-forward. `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,357` passed, `1` skipped) and `git diff --check` passed. CI/CD was not awaited; Docker runtime remains environment-gated by the generated workflow.
 
+## Milestone 8.20 Validation
+
+Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](../adr/ADR-123-dotnet-module-boundary-gate.md). The gate remains repo-side: it does not generate an architecture-test project, and it exercises the existing .NET smoke against every module selection, persistence option, and audited model variant.
+
+- The boundary matrix generated `24` temporary trees: `20` partial selections (`5` module selections x `2` persistence options x `2` model variants) plus `4` full profiles. Expected partial counts are ordinary memory `10/72/97/108/142`, ordinary EF Core `10/72/99/108/145`, audited memory `10/73/98/109/145`, and audited EF Core `10/73/100/109/148` for `build/core/infra-persistence/web-api/bootstrap`; full counts are ordinary `153/156` and audited `156/159` for memory/EF Core.
+- Every full profile contains the expected `8` `.csproj` paths and `.slnx` project list. The gate compares the exact allowed `ProjectReference` graph, forbids outward production imports from Core, Infra.Persistence, and WebApi, allows EF Core imports only in EF Core Infra.Persistence, and rejects `TimeProvider` outside Bootstrap.
+- Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
+- `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
+
 ## Milestone 7.7 Validation
 
 Run context: main workspace, NestJS generated-project quality gate; date: 2026-08-10. Windows, Node.js 26.5.1, npm 11.18.0.
