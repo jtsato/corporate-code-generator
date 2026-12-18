@@ -2,7 +2,7 @@ import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
@@ -21,6 +21,52 @@ async function runCli(args: readonly string[]): Promise<CommandResult> {
     return { code: typeof failure.code === "number" ? failure.code : 1, stdout: failure.stdout ?? "", stderr: failure.stderr ?? "" };
   }
 }
+
+async function runBatchCli(requests: readonly string[]): Promise<CommandResult> {
+  return await new Promise<CommandResult>((resolveResult, reject) => {
+    const child = spawn(process.execPath, [cliEntryPoint, "batch"], { cwd: repoRoot });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", (code) => resolveResult({ code: code ?? 1, stdout, stderr }));
+    child.stdin.end(`${requests.join("\n")}\n`);
+  });
+}
+
+describe("batch CLI smoke test", () => {
+  it("matches one-shot plan and output bytes, and returns one JSON result per request", async () => {
+    const batchRoot = await mkdtemp(join(tmpdir(), "ccg-batch-smoke-"));
+    const singleRoot = await mkdtemp(join(tmpdir(), "ccg-single-smoke-"));
+    const args = ["generate", "examples/wallet-service/model.yaml", "--profile", "java-spring-clean", "--module", "domain"];
+    try {
+      const oneShotPreview = await runCli([...args, "--dry-run"]);
+      expect(oneShotPreview.code).toBe(0);
+      const oneShotWrite = await runCli([...args, "--output", singleRoot]);
+      expect(oneShotWrite.code).toBe(0);
+
+      const batch = await runBatchCli([
+        JSON.stringify({ id: "preview", args: [...args, "--dry-run"] }),
+        JSON.stringify({ id: "write", args: [...args, "--output", batchRoot] }),
+      ]);
+      expect(batch.code).toBe(0);
+      expect(batch.stderr).toBe("");
+      const responses = batch.stdout.trim().split("\n").map((line) => JSON.parse(line));
+      expect(responses).toHaveLength(2);
+      expect(responses[0]).toMatchObject({ id: "preview", ok: true, summary: { operations: 1, create: 1 } });
+      expect(responses[1]).toMatchObject({ id: "write", ok: true, summary: { operations: 1, create: 1 } });
+      expect(responses[0].operations).toEqual(responses[1].operations);
+      expect(oneShotPreview.stdout).toContain(`CREATE ${responses[0].operations[0].targetPath}`);
+      const relativeFile = "src/main/java/io/github/jtsato/walletservice/domain/Wallet.java";
+      expect(await readFile(join(batchRoot, relativeFile)))
+        .toEqual(await readFile(join(singleRoot, relativeFile)));
+    } finally {
+      await rm(batchRoot, { recursive: true, force: true });
+      await rm(singleRoot, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("CLI smoke test", () => {
   it("validates, previews, and generates the wallet Golden Path", async () => {

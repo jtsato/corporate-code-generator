@@ -90,44 +90,49 @@ export class GenerateCommand {
 
   public async execute(options: GenerateOptions): Promise<number> {
     try {
-      if (!options.dryRun && options.outputDirectory === undefined) {
-        throw new CliUsageError("Option '--output' is required unless '--dry-run' is used.");
-      }
-      const application = await this.loadApplication(options.modelPath);
-      const profile = await new ProfileResolver(resolve(process.cwd(), "profiles"), this.fileSystemReader).resolve(options.profileId);
-      const modules = options.moduleIds.length === 0
-        ? new ModuleResolver().resolveAll(profile.modules)
-        : new ModuleResolver().resolveSelected(profile.modules, options.moduleIds);
-      const resolvedOptions = new OptionResolver().resolve(profile.options, options.optionAssignments);
-      const producers = this.createProducers(profile.id, modules);
-      const resolvedPack = await new TemplatePackResolver(
-        resolve(process.cwd(), "template-packs"),
-        this.fileSystemReader,
-      ).resolve(profile.templatePack);
-      const request = { application, profile, modules, options: resolvedOptions } satisfies GenerationRequest;
-      const operations = [];
-      // One engine per generation so compiled templates are shared across producers.
-      const templateEngine = new NunjucksTemplateEngine([resolvedPack.directory]);
-      for (const producer of producers) {
-        const planner = new GenerationPlanner(
-          templateEngine,
-          producer,
-          resolvedPack.templatePack,
-        );
-        const currentPlan = await planner.plan(request); // NOSONAR: sequential by design — producers share one template engine and the first failure must be deterministic
-        operations.push(...currentPlan.operations);
-      }
-      const plan = FilePlan.create(operations);
-      if (options.dryRun) {
-        printDryRun(plan);
-      } else {
-        await this.writeFilePlan(plan, resolve(process.cwd(), options.outputDirectory as string));
-      }
+      const plan = await this.generate(options);
+      if (options.dryRun) printDryRun(plan);
       return 0;
     } catch (error) {
       for (const line of formatCliError(error)) console.error(line);
       return 1;
     }
+  }
+
+  /** Shared, output-free generation path for the text CLI and batch protocol. */
+  public async generate(options: GenerateOptions): Promise<FilePlan> {
+    if (!options.dryRun && options.outputDirectory === undefined) {
+      throw new CliUsageError("Option '--output' is required unless '--dry-run' is used.");
+    }
+    const application = await this.loadApplication(options.modelPath);
+    const profile = await new ProfileResolver(resolve(process.cwd(), "profiles"), this.fileSystemReader).resolve(options.profileId);
+    const modules = options.moduleIds.length === 0
+      ? new ModuleResolver().resolveAll(profile.modules)
+      : new ModuleResolver().resolveSelected(profile.modules, options.moduleIds);
+    const resolvedOptions = new OptionResolver().resolve(profile.options, options.optionAssignments);
+    const producers = this.createProducers(profile.id, modules);
+    const resolvedPack = await new TemplatePackResolver(
+      resolve(process.cwd(), "template-packs"),
+      this.fileSystemReader,
+    ).resolve(profile.templatePack);
+    const request = { application, profile, modules, options: resolvedOptions } satisfies GenerationRequest;
+    const operations = [];
+    // One engine per generation so compiled templates are shared across producers.
+    const templateEngine = new NunjucksTemplateEngine([resolvedPack.directory]);
+    for (const producer of producers) {
+      const planner = new GenerationPlanner(
+        templateEngine,
+        producer,
+        resolvedPack.templatePack,
+      );
+      const currentPlan = await planner.plan(request); // NOSONAR: sequential by design — producers share one template engine and the first failure must be deterministic
+      operations.push(...currentPlan.operations);
+    }
+    const plan = FilePlan.create(operations);
+    if (!options.dryRun) {
+      await this.writeFilePlan(plan, resolve(process.cwd(), options.outputDirectory as string));
+    }
+    return plan;
   }
 
   private async loadApplication(modelPath: string) {

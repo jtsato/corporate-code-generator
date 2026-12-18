@@ -12,7 +12,7 @@ This document centralizes validation commands and policies. It describes availab
 | Schema validator drift | `npm run generate:schema-validator && git diff --exit-code -- packages/core/src/schema` | Regenerate the standalone model schema validator; it must match the committed file. `ModelSchemaValidator.drift.test.ts` enforces the same in `npm test`. |
 | Default tests | `npm test` | Run the Vitest `unit` project. The 32 toolchain smokes (Maven, Docker, npm registry, .NET SDK) form the `toolchain` project declared in `vitest.config.ts` and run only through their own `smoke:*` scripts. |
 | Coverage | `npm run test:coverage` | Run the `unit` project with V8 coverage. Fails below the ratchet thresholds in `vitest.config.ts` (statements 97, branches 90, functions 99, lines 98); raise them when coverage improves, never lower them to make a change pass. |
-| Generation benchmark | `npm run bench` | Informational, not a gate: median wall-clock of `generate --dry-run` per main profile. Requires `npm run build`. Cases: `validate`, `--help` and four `generate --dry-run` profiles. |
+| Generation benchmark | `npm run bench`; `npm run bench -- --batch --iterations 15` | Informational, not a gate: median cold CLI wall-clock per main profile, plus a real NDJSON batch-versus-cold comparison for Java multi-module. Requires `npm run build`; one untimed warm-up and 15 timed requests per case by default. |
 | Mutation testing | `npm run mutation` | Stryker over `packages/*/src`. Fails (non-zero exit) below the break threshold in `stryker.config.json` (`high` 95, `low` 90, `break` 85). Roughly 24 minutes, so it runs in the weekly `mutation-testing.yml` workflow, not in the per-push gates. See [Mutation testing](#mutation-testing). |
 | Whitespace diff check | `git diff --check` | Detect trailing whitespace and whitespace errors in the diff. |
 
@@ -266,6 +266,7 @@ Trigger policy. The generator pipeline runs on every push to `main` except docum
 | --- | --- | --- |
 | Documentation only | UTF-8/final-newline check, practical Markdown link check, `git diff --check` | Typecheck/build/tests only if docs generation or executable examples changed. |
 | TypeScript logic | `npm run typecheck`, `npm run lint`, `npm run build`, focused tests, `npm test`, `git diff --check` | Coverage when requested or when risk is broad. |
+| Generator batch CLI | Typecheck, lint, build, focused protocol tests, `npm test`, `npm run test:coverage`, `npm run smoke`, real batch benchmark, `git diff --check` | No generated-project toolchain smoke when generated artifacts are byte-identical. |
 | Model schema or IR | Typecheck, build, focused validation tests, integration tests, default tests | Golden tests when output changes. |
 | Technology adapter | Typecheck, build, adapter tests, focused integration tests, default tests | Generated-output smoke for affected profile. |
 | Rule or transformer | Typecheck, build, focused rule/transformer tests, golden tests, default tests | Relevant smoke for affected generated behavior. |

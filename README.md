@@ -135,6 +135,27 @@ node packages/cli/dist/index.js generate examples/wallet-service/model.yaml \
   --output generated
 ```
 
+## Generate repeatedly in one process
+
+`batch` accepts one JSON request per nonblank stdin line. Each request carries
+the usual `generate` arguments and receives one JSON response line on stdout:
+
+```text
+node packages/cli/dist/index.js batch
+{"id":"wallet","args":["generate","examples/wallet-service/model.yaml","--profile","java-spring-clean-multimodule","--dry-run"]}
+```
+
+A successful response contains ordered `{kind,targetPath}` operations and
+`summary.operations`/`summary.create` counts, without generated file content.
+Failed requests contain `ok: false` and `errors`; later requests still run.
+For physical generation, replace `--dry-run` with `--output <existing-directory>`.
+Relative paths resolve from the process working directory. Close stdin to
+finish the batch; the process exits nonzero if any request failed. See
+[ADR-124](docs/adr/ADR-124-generator-batch-mode.md) for the protocol and safety
+contract.
+
+Batch performance measurements are recorded in [Current State](docs/project/CURRENT-STATE.md#generator-batch-mode-validation). They are informational; the CLI makes no `10×` speed guarantee.
+
 ## Select a profile option
 
 A profile may declare technology options: implementation choices inside a

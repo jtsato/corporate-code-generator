@@ -1582,6 +1582,23 @@ codegen modules \
 
 ---
 
+## 35.1 Generator batch protocol
+
+`codegen batch` accepts one JSON object per nonblank stdin line with a
+non-empty string `id` and `args` containing the existing `generate` argv.
+Requests are processed serially. Each returns one JSON line on stdout: either
+`{id,ok:true,operations:[{kind,targetPath}],summary:{operations,create}}` or
+`{id,ok:false,errors:[...]}`. Malformed requests use `id:null` when no valid
+identifier is available. Responses contain no generated file content. The
+batch command does not support `validate` or nested `batch` requests.
+
+The batch and one-shot commands share generation and File Plan validation.
+Physical writes use the same create-only writer and output-root preflight.
+EOF finishes the current request; any request failure makes the final exit
+code `1`. When Node delivers SIGINT/SIGTERM to the batch handler, it stops
+intake after the active response is flushed and exits nonzero. See
+[ADR-124](adr/ADR-124-generator-batch-mode.md).
+
 # 36. Exemplo Completo
 
 Modelo:

@@ -22,6 +22,9 @@ export async function run(argv: readonly string[]): Promise<number> {
     case "generate":
       return executeGenerate(args);
 
+    case "batch":
+      return executeBatch(args);
+
     case "--help":
     case "-h":
     case "help":
@@ -33,6 +36,20 @@ export async function run(argv: readonly string[]): Promise<number> {
       console.error();
       printUsage();
       return 1;
+  }
+}
+
+async function executeBatch(args: readonly string[]): Promise<number> {
+  if (args.length > 0) {
+    console.error("Error CLI001: 'batch' takes no command-line options; send generate requests on stdin.");
+    return 1;
+  }
+  try {
+    const { runBatch } = await import("./commands/BatchCommand.js");
+    return await runBatch();
+  } catch (error) {
+    console.error(`Error: ${error instanceof Error ? error.message : "Batch transport failed."}`);
+    return 1;
   }
 }
 
@@ -122,10 +139,12 @@ Corporate Code Generator
 Usage:
   codegen validate <model>
   codegen generate <model> --profile <profile-id> [--module <module-id> ...] [--option <id>=<value> ...] [--output <directory>] [--dry-run]
+  codegen batch            Read generate requests as NDJSON from stdin
 
 Commands:
   validate <model>    Validate an application model
   generate <model>    Generate files or print a dry-run plan
+  batch               Run serial generate requests in one process
 
 Options:
   --option <id>=<v>   Select a profile technology option
