@@ -36,8 +36,10 @@ function templatesUnder(directory: string): readonly string[] {
 }
 
 // Bootstrap refers to the same framework types and sees the Web SDK's implicit namespaces.
+// EF Core's option-specific test factory is intentionally outside this default web API
+// framework-name contract: its provider namespaces are not part of the Web API surface.
 const templates = [...templatesUnder(join(packRoot, "web-api")), ...templatesUnder(join(packRoot, "bootstrap"))]
-  .filter((path) => path.endsWith(".njk"))
+  .filter((path) => path.endsWith(".njk") && !path.toLowerCase().includes("efcore"))
   .map((path) => readFileSync(path, "utf8"));
 
 describe("WEB_API_TYPE_NAMES", () => {

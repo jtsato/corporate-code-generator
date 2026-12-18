@@ -7,4 +7,12 @@ export interface DockerComposeTemplateModel {
   readonly hostPort: number;
   readonly containerPort: number;
   readonly restartPolicy: string;
+  readonly database?: {
+    readonly serviceName: string;
+    readonly image: string;
+    readonly database: string;
+    readonly username: string;
+    readonly password: string;
+    readonly healthcheckCommand: string;
+  };
 }

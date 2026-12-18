@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi</RootNamespace>
+    <AssemblyName>Io.Github.Jtsato.Walletservice.IntegrationTest.EntryPoint.WebApi</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../main/EntryPoint.WebApi/EntryPoint.WebApi.csproj" />
+  </ItemGroup>
+
+</Project>

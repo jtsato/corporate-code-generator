@@ -7,12 +7,14 @@ import { DotNetCleanArchitectureBuildArtifactProducer } from "../src/generation/
 import { DotNetCleanArchitectureCoreArtifactProducer } from "../src/generation/DotNetCleanArchitectureCoreArtifactProducer.js";
 import { DotNetCleanArchitectureInfraPersistenceArtifactProducer } from "../src/generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
 import { DotNetCleanArchitectureWebApiArtifactProducer } from "../src/generation/DotNetCleanArchitectureWebApiArtifactProducer.js";
+import { persistenceOf } from "../src/options/PersistenceOption.js";
 import { DotNetModelValidationError } from "../src/validation/DotNetModelValidationError.js";
 
 function requestWith(
   moduleIds: readonly string[] = ["build", "core"],
   languageVersion = "14",
   namespace: string | null = "io.github.jtsato.walletservice",
+  persistence: "memory" | "efcore" = "memory",
 ): GenerationRequest {
   return {
     application: {
@@ -39,7 +41,7 @@ function requestWith(
       technology: { language: "csharp", languageVersion, framework: "aspnetcore" },
     },
     modules: moduleIds.map((id) => ({ id, requires: [] })),
-    options: new Map(),
+    options: new Map([["persistence", persistence]]),
   } as unknown as GenerationRequest;
 }
 
@@ -234,6 +236,40 @@ describe("dotnet clean architecture artifact producers", () => {
       "build-dockerignore",
       "build-docker-compose",
     ]);
+  });
+
+  it("selects the relational persistence templates without changing the module contract", () => {
+    const request = requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"], "14", "io.github.jtsato.walletservice", "efcore");
+    const build = new DotNetCleanArchitectureBuildArtifactProducer().produce(request);
+    const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer().produce(request);
+    const bootstrap = new DotNetCleanArchitectureBootstrapArtifactProducer().produce(request);
+
+    expect(build.map((invocation) => invocation.templateId)).toEqual(expect.arrayContaining([
+      "build-docker-compose-efcore",
+      "build-github-actions-dotnet-ci-efcore",
+    ]));
+    expect(infra.map((invocation) => invocation.templateId)).toEqual(expect.arrayContaining([
+      "infra-persistence-efcore-project",
+      "infra-persistence-efcore-db-context",
+      "infra-persistence-efcore-repository",
+      "infra-persistence-efcore-test-database",
+    ]));
+    expect(bootstrap.map((invocation) => invocation.templateId)).toEqual(expect.arrayContaining([
+      "bootstrap-program-efcore",
+      "bootstrap-infra-persistence-registrations-efcore",
+      "bootstrap-efcore-web-application-factory",
+      "bootstrap-composition-root-test-efcore",
+    ]));
+    expect(bootstrap.find((invocation) => invocation.templateId === "bootstrap-program-efcore")?.model).toMatchObject({
+      coreRegistrations: expect.arrayContaining([expect.objectContaining({ method: "AddScoped" })]),
+    });
+    expect(persistenceOf(request)).toBe("efcore");
+  });
+
+  it("rejects an unresolved persistence option instead of silently selecting a provider", () => {
+    expect(() => persistenceOf({ options: new Map() } as unknown as GenerationRequest)).toThrow(
+      "dotnet generation requires a resolved 'persistence' option",
+    );
   });
 
   it("lists the persistence projects in the solution when infra-persistence is selected", () => {

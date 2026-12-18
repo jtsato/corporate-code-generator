@@ -77,6 +77,9 @@ export const DOTNET_PACKAGE_VERSIONS: readonly DotNetPackageVersion[] = [
   { id: "Microsoft.AspNetCore.Mvc.Testing", version: "10.0.16" },
   { id: "Microsoft.AspNetCore.OpenApi", version: "10.0.16" },
   { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
+  { id: "Microsoft.EntityFrameworkCore", version: "10.0.16" },
+  { id: "Microsoft.EntityFrameworkCore.Sqlite", version: "10.0.16" },
+  { id: "Npgsql.EntityFrameworkCore.PostgreSQL", version: "10.0.0" },
   { id: "xunit.v3", version: "4.0.4" },
 ];
 
@@ -106,6 +109,16 @@ export const UNIT_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];
 /** Package identifiers the integration-test projects reference; versions come from the catalog. */
 export const INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = ["xunit.v3"];
 
+export const EFCORE_INFRA_PACKAGE_REFERENCES: readonly string[] = [
+  "Microsoft.EntityFrameworkCore",
+  "Npgsql.EntityFrameworkCore.PostgreSQL",
+];
+
+export const EFCORE_INTEGRATION_TEST_PACKAGE_REFERENCES: readonly string[] = [
+  "Microsoft.EntityFrameworkCore.Sqlite",
+  "xunit.v3",
+];
+
 /** Shared frameworks the EntryPoint.WebApi class library references; they carry no version. */
 export const WEB_API_FRAMEWORK_REFERENCES: readonly string[] = ["Microsoft.AspNetCore.App"];
 
@@ -121,6 +134,12 @@ export const BOOTSTRAP_PACKAGE_REFERENCES: readonly string[] = ["Microsoft.AspNe
 /** Package identifiers the Bootstrap integration-test project references; versions come from the catalog. */
 export const BOOTSTRAP_TEST_PACKAGE_REFERENCES: readonly string[] = [
   "Microsoft.AspNetCore.Mvc.Testing",
+  "xunit.v3",
+];
+
+export const EFCORE_BOOTSTRAP_TEST_PACKAGE_REFERENCES: readonly string[] = [
+  "Microsoft.AspNetCore.Mvc.Testing",
+  "Microsoft.EntityFrameworkCore.Sqlite",
   "xunit.v3",
 ];
 

@@ -1,0 +1,32 @@
+{% for using in infraPersistenceRegistrationsUsings -%}
+using {{ using }};
+{% endfor %}
+using {{ efCoreDbContextNamespace }};
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+
+namespace {{ commonsNamespace }};
+
+public static class InfraPersistenceRegistrations
+{
+    public static IServiceCollection AddInfraPersistence(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+        services.AddDbContext<{{ efCoreDbContextType }}>(options =>
+            options.UseNpgsql(configuration.GetConnectionString("Default")));
+{% for registration in infraPersistenceRegistrations %}
+        services.AddScoped<{{ registration.typeArguments }}>();
+{%- endfor %}
+        return services;
+    }
+
+    public static async Task EnsureDevelopmentDatabaseAsync(this IServiceProvider services, IHostEnvironment environment)
+    {
+        if (!environment.IsDevelopment()) return;
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<{{ efCoreDbContextType }}>();
+        await context.Database.EnsureCreatedAsync();
+    }
+}

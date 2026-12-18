@@ -42,6 +42,7 @@ import {
   DOTNET_TARGET_FRAMEWORK,
   DOTNET_TEST_RUNNER,
 } from "../platform/DotNetPlatform.js";
+import { persistenceOf } from "../options/PersistenceOption.js";
 import { HEALTH_READY_PATH } from "../naming/RestNames.js";
 import { normalizeDockerImageName } from "../naming/DockerImageName.js";
 import type { DockerComposeTemplateModel } from "../model/DockerComposeTemplateModel.js";
@@ -105,6 +106,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
   public produce(
     request: GenerationRequest,
   ): readonly TemplateInvocation[] {
+    const persistence = persistenceOf(request);
     const moduleIds = request.modules.map((module) => module.id);
     const bootstrapProject = requiredProductionProject("bootstrap");
     const productionProjects = productionProjectPathsOf(moduleIds);
@@ -151,6 +153,18 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       hostPort: DOTNET_CONTAINER_PORT,
       containerPort: DOTNET_CONTAINER_PORT,
       restartPolicy: DOTNET_CONTAINER_RESTART_POLICY,
+      ...(persistence === "efcore"
+        ? {
+          database: {
+            serviceName: "database",
+            image: "postgres:18-alpine",
+            database: "app",
+            username: "app",
+            password: "app",
+            healthcheckCommand: "pg_isready -U app -d app",
+          },
+        }
+        : {}),
     };
 
     // Transforming the application validates it: a model the Core module would
@@ -160,6 +174,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       targetFramework: DOTNET_TARGET_FRAMEWORK,
       languageVersion: request.profile.technology.languageVersion,
       moduleIds,
+      persistence,
       ...(moduleIds.includes("bootstrap")
         ? {
           container: {
@@ -199,7 +214,10 @@ export class DotNetCleanArchitectureBuildArtifactProducer
         warningCodes: DOTNET_NUGET_AUDIT_WARNING_CODES,
         errorCodes: DOTNET_NUGET_AUDIT_ERROR_CODES,
       },
-      packageVersions: DOTNET_PACKAGE_VERSIONS,
+      packageVersions: persistence === "efcore"
+        ? DOTNET_PACKAGE_VERSIONS
+        : DOTNET_PACKAGE_VERSIONS.filter(({ id }) =>
+          !["Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Sqlite", "Npgsql.EntityFrameworkCore.PostgreSQL"].includes(id)),
       ...this.solutionTransformer.transform(request.modules.map((module) => module.id)),
     };
 
@@ -217,7 +235,11 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       { templateId: "build-readme", model: readme, outputVariables: {} },
       { templateId: "build-dockerfile", model: dockerfile, outputVariables: {} },
       { templateId: "build-dockerignore", model: {}, outputVariables: {} },
-      { templateId: "build-docker-compose", model: dockerCompose, outputVariables: {} },
+      {
+        templateId: persistence === "efcore" ? "build-docker-compose-efcore" : "build-docker-compose",
+        model: dockerCompose,
+        outputVariables: {},
+      },
     ];
 
     if (moduleIds.includes("build") && moduleIds.includes("bootstrap")) {
@@ -244,7 +266,11 @@ export class DotNetCleanArchitectureBuildArtifactProducer
           { name: "TESTINGPLATFORM_TELEMETRY_OPTOUT", value: "1" },
         ],
       };
-      invocations.push({ templateId: "build-github-actions-dotnet-ci", model: ciModel, outputVariables: {} });
+      invocations.push({
+        templateId: persistence === "efcore" ? "build-github-actions-dotnet-ci-efcore" : "build-github-actions-dotnet-ci",
+        model: ciModel,
+        outputVariables: {},
+      });
     }
 
     return invocations;

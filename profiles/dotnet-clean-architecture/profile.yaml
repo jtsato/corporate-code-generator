@@ -29,3 +29,10 @@ modules:
       - core
       - infra-persistence
       - web-api
+
+options:
+  - id: persistence
+    values:
+      - memory
+      - efcore
+    default: memory

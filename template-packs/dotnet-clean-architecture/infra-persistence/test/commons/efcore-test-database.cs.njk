@@ -1,0 +1,41 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using {{ namespace }};
+{% for repository in repositories %}
+using {{ repository.namespace }};
+{% endfor %}
+
+namespace {{ testNamespace }};
+
+public sealed class EfCoreTestDatabase : IAsyncDisposable
+{
+    private readonly SqliteConnection connection = new("Data Source=:memory:");
+    private ServiceProvider provider = null!;
+    private IServiceScope scope = null!;
+
+    public {{ typeName }} Context { get; private set; } = null!;
+
+    public IServiceProvider Services => scope.ServiceProvider;
+
+    public async ValueTask InitializeAsync()
+    {
+        await connection.OpenAsync();
+        var services = new ServiceCollection();
+        services.AddDbContext<{{ typeName }}>(options => options.UseSqlite(connection));
+{% for repository in repositories %}
+        services.AddScoped<{{ repository.typeName }}>();
+{% endfor %}
+        provider = services.BuildServiceProvider();
+        scope = provider.CreateScope();
+        Context = scope.ServiceProvider.GetRequiredService<{{ typeName }}>();
+        await Context.Database.EnsureCreatedAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        scope.Dispose();
+        await provider.DisposeAsync();
+        await connection.DisposeAsync();
+    }
+}

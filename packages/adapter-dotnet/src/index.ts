@@ -51,6 +51,9 @@ export { normalizeDockerImageName } from "./naming/DockerImageName.js";
 
 export { CSharpSampleValueResolver } from "./types/CSharpSampleValueResolver.js";
 
+export { PERSISTENCE_OPTION_ID, persistenceOf } from "./options/PersistenceOption.js";
+export type { PersistenceOption } from "./options/PersistenceOption.js";
+
 export { CSharpTypeResolver } from "./types/CSharpTypeResolver.js";
 
 export { JsonSampleValueResolver } from "./types/JsonSampleValueResolver.js";

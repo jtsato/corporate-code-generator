@@ -289,6 +289,8 @@ export interface DotNetEntityLocalizedTemplateModel {
 /** One uniqueness check of the repository: a condition over `others` and `candidate`, and the fields it reports. */
 export interface DotNetUniquenessCheckTemplateModel {
   readonly condition: string;
+  /** EF Core expression over the IQueryable `others` sequence. */
+  readonly queryCondition?: string;
   /** The C# string literals of the reported fields, comma-separated. */
   readonly fieldsLiteral: string;
 }
@@ -472,6 +474,10 @@ export interface DotNetEntityTemplateModel {
   readonly namespace: string;
   readonly namespaces: DotNetEntityNamespacesTemplateModel;
   readonly names: DotNetEntityNamesTemplateModel;
+  /** Set only for the EF Core integration-test variant. */
+  readonly repositoryTestMode?: "efcore";
+  readonly repositoryFactory?: string;
+  readonly repositoryTestCommonsNamespace?: string;
   readonly properties: readonly DotNetPropertyTemplateModel[];
   readonly identifier: DotNetIdentifierTemplateModel;
   /** Message key of the ValidationException every validation failure throws. */
@@ -725,6 +731,10 @@ export interface DotNetBootstrapTemplateModel {
   readonly openApiDocumentPath: string;
   /** The C# collection expression elements listing every path of the OpenAPI document, in route order. */
   readonly openApiPathsLiteral: string;
+  /** Test factory selected by the persistence option. */
+  readonly webApplicationFactory?: string;
+  readonly efCoreDbContextType?: string;
+  readonly efCoreDbContextNamespace?: string;
 }
 
 export interface DotNetApplicationTemplateModel {

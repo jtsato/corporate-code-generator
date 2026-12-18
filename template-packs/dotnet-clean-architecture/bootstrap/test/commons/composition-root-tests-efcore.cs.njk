@@ -1,0 +1,137 @@
+{% for using in compositionRootTestUsings -%}
+using {{ using }};
+{% endfor %}
+namespace {{ testCommonsNamespace }};
+
+public sealed class CompositionRootTests
+{
+{%- for entity in entities %}
+    [Fact]
+    public async Task {{ entity.singletonTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var first = factory.Services.CreateScope();
+        using var second = factory.Services.CreateScope();
+{% for assertion in entity.singletonAssertions %}
+        AssertScoped<{{ assertion.service }}, {{ assertion.implementation }}>(first.ServiceProvider, second.ServiceProvider);
+{%- endfor %}
+    }
+
+    [Fact]
+    public async Task {{ entity.roundTripTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
+
+        using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
+        using var read = await client.GetAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal("{{ entity.route }}/{{ entity.sampleRouteValue }}", created.Headers.Location?.OriginalString);
+        Assert.Equal(200, (int)read.StatusCode);
+        Assert.Equal("""{{ entity.sampleBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task {{ entity.pageTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
+
+        using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
+        using var page = await client.GetAsync("{{ entity.route }}", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)page.StatusCode);
+        Assert.Equal("""{{ entity.samplePageBody }}""", await page.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task {{ entity.sortTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
+
+        using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
+        using var sorted = await client.GetAsync("{{ entity.route }}?sort={{ entity.sortField }}:desc", cancellationToken);
+        using var rejected = await client.GetAsync("{{ entity.route }}?sort=rejected-field:asc", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)sorted.StatusCode);
+        Assert.Equal("""{{ entity.samplePageBody }}""", await sorted.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(400, (int)rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task {{ entity.crudTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
+        using var replaced = await client.PutAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", new StringContent("""{{ entity.updatedBody }}""", null, "application/json"), cancellationToken);
+        using var read = await client.GetAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", cancellationToken);
+        using var deleted = await client.DeleteAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", cancellationToken);
+        using var missing = await client.GetAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(200, (int)replaced.StatusCode);
+        Assert.Equal("""{{ entity.updatedBody }}""", await replaced.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(200, (int)read.StatusCode);
+        Assert.Equal("""{{ entity.updatedBody }}""", await read.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(204, (int)deleted.StatusCode);
+        Assert.Equal(404, (int)missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task {{ entity.duplicateTestName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
+        using var duplicate = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
+        using var localizedRequest = new HttpRequestMessage(HttpMethod.Post, "{{ entity.route }}")
+        {
+            Content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json"),
+        };
+        localizedRequest.Headers.TryAddWithoutValidation("Accept-Language", "{{ entity.localeTag }}");
+        using var localized = await client.SendAsync(localizedRequest, cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(409, (int)duplicate.StatusCode);
+        Assert.Equal("""{{ entity.duplicateBody }}""", await duplicate.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(409, (int)localized.StatusCode);
+        Assert.Equal("""{{ entity.duplicateLocalizedBody }}""", await localized.Content.ReadAsStringAsync(cancellationToken));
+    }
+{% for test in entity.uniqueConflictTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        await using var factory = new EfCoreWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
+        using var rejected = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ test.requestBody }}""", null, "application/json"), cancellationToken);
+
+        Assert.Equal(201, (int)created.StatusCode);
+        Assert.Equal(409, (int)rejected.StatusCode);
+        Assert.Equal("""{{ test.responseBody }}""", await rejected.Content.ReadAsStringAsync(cancellationToken));
+    }
+{% endfor %}{% endfor %}
+    private static void AssertScoped<TService, TImplementation>(IServiceProvider first, IServiceProvider second)
+        where TService : class
+    {
+        var service = first.GetRequiredService<TService>();
+
+        Assert.IsType<TImplementation>(service);
+        Assert.Same(service, first.GetRequiredService<TService>());
+        Assert.NotSame(service, second.GetRequiredService<TService>());
+    }
+}

@@ -1,0 +1,105 @@
+using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
+using Io.Github.Jtsato.Walletservice.Core.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Providers;
+using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;
+using Xunit;
+using Microsoft.Extensions.DependencyInjection;
+using Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Commons;
+
+namespace Io.Github.Jtsato.Walletservice.IntegrationTest.Infra.Persistence.Domains.Wallets.Providers;
+
+public sealed class CreateWalletProviderTests : IAsyncLifetime
+{
+    private readonly EfCoreTestDatabase database = new();
+
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+
+    private WalletRepository Repository() => database.Services.GetRequiredService<WalletRepository>();
+    [Fact]
+    public async Task StoresTheEntityThroughTheRepository()
+    {
+        var repository = Repository();
+        var provider = new CreateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var model = new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+        var expected = new WalletEntity
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+
+        var result = await provider.ExecuteAsync(model, cancellationToken);
+
+        Assert.Equal(model, result);
+        Assert.Equal(expected, await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task RejectsAnIdentifierAlreadyStored()
+    {
+        var repository = Repository();
+        var provider = new CreateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var model = new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+        await provider.ExecuteAsync(model, cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(model, cancellationToken));
+
+        Assert.Equal("wallet.already-exists", exception.MessageKey);
+        Assert.Equal("Wallet already exists.", exception.Message);
+        Assert.Equal(["id", "balance"], exception.Violations.Select(violation => violation.Field));
+        Assert.All(exception.Violations, violation => Assert.Equal("common.conflict.value.duplicate", violation.MessageKey));
+    }
+
+    [Fact]
+    public async Task RejectsADuplicateValueOfBalance()
+    {
+        var repository = Repository();
+        var provider = new CreateWalletProvider(repository);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await provider.ExecuteAsync(new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        }, cancellationToken);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(new Wallet
+            {
+                Id = new Guid("00000000-0000-4000-8000-000000000002"),
+                Balance = 1.5m,
+            }, cancellationToken));
+
+        Assert.Equal(["balance"], exception.Violations.Select(violation => violation.Field));
+        Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000002"), cancellationToken));
+    }
+
+    [Fact]
+    public async Task StoresNothingWhenCanceled()
+    {
+        var repository = Repository();
+        var provider = new CreateWalletProvider(repository);
+        var model = new Wallet
+        {
+            Id = new Guid("00000000-0000-4000-8000-000000000001"),
+            Balance = 1.5m,
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => provider.ExecuteAsync(model, new CancellationToken(canceled: true)));
+
+        Assert.Null(await repository.FindByIdAsync(new Guid("00000000-0000-4000-8000-000000000001"), TestContext.Current.CancellationToken));
+    }
+}

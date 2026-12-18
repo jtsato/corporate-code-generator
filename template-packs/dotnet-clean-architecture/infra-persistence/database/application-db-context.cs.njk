@@ -1,0 +1,35 @@
+using Microsoft.EntityFrameworkCore;
+{% for entity in entities -%}
+using {{ entity.namespace }};
+{% endfor %}
+
+namespace {{ namespace }};
+
+public sealed class {{ typeName }}(DbContextOptions<{{ typeName }}> options) : DbContext(options)
+{
+{% for entity in entities %}
+    public DbSet<{{ entity.typeName }}> {{ entity.dbSetName }} => Set<{{ entity.typeName }}>();
+{% endfor %}
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+{% for entity in entities %}
+        var {{ entity.typeName | lower }} = modelBuilder.Entity<{{ entity.typeName }}>();
+        {{ entity.typeName | lower }}.HasKey(value => value.{{ entity.identifier }});
+        {{ entity.typeName | lower }}.Property(value => value.{{ entity.identifier }}).ValueGeneratedNever();
+{% for property in entity.properties %}
+        {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).IsRequired({% if property.required %}true{% else %}false{% endif %});
+{% if property.primitiveType == "uuid" %}
+        {{ entity.typeName | lower }}.Property(value => value.{{ property.name }}).HasConversion<Guid>();
+{% endif %}
+{% if property.unique %}
+        {{ entity.typeName | lower }}.HasIndex(value => value.{{ property.name }}).IsUnique();
+{% endif %}
+{% endfor %}
+{% for group in entity.uniqueGroups %}
+        {{ entity.typeName | lower }}.HasIndex(value => new { {% for member in group %}value.{{ member }}{% if not loop.last %}, {% endif %}{% endfor %} }).IsUnique();
+{% endfor %}
+{% endfor %}
+    }
+}

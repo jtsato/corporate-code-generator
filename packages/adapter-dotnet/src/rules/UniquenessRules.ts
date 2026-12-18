@@ -55,6 +55,14 @@ export function conflictCondition(members: readonly UniqueMember[]): string {
   return [...guards, `others.Any(other => ${equality})`].join(" && ");
 }
 
+/** The async EF Core form of a uniqueness condition. */
+export function conflictQueryCondition(members: readonly UniqueMember[]): string {
+  const guards = members.filter((member) => !member.required).map((member) => `candidate.${member.property} is not null`);
+  const equality = members.map((member) => `other.${member.property} == candidate.${member.property}`).join(" && ");
+
+  return [...guards, `await others.AnyAsync(other => ${equality}, cancellationToken)`].join(" && ");
+}
+
 /** The C# arguments of the report of a check: the model attribute names as string literals. */
 export function fieldsLiteral(fields: readonly string[]): string {
   return fields.map((field) => `"${field}"`).join(", ");

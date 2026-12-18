@@ -3,16 +3,25 @@ using {{ namespaces.models }};
 using {{ namespaces.persistenceModels }};
 using {{ namespaces.persistenceProviders }};
 using {{ namespaces.persistenceRepositories }};
-using Xunit;
+using Xunit;{% if repositoryTestMode == "efcore" %}
+using Microsoft.Extensions.DependencyInjection;
+using {{ repositoryTestCommonsNamespace }};{% endif %}
 
 namespace {{ namespaces.integrationTests }};
 
-public sealed class {{ names.createProviderTests }}
+public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
 {
-    [Fact]
+{% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
+
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+
+    private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}    [Fact]
     public async Task StoresTheEntityThroughTheRepository()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.createProvider }}(repository);
         var cancellationToken = TestContext.Current.CancellationToken;
         var model = new {{ typeName }}
@@ -37,7 +46,7 @@ public sealed class {{ names.createProviderTests }}
     [Fact]
     public async Task RejectsAnIdentifierAlreadyStored()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.createProvider }}(repository);
         var cancellationToken = TestContext.Current.CancellationToken;
         var model = new {{ typeName }}
@@ -60,7 +69,7 @@ public sealed class {{ names.createProviderTests }}
     [Fact]
     public async Task {{ test.methodName }}()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.createProvider }}(repository);
         var cancellationToken = TestContext.Current.CancellationToken;
         await provider.ExecuteAsync(new {{ typeName }}
@@ -86,7 +95,7 @@ public sealed class {{ names.createProviderTests }}
     [Fact]
     public async Task {{ test.methodName }}()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.createProvider }}(repository);
         var cancellationToken = TestContext.Current.CancellationToken;
         await provider.ExecuteAsync(new {{ typeName }}
@@ -110,7 +119,7 @@ public sealed class {{ names.createProviderTests }}
     [Fact]
     public async Task StoresNothingWhenCanceled()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.createProvider }}(repository);
         var model = new {{ typeName }}
         {

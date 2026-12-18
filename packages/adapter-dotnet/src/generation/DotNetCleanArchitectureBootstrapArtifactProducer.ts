@@ -7,8 +7,10 @@ import type {
 import {
   BOOTSTRAP_PACKAGE_REFERENCES,
   BOOTSTRAP_TEST_PACKAGE_REFERENCES,
+  EFCORE_BOOTSTRAP_TEST_PACKAGE_REFERENCES,
 } from "../platform/DotNetPlatform.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
+import { persistenceOf } from "../options/PersistenceOption.js";
 
 /** Where Bootstrap finds the projects it composes, relative to its own project file. */
 const BOOTSTRAP_PROJECT_REFERENCES: readonly string[] = [
@@ -29,9 +31,23 @@ const BOOTSTRAP_TEMPLATE_IDS: readonly string[] = [
   "bootstrap-infra-persistence-registrations",
 ];
 
+const EFCORE_BOOTSTRAP_TEMPLATE_IDS: readonly string[] = [
+  "bootstrap-program-efcore",
+  "bootstrap-appsettings-efcore",
+  "bootstrap-appsettings-development-efcore",
+  "bootstrap-core-registrations-efcore",
+  "bootstrap-infra-persistence-registrations-efcore",
+];
+
 /** The IntegrationTest.Bootstrap files that render from the shared model, in producer order. */
 const BOOTSTRAP_TEST_TEMPLATE_IDS: readonly string[] = [
   "bootstrap-composition-root-test",
+  "bootstrap-open-api-document-test",
+];
+
+const EFCORE_BOOTSTRAP_TEST_TEMPLATE_IDS: readonly string[] = [
+  "bootstrap-efcore-web-application-factory",
+  "bootstrap-composition-root-test-efcore",
   "bootstrap-open-api-document-test",
 ];
 
@@ -49,11 +65,14 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
   public produce(
     request: GenerationRequest,
   ): readonly TemplateInvocation[] {
-    const application = this.transformer.transform(request.application);
+    const persistence = persistenceOf(request);
+    const application = this.transformer.transform(request.application, persistence);
     const sharedInvocations = (templateIds: readonly string[]): readonly TemplateInvocation[] =>
       templateIds.map((templateId) => ({
         templateId,
-        model: application.bootstrap,
+        model: persistence === "efcore"
+          ? { ...application.bootstrap, webApplicationFactory: "EfCoreWebApplicationFactory" }
+          : application.bootstrap,
         outputVariables: {},
       }));
 
@@ -69,18 +88,20 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
         },
         outputVariables: {},
       },
-      ...sharedInvocations(BOOTSTRAP_TEMPLATE_IDS),
+      ...sharedInvocations(persistence === "efcore" ? EFCORE_BOOTSTRAP_TEMPLATE_IDS : BOOTSTRAP_TEMPLATE_IDS),
       {
         templateId: "bootstrap-integration-test-project",
         model: {
           rootNamespace: application.bootstrapIntegrationTestRootNamespace,
           assemblyName: application.bootstrapIntegrationTestRootNamespace,
-          packageReferences: BOOTSTRAP_TEST_PACKAGE_REFERENCES,
+          packageReferences: persistence === "efcore"
+            ? EFCORE_BOOTSTRAP_TEST_PACKAGE_REFERENCES
+            : BOOTSTRAP_TEST_PACKAGE_REFERENCES,
           projectReferences: BOOTSTRAP_TEST_PROJECT_REFERENCES,
         },
         outputVariables: {},
       },
-      ...sharedInvocations(BOOTSTRAP_TEST_TEMPLATE_IDS),
+      ...sharedInvocations(persistence === "efcore" ? EFCORE_BOOTSTRAP_TEST_TEMPLATE_IDS : BOOTSTRAP_TEST_TEMPLATE_IDS),
     ];
   }
 }

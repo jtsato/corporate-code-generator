@@ -19,6 +19,9 @@ describe("DotNetPlatform", () => {
       { id: "Microsoft.AspNetCore.Mvc.Testing", version: "10.0.16" },
       { id: "Microsoft.AspNetCore.OpenApi", version: "10.0.16" },
       { id: "Microsoft.AspNetCore.TestHost", version: "10.0.16" },
+      { id: "Microsoft.EntityFrameworkCore", version: "10.0.16" },
+      { id: "Microsoft.EntityFrameworkCore.Sqlite", version: "10.0.16" },
+      { id: "Npgsql.EntityFrameworkCore.PostgreSQL", version: "10.0.0" },
       { id: "xunit.v3", version: "4.0.4" },
     ]);
   });

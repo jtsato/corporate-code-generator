@@ -118,7 +118,7 @@ import {
   alreadyExistsMessage,
   alreadyExistsMessageKey,
 } from "../rules/PersistenceMessageRules.js";
-import { conflictCondition, fieldsLiteral, isUniqueComparable, reportedFields } from "../rules/UniquenessRules.js";
+import { conflictCondition, conflictQueryCondition, fieldsLiteral, isUniqueComparable, reportedFields } from "../rules/UniquenessRules.js";
 import type { UniqueCheck, UniqueMember } from "../rules/UniquenessRules.js";
 import { REGISTRATION_METHOD } from "../rules/RegistrationRules.js";
 import {
@@ -132,6 +132,7 @@ import { CSharpSampleValueResolver } from "../types/CSharpSampleValueResolver.js
 import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
 import { JsonSampleValueResolver } from "../types/JsonSampleValueResolver.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
+import type { PersistenceOption } from "../options/PersistenceOption.js";
 
 const README_MODULES: Readonly<Record<string, {
   readonly responsibility: string;
@@ -188,13 +189,13 @@ export class DotNetApplicationTransformer {
    * Validates first, so every producer that transforms the application rejects
    * the same models, and no template renders for a model that cannot compile.
    */
-  public transform(application: ApplicationModel): DotNetApplicationTemplateModel {
+  public transform(application: ApplicationModel, persistence: PersistenceOption = "memory"): DotNetApplicationTemplateModel {
     this.validator.validate(application);
 
     // Validation guarantees the namespace is present.
     const rootNamespace = toCSharpRootNamespace(application.namespace as string);
 
-    const entities = application.entities.map((entity) => this.transformEntity(rootNamespace, entity));
+    const entities = application.entities.map((entity) => this.transformEntity(rootNamespace, entity, persistence));
 
     return {
       rootNamespace,
@@ -213,7 +214,7 @@ export class DotNetApplicationTransformer {
         entities,
         application.entities.map((entity) => this.localizationEntityOf(entity)),
       ),
-      bootstrap: this.bootstrapOf(rootNamespace, entities),
+      bootstrap: this.bootstrapOf(rootNamespace, entities, persistence),
       entities,
     };
   }
@@ -225,11 +226,12 @@ export class DotNetApplicationTransformer {
       readonly targetFramework: string;
       readonly languageVersion: string;
       readonly moduleIds: readonly string[];
+      readonly persistence?: PersistenceOption;
       readonly container?: DotNetReadmeContainerTemplateModel;
       readonly ci?: DotNetReadmeCiTemplateModel;
     },
   ): DotNetReadmeTemplateModel {
-    const model = this.transform(application);
+    const model = this.transform(application, context.persistence ?? "memory");
     const selected = new Set(context.moduleIds);
     const modules = context.moduleIds.map((id) => {
       const definition = README_MODULES[id];
@@ -301,7 +303,9 @@ export class DotNetApplicationTransformer {
       }
       : undefined;
     const persistence = hasInfraPersistence
-      ? "The generated persistence adapter is in memory and needs no external service."
+      ? context.persistence === "efcore"
+        ? "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database."
+        : "The generated persistence adapter is in memory and needs no external service."
       : undefined;
     const api = hasWebApi
       ? {
@@ -310,7 +314,11 @@ export class DotNetApplicationTransformer {
         errorContract: "Handled errors use {code, message, fields}; rejected values are not echoed.",
         locales: ["en", "pt-BR"],
         ...(hasInfraPersistence
-          ? { conflictContract: "The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only." }
+          ? {
+            conflictContract: context.persistence === "efcore"
+              ? "The relational adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only."
+              : "The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only.",
+          }
           : {}),
       }
       : undefined;
@@ -415,6 +423,7 @@ export class DotNetApplicationTransformer {
   private bootstrapOf(
     rootNamespace: string,
     entities: readonly DotNetEntityTemplateModel[],
+    persistence: PersistenceOption = "memory",
   ): DotNetBootstrapTemplateModel {
     const bootstrap = `${rootNamespace}.Bootstrap`;
     const test = `${rootNamespace}.IntegrationTest.Bootstrap`;
@@ -424,7 +433,7 @@ export class DotNetApplicationTransformer {
     const conflictBody = (message: string, fieldsJson: string): string =>
       `{"code":409,"message":"${message}","fields":${fieldsJson}}`;
     const registration = (...typeArguments: readonly string[]): { readonly method: string; readonly typeArguments: string } => ({
-      method: REGISTRATION_METHOD,
+      method: persistence === "efcore" ? "AddScoped" : REGISTRATION_METHOD,
       typeArguments: typeArguments.join(", "),
     });
 
@@ -477,7 +486,9 @@ export class DotNetApplicationTransformer {
       ]),
       entities: entities.map((entity) => ({
         typeName: entity.typeName,
-        singletonTestName: `RegistersThe${entity.typeName}ServicesAsSingletons`,
+        singletonTestName: persistence === "efcore"
+          ? `RegistersThe${entity.typeName}ServicesWithScopedLifetimes`
+          : `RegistersThe${entity.typeName}ServicesAsSingletons`,
         roundTripTestName: `Creates${entity.typeName}ThenReadsItBack`,
         pageTestName: `Pages${entity.typeName}sAfterCreatingOne`,
         sortTestName: `Sorts${entity.typeName}sAfterCreatingOne`,
@@ -523,6 +534,12 @@ export class DotNetApplicationTransformer {
         .flatMap((entity) => [entity.web.route, getByIdPath(entity.typeName)])
         .map((path) => `"${path}"`)
         .join(", "),
+      ...(persistence === "efcore"
+        ? {
+          efCoreDbContextType: "ApplicationDbContext",
+          efCoreDbContextNamespace: `${rootNamespace}.Infra.Persistence.Database`,
+        }
+        : {}),
     };
   }
 
@@ -647,7 +664,7 @@ export class DotNetApplicationTransformer {
     };
   }
 
-  private transformEntity(rootNamespace: string, entity: Entity): DotNetEntityTemplateModel {
+  private transformEntity(rootNamespace: string, entity: Entity, persistence: PersistenceOption): DotNetEntityTemplateModel {
     const typeName = toCSharpName(entity.name);
     const featureName = toFeatureName(typeName);
     const namespaces = this.namespacesOf(rootNamespace, featureName);
@@ -697,7 +714,7 @@ export class DotNetApplicationTransformer {
         defaultMessage: notFoundDefaultMessage(typeName),
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
-      uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier),
+      uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier, persistence),
       page: this.pageOf(attributes, identifier, this.uniqueAttributesOf(attributes, identifier)),
       web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations, mutable),
     };
@@ -891,6 +908,7 @@ export class DotNetApplicationTransformer {
     entity: Entity,
     attributes: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
+    persistence: PersistenceOption,
   ): DotNetUniquenessTemplateModel {
     const memberOf = (resolved: ResolvedAttribute): UniqueMember => ({
       attribute: resolved.attribute.name,
@@ -978,6 +996,7 @@ export class DotNetApplicationTransformer {
       identifierField,
       checks: checks.map((check) => ({
         condition: conflictCondition(check.members),
+        ...(persistence === "efcore" ? { queryCondition: conflictQueryCondition(check.members) } : {}),
         fieldsLiteral: fieldsLiteral(check.members.map((member) => member.attribute)),
       })),
       duplicateIdentifierFieldsLiteral: fieldsLiteral(duplicateFields),

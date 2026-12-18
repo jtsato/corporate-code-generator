@@ -1,0 +1,29 @@
+### .NET build output ###
+bin/
+obj/
+
+### Test output ###
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+
+### NuGet packages ###
+*.nupkg
+*.snupkg
+
+### IDE ###
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.csproj.user
+*.rsuser
+.idea/
+.vscode/
+
+### Operating system ###
+.DS_Store
+Thumbs.db

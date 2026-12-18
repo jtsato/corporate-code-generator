@@ -205,10 +205,13 @@ Milestone 7.29 (the NestJS multi-module variant) was later removed ([ADR-099](..
 
 ```bash
 npm run smoke:dotnet
+npm run smoke:persistence:dotnet
 npm run smoke:container:dotnet
 npm run smoke:build:dotnet
 npm run smoke:generated-project:dotnet
 ```
+
+`smoke:persistence:dotnet` is the relational-persistence option gate for milestone 8.17 ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md)). It proves that the omitted option and explicit `persistence=memory` produce identical output, that the EF Core variant is deterministic and has the expected 129-file inventory, that PostgreSQL/healthcheck/healthy dependency, SQLite test infrastructure, asynchronous parameterized queries and external schema-management boundaries are rendered, that Core has no EF/provider dependency, and that undeclared persistence values are rejected. The full EF Core golden is compared separately by `tests/integration/golden/dotnet-clean-architecture-efcore.golden.integration.test.ts`; native restore/build/test validation is performed by the toolchain smoke and the generated-project gate.
 
 `smoke:dotnet` requires no external toolchain and is included in the default `npm test` run. It validates the model, checks the dry-run listing, generates the profile through the built CLI and compares every file with `tests/golden/dotnet-clean-architecture/`, selects `build`, `core`, `infra-persistence`, `web-api` and `bootstrap` alone, asserts that the generated Core has no `PackageReference`, `ProjectReference`, `FrameworkReference` or `Microsoft.` reference and imports only its own namespaces, that `UnitTest.Core.csproj` references exactly `xunit.v3` and `Core`, that the generated `Infra.Persistence` references only `Core` (no package or framework reference, only `System.Collections.Concurrent` and its own and Core's namespaces imported) and `IntegrationTest.Infra.Persistence.csproj` references exactly `xunit.v3` and `Infra.Persistence`, that the generated `EntryPoint.WebApi` references only the `Microsoft.AspNetCore.App` framework and `Core` (no package reference, imports only `System`, `Microsoft.AspNetCore`, `Microsoft.Extensions.Logging` and its own and Core's namespaces, and no mention of `Infra`) and `IntegrationTest.EntryPoint.WebApi.csproj` references exactly `Microsoft.AspNetCore.TestHost`, `xunit.v3` and `EntryPoint.WebApi`, that no project pins a `Version=`, generates twice and compares the bytes, generates every `examples/*/model.yaml`, checks that a model without a namespace fails with `DOTNET001`, and asserts that its module list equals the one the profile declares.
 

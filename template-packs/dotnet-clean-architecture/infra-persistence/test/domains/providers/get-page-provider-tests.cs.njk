@@ -4,13 +4,22 @@ using {{ namespaces.models }};
 using {{ namespaces.persistenceModels }};
 using {{ namespaces.persistenceProviders }};
 using {{ namespaces.persistenceRepositories }};
-using Xunit;
+using Xunit;{% if repositoryTestMode == "efcore" %}
+using Microsoft.Extensions.DependencyInjection;
+using {{ repositoryTestCommonsNamespace }};{% endif %}
 
 namespace {{ namespaces.integrationTests }};
 
-public sealed class {{ names.getPageProviderTests }}
+public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
 {
-    [Fact]
+{% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
+
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+
+    private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}    [Fact]
     public async Task ReturnsThePageInInsertionOrder()
     {
         var provider = await ProviderWithBothSamplesAsync();
@@ -133,7 +142,7 @@ public sealed class {{ names.getPageProviderTests }}
     [Fact]
     public async Task KeepsTheInsertionOrderOfEqualValuesInBothDirections()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var cancellationToken = TestContext.Current.CancellationToken;
 
         // The tied entity goes in first: equal sort values keep the insertion order, descending included.
@@ -162,7 +171,7 @@ public sealed class {{ names.getPageProviderTests }}
     [Fact]
     public async Task PlacesAnAbsentValueLastInBothDirections()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await repository.AddAsync(new {{ names.persistenceEntity }}
@@ -190,15 +199,15 @@ public sealed class {{ names.getPageProviderTests }}
     [Fact]
     public async Task ThrowsWhenCanceled()
     {
-        var provider = new {{ names.getPageProvider }}(new {{ names.repository }}());
+        var provider = new {{ names.getPageProvider }}({{ repositoryFactory }});
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, new CancellationToken(canceled: true)));
     }
 
-    private static async Task<{{ names.getPageProvider }}> ProviderWithBothSamplesAsync()
+    private {% if repositoryTestMode == "efcore" %}async Task{% else %}static async Task{% endif %}<{{ names.getPageProvider }}> ProviderWithBothSamplesAsync()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var cancellationToken = TestContext.Current.CancellationToken;
 
         // The second sample goes in first: the page follows insertion order, not the order of the identifiers.

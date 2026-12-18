@@ -1,0 +1,24 @@
+services:
+  {{ serviceName }}:
+    build: {{ buildContext }}
+    image: {{ imageName }}:{{ imageTag }}
+    ports:
+      - "{{ hostPort }}:{{ containerPort }}"
+    restart: {{ restartPolicy }}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host={{ database.serviceName }};Port=5432;Database={{ database.database }};Username={{ database.username }};Password={{ database.password }}
+    depends_on:
+      {{ database.serviceName }}:
+        condition: service_healthy
+  {{ database.serviceName }}:
+    image: {{ database.image }}
+    environment:
+      POSTGRES_DB: {{ database.database }}
+      POSTGRES_USER: {{ database.username }}
+      POSTGRES_PASSWORD: {{ database.password }}
+    healthcheck:
+      test: ["CMD-SHELL", "{{ database.healthcheckCommand }}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

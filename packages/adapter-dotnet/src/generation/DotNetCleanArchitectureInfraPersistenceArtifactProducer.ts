@@ -5,8 +5,13 @@ import type {
 } from "@corporate-code-generator/core";
 
 import type { DotNetEntityTemplateModel } from "../model/DotNetTemplateModels.js";
-import { INTEGRATION_TEST_PACKAGE_REFERENCES } from "../platform/DotNetPlatform.js";
+import {
+  EFCORE_INFRA_PACKAGE_REFERENCES,
+  EFCORE_INTEGRATION_TEST_PACKAGE_REFERENCES,
+  INTEGRATION_TEST_PACKAGE_REFERENCES,
+} from "../platform/DotNetPlatform.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
+import { persistenceOf } from "../options/PersistenceOption.js";
 
 /** Where Infra.Persistence finds Core, relative to its own project file. */
 const CORE_PROJECT_REFERENCE = "../Core/Core.csproj";
@@ -24,6 +29,12 @@ const SHARED_INFRA_TEMPLATE_IDS: readonly string[] = [
 const SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
   "infra-persistence-in-memory-filter-test",
   "infra-persistence-in-memory-sort-test",
+];
+
+const EFCORE_SHARED_TEST_TEMPLATE_IDS: readonly string[] = [
+  "infra-persistence-in-memory-filter-test",
+  "infra-persistence-in-memory-sort-test",
+  "infra-persistence-efcore-test-database",
 ];
 
 type EntityFiles = readonly (readonly [string, (entity: DotNetEntityTemplateModel) => string])[];
@@ -63,7 +74,18 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
   public produce(
     request: GenerationRequest,
   ): readonly TemplateInvocation[] {
-    const application = this.transformer.transform(request.application);
+    const persistence = persistenceOf(request);
+    const application = this.transformer.transform(request.application, persistence);
+    const entityModel = (entity: DotNetEntityTemplateModel): DotNetEntityTemplateModel => ({
+      ...entity,
+      repositoryFactory: persistence === "efcore" ? "Repository()" : `new ${entity.names.repository}()`,
+      ...(persistence === "efcore"
+        ? {
+          repositoryTestMode: "efcore" as const,
+          repositoryTestCommonsNamespace: `${application.integrationTestRootNamespace}.Commons`,
+        }
+        : {}),
+    });
     const sharedInvocations = (templateIds: readonly string[]): readonly TemplateInvocation[] =>
       templateIds.map((templateId) => ({
         templateId,
@@ -72,35 +94,87 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
       }));
     const entityInvocations = (files: EntityFiles): readonly TemplateInvocation[] =>
       application.entities.flatMap((entity) => files.map(([templateId, className]) => ({
-        templateId,
-        model: entity,
+        templateId: persistence === "efcore" && templateId === "infra-persistence-repository"
+          ? "infra-persistence-efcore-repository"
+          : templateId,
+        model: templateId.endsWith("-test") || templateId.includes("provider-test")
+          ? entityModel(entity)
+          : persistence === "efcore" && templateId === "infra-persistence-repository"
+            ? {
+              ...entity,
+              efCoreDbContextNamespace: dbContextModel.namespace,
+              efCoreDbContextType: dbContextModel.typeName,
+            }
+            : entity,
         outputVariables: { featureName: entity.featureName, className: className(entity) },
       })));
 
+    const sourceEntities = request.application.entities;
+    const dbContextModel = {
+      namespace: `${application.infraPersistenceRootNamespace}.Database`,
+      testNamespace: `${application.integrationTestRootNamespace}.Commons`,
+      typeName: "ApplicationDbContext",
+      repositories: application.entities.map((entity) => ({
+        namespace: entity.namespaces.persistenceRepositories,
+        typeName: entity.names.repository,
+      })),
+      entities: application.entities.map((entity) => {
+        const source = sourceEntities.find((candidate) => candidate.name === entity.name);
+        const attributes = source?.attributes ?? [];
+        const uniqueGroups = (source?.uniqueGroups ?? []).map((group) => group.map((name) =>
+          entity.properties.find((property) => property.jsonName === name)?.name ?? name));
+
+        return {
+          typeName: entity.names.persistenceEntity,
+          namespace: entity.namespaces.persistenceModels,
+          dbSetName: `${entity.typeName}s`,
+          identifier: entity.identifier.name,
+          properties: entity.properties.map((property) => ({
+            name: property.name,
+            primitiveType: attributes.find((attribute) => attribute.name === property.jsonName)?.type ?? "string",
+            required: property.required,
+            unique: attributes.some((attribute) => attribute.name === property.jsonName && attribute.unique === true),
+          })),
+          uniqueGroups,
+        };
+      }),
+    };
+
     return [
       {
-        templateId: "infra-persistence-project",
+        templateId: persistence === "efcore" ? "infra-persistence-efcore-project" : "infra-persistence-project",
         // RootNamespace and AssemblyName are the same value.
         model: {
           rootNamespace: application.infraPersistenceRootNamespace,
           assemblyName: application.infraPersistenceRootNamespace,
+          ...(persistence === "efcore" ? { packageReferences: EFCORE_INFRA_PACKAGE_REFERENCES } : {}),
           projectReferences: [CORE_PROJECT_REFERENCE],
         },
         outputVariables: {},
       },
-      ...sharedInvocations(SHARED_INFRA_TEMPLATE_IDS),
+      ...(persistence === "efcore"
+        ? [
+          ...sharedInvocations(SHARED_INFRA_TEMPLATE_IDS),
+          { templateId: "infra-persistence-efcore-db-context", model: dbContextModel, outputVariables: {} },
+        ]
+        : sharedInvocations(SHARED_INFRA_TEMPLATE_IDS)),
       ...entityInvocations(ENTITY_INFRA_FILES),
       {
         templateId: "infra-persistence-integration-test-project",
         model: {
           rootNamespace: application.integrationTestRootNamespace,
           assemblyName: application.integrationTestRootNamespace,
-          packageReferences: INTEGRATION_TEST_PACKAGE_REFERENCES,
+          packageReferences: persistence === "efcore"
+            ? EFCORE_INTEGRATION_TEST_PACKAGE_REFERENCES
+            : INTEGRATION_TEST_PACKAGE_REFERENCES,
           projectReferences: [INFRA_PERSISTENCE_PROJECT_REFERENCE],
         },
         outputVariables: {},
       },
-      ...sharedInvocations(SHARED_TEST_TEMPLATE_IDS),
+      ...(persistence === "efcore"
+        ? [...sharedInvocations(EFCORE_SHARED_TEST_TEMPLATE_IDS.slice(0, 2)),
+          { templateId: "infra-persistence-efcore-test-database", model: dbContextModel, outputVariables: {} }]
+        : sharedInvocations(SHARED_TEST_TEMPLATE_IDS)),
       ...entityInvocations(ENTITY_TEST_FILES),
     ];
   }

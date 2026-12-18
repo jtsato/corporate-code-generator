@@ -42,9 +42,17 @@ templates:
     module: build
     template: build/docker-compose.yml.njk
     output: docker-compose.yml
+  - id: build-docker-compose-efcore
+    module: build
+    template: build/docker-compose-efcore.yml.njk
+    output: docker-compose.yml
   - id: build-github-actions-dotnet-ci
     module: build
     template: build/github-actions-dotnet-ci.yml.njk
+    output: .github/workflows/dotnet-ci.yml
+  - id: build-github-actions-dotnet-ci-efcore
+    module: build
+    template: build/github-actions-dotnet-ci-efcore.yml.njk
     output: .github/workflows/dotnet-ci.yml
   - id: core-project
     module: core
@@ -262,6 +270,10 @@ templates:
     module: infra-persistence
     template: infra-persistence/Infra.Persistence.csproj.njk
     output: src/main/Infra.Persistence/Infra.Persistence.csproj
+  - id: infra-persistence-efcore-project
+    module: infra-persistence
+    template: infra-persistence/Infra.Persistence-efcore.csproj.njk
+    output: src/main/Infra.Persistence/Infra.Persistence.csproj
   - id: infra-persistence-in-memory-filter
     module: infra-persistence
     template: infra-persistence/commons/filters/in-memory-filter.cs.njk
@@ -270,6 +282,10 @@ templates:
     module: infra-persistence
     template: infra-persistence/commons/sorting/in-memory-sort.cs.njk
     output: src/main/Infra.Persistence/Commons/Sorting/InMemorySort.cs
+  - id: infra-persistence-efcore-db-context
+    module: infra-persistence
+    template: infra-persistence/database/application-db-context.cs.njk
+    output: src/main/Infra.Persistence/Database/ApplicationDbContext.cs
   - id: infra-persistence-entity
     module: infra-persistence
     template: infra-persistence/domains/models/entity.cs.njk
@@ -281,6 +297,10 @@ templates:
   - id: infra-persistence-repository
     module: infra-persistence
     template: infra-persistence/domains/repositories/repository.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Repositories/{{ className }}.cs
+  - id: infra-persistence-efcore-repository
+    module: infra-persistence
+    template: infra-persistence/domains/repositories/efcore-repository.cs.njk
     output: src/main/Infra.Persistence/Domains/{{ featureName }}/Repositories/{{ className }}.cs
   - id: infra-persistence-create-provider
     module: infra-persistence
@@ -314,6 +334,10 @@ templates:
     module: infra-persistence
     template: infra-persistence/test/commons/sorting/in-memory-sort-tests.cs.njk
     output: src/test/IntegrationTest.Infra.Persistence/Commons/Sorting/InMemorySortTests.cs
+  - id: infra-persistence-efcore-test-database
+    module: infra-persistence
+    template: infra-persistence/test/commons/efcore-test-database.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/EfCoreTestDatabase.cs
   - id: infra-persistence-create-provider-test
     module: infra-persistence
     template: infra-persistence/test/domains/providers/create-provider-tests.cs.njk
@@ -478,21 +502,41 @@ templates:
     module: bootstrap
     template: bootstrap/program.cs.njk
     output: src/main/Bootstrap/Program.cs
+  - id: bootstrap-program-efcore
+    module: bootstrap
+    template: bootstrap/program-efcore.cs.njk
+    output: src/main/Bootstrap/Program.cs
   - id: bootstrap-appsettings
     module: bootstrap
     template: bootstrap/appsettings.json.njk
+    output: src/main/Bootstrap/appsettings.json
+  - id: bootstrap-appsettings-efcore
+    module: bootstrap
+    template: bootstrap/appsettings-efcore.json.njk
     output: src/main/Bootstrap/appsettings.json
   - id: bootstrap-appsettings-development
     module: bootstrap
     template: bootstrap/appsettings.Development.json.njk
     output: src/main/Bootstrap/appsettings.Development.json
+  - id: bootstrap-appsettings-development-efcore
+    module: bootstrap
+    template: bootstrap/appsettings.Development-efcore.json.njk
+    output: src/main/Bootstrap/appsettings.Development.json
   - id: bootstrap-core-registrations
     module: bootstrap
     template: bootstrap/commons/core-registrations.cs.njk
     output: src/main/Bootstrap/Commons/CoreRegistrations.cs
+  - id: bootstrap-core-registrations-efcore
+    module: bootstrap
+    template: bootstrap/commons/core-registrations-efcore.cs.njk
+    output: src/main/Bootstrap/Commons/CoreRegistrations.cs
   - id: bootstrap-infra-persistence-registrations
     module: bootstrap
     template: bootstrap/commons/infra-persistence-registrations.cs.njk
+    output: src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs
+  - id: bootstrap-infra-persistence-registrations-efcore
+    module: bootstrap
+    template: bootstrap/commons/infra-persistence-registrations-efcore.cs.njk
     output: src/main/Bootstrap/Commons/InfraPersistenceRegistrations.cs
   - id: bootstrap-integration-test-project
     module: bootstrap
@@ -502,6 +546,14 @@ templates:
     module: bootstrap
     template: bootstrap/test/commons/composition-root-tests.cs.njk
     output: src/test/IntegrationTest.Bootstrap/Commons/CompositionRootTests.cs
+  - id: bootstrap-composition-root-test-efcore
+    module: bootstrap
+    template: bootstrap/test/commons/composition-root-tests-efcore.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/CompositionRootTests.cs
+  - id: bootstrap-efcore-web-application-factory
+    module: bootstrap
+    template: bootstrap/test/commons/efcore-web-application-factory.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/EfCoreWebApplicationFactory.cs
   - id: bootstrap-open-api-document-test
     module: bootstrap
     template: bootstrap/test/commons/open-api-document-tests.cs.njk

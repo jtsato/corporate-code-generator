@@ -2,16 +2,25 @@ using {{ namespaces.models }};
 using {{ namespaces.persistenceModels }};
 using {{ namespaces.persistenceProviders }};
 using {{ namespaces.persistenceRepositories }};
-using Xunit;
+using Xunit;{% if repositoryTestMode == "efcore" %}
+using Microsoft.Extensions.DependencyInjection;
+using {{ repositoryTestCommonsNamespace }};{% endif %}
 
 namespace {{ namespaces.integrationTests }};
 
-public sealed class {{ names.getByIdProviderTests }}
+public sealed class {{ names.getByIdProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
 {
-    [Fact]
+{% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
+
+    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+
+    private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}    [Fact]
     public async Task ReturnsTheStoredEntity()
     {
-        var repository = new {{ names.repository }}();
+        var repository = {{ repositoryFactory }};
         var provider = new {{ names.getByIdProvider }}(repository);
         var cancellationToken = TestContext.Current.CancellationToken;
         var expected = new {{ typeName }}
@@ -35,7 +44,7 @@ public sealed class {{ names.getByIdProviderTests }}
     [Fact]
     public async Task ReturnsNullForAnUnknownIdentifier()
     {
-        var provider = new {{ names.getByIdProvider }}(new {{ names.repository }}());
+        var provider = new {{ names.getByIdProvider }}({{ repositoryFactory }});
 
         var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken);
 
@@ -45,7 +54,7 @@ public sealed class {{ names.getByIdProviderTests }}
     [Fact]
     public async Task ThrowsWhenCanceled()
     {
-        var provider = new {{ names.getByIdProvider }}(new {{ names.repository }}());
+        var provider = new {{ names.getByIdProvider }}({{ repositoryFactory }});
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => provider.ExecuteAsync({{ identifier.sampleValue }}, new CancellationToken(canceled: true)));

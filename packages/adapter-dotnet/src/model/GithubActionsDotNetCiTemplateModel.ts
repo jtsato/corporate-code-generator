@@ -14,4 +14,6 @@ export interface GithubActionsDotNetCiTemplateModel {
   readonly pollAttempts: number;
   readonly pollDelaySeconds: number;
   readonly environment: readonly { readonly name: string; readonly value: string }[];
+  readonly composeUpCommand?: string;
+  readonly composeDownCommand?: string;
 }
