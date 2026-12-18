@@ -207,6 +207,7 @@ async function runCli(args: readonly string[]): Promise<CommandResult> {
 
 // Generated dotfiles are stored without their leading dot, as in the other golden trees.
 function goldenPath(targetPath: string): string {
+  if (targetPath === "Dockerfile") return "dockerfile";
   if (targetPath === ".gitignore") return "gitignore";
   if (targetPath === ".dockerignore") return "dockerignore";
 
