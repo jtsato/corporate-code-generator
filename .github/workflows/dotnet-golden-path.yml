@@ -97,6 +97,9 @@ jobs:
       - name: Smoke .NET persistence options
         run: npm run smoke:persistence:dotnet
 
+      - name: Smoke .NET auditing
+        run: npm run smoke:auditing:dotnet
+
       - name: Smoke .NET container packaging
         run: npm run smoke:container:dotnet
         env:

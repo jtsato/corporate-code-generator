@@ -18,6 +18,9 @@ on:
       - '!tests/smoke/nestjs-*'
       - '!tests/smoke/support/NpmSmokeSupport.ts'
       - '!examples/nestjs-*/**'
+      # Script-only changes in the root package manifest do not alter Java
+      # generation; dependency changes still update package-lock.json.
+      - '!package.json'
       - '!packages/adapter-dotnet/**'
       - '!profiles/dotnet-*/**'
       - '!template-packs/dotnet-*/**'
@@ -43,6 +46,9 @@ on:
       - '!tests/smoke/nestjs-*'
       - '!tests/smoke/support/NpmSmokeSupport.ts'
       - '!examples/nestjs-*/**'
+      # Script-only changes in the root package manifest do not alter Java
+      # generation; dependency changes still update package-lock.json.
+      - '!package.json'
       - '!packages/adapter-dotnet/**'
       - '!profiles/dotnet-*/**'
       - '!template-packs/dotnet-*/**'

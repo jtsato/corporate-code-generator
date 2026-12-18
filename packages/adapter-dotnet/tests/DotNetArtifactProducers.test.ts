@@ -112,7 +112,7 @@ describe("dotnet clean architecture artifact producers", () => {
 
     expect(invocation?.model).toEqual({
       sdkVersion: "10.0.115",
-      sdkRollForward: "latestPatch",
+      sdkRollForward: "latestFeature",
       sdkAllowPrerelease: false,
       targetFramework: "net10.0",
       languageVersion: "14",
@@ -148,7 +148,7 @@ describe("dotnet clean architecture artifact producers", () => {
     const compose = invocations.find((invocation) => invocation.templateId === "build-docker-compose");
 
     expect(dockerfile?.model).toMatchObject({
-      builderImage: "mcr.microsoft.com/dotnet/sdk:10.0.115-alpine",
+      builderImage: "mcr.microsoft.com/dotnet/sdk:10.0-alpine",
       runtimeImage: "mcr.microsoft.com/dotnet/aspnet:10.0-alpine",
       buildWorkingDirectory: "/src",
       applicationSourceDirectory: "src/main",

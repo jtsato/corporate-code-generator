@@ -133,13 +133,14 @@ function shapeOf(attributes: EntityAttributes, groups: UniqueGroups): EntityShap
  * (3), the page (6), Update (the replacement, the unknown identifier and one per
  * missing value), Patch (the empty patch and the missing identifier; with a value
  * besides the identifier also the merge and the unknown identifier; one per such
- * value: cleared when optional, rejected when required) and Delete (3).
+ * value: cleared when optional, rejected when required), Delete (3), the deleted
+ * by-id and deleted-page queries, and Restore (1).
  */
 function coreTestsPerEntity(shape: EntityShape): number {
   const hasValue = shape.mutable > 0 ? 1 : 0;
 
   return (
-    1 + shape.present + 3 + CORE_PAGE_TESTS_PER_ENTITY + (2 + shape.present) + (2 + 2 * hasValue + shape.mutable) + 3
+    1 + shape.present + 3 + CORE_PAGE_TESTS_PER_ENTITY + (2 + shape.present) + (2 + 2 * hasValue + shape.mutable) + 3 + 3
   );
 }
 
@@ -153,7 +154,7 @@ const INFRA_PERSISTENCE_SHARED_TESTS = 9 + 7;
  * field, cancellation; 3 for the sort: before slicing, after filtering, an unknown
  * field; one when there is a value besides the identifier: equal values keep the
  * insertion order; one when a value is optional: an absent value sorts last),
- * Update (4) and Delete (4). Equal values keep the insertion order only when an attribute is not
+ * Update (4), Delete (4), the deleted-by-id and deleted-page providers, and Restore (1). Equal values keep the insertion order only when an attribute is not
  * unique. Uniqueness adds one rejection per unique attribute and per group, one accepted partial
  * match per group with a member that is not unique, one accepted absent value per optional unique
  * attribute (first one) and per group whose optional member leaves nothing to match (first one),
@@ -165,14 +166,14 @@ function infraPersistenceTestsPerEntity(shape: EntityShape): number {
   const uniqueness =
     shape.unique + shape.groups + shape.partialGroups + shape.absentAttribute + shape.absentGroup + 3 * shape.checked;
 
-  return 6 + (7 + 3 + shape.hasTie + hasOptional) + 4 + 4 + uniqueness;
+  return 6 + (7 + 3 + shape.hasTie + hasOptional) + 4 + 4 + 3 + uniqueness;
 }
 
 /** The shared Bootstrap tests: the OpenAPI document (1). */
 const BOOTSTRAP_SHARED_TESTS = 1;
 
 /** Per entity, the Bootstrap tests: the singleton registrations (1), the create-then-read round trip (1), the page after creating one (1), the sorted page (1), the replace-then-delete round trip (1), the repeated identifier (1) and, when a check exists, a repeated unique value (1). */
-const BOOTSTRAP_TESTS_PER_ENTITY = 6;
+const BOOTSTRAP_TESTS_PER_ENTITY = 7;
 
 /**
  * The shared web API tests: the exception handler (6: the 500 without details, three
@@ -583,7 +584,7 @@ describe("dotnet solution build smoke test", () => {
   }, dotnetSmokeTimeoutMs * 24);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
-    expect(PRIMITIVES_TEST_COUNT).toBe(436);
+    expect(PRIMITIVES_TEST_COUNT).toBe(457);
 
     await withTemporaryRoot(async (outputRoot) => {
       const model = join(outputRoot, "primitives-model.yaml");

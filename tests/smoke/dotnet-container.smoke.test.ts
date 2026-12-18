@@ -98,7 +98,7 @@ describe(".NET container packaging smoke", () => {
       expect(workflow).toContain("trap cleanup EXIT");
       expect(workflow).toContain("seq 1 30");
       expect(workflow).toContain("docker rm -f wallet-service-ci");
-      expect(dockerfile).toContain("FROM mcr.microsoft.com/dotnet/sdk:10.0.115-alpine AS build");
+      expect(dockerfile).toContain("FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build");
       expect(dockerfile).toContain("FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime");
       expect(dockerfile).toContain("WORKDIR /src");
       for (const descriptor of ["global.json", "Directory.Build.props", "Directory.Packages.props", "nuget.config"]) {

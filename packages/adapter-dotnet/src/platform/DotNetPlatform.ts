@@ -9,10 +9,11 @@
 export const DOTNET_SDK_VERSION = "10.0.115";
 
 /**
- * `latestPatch` accepts a newer patch of the pinned feature band, which a CI
- * runner may have preinstalled; only `disable` would guarantee the exact SDK.
+ * `latestFeature` accepts a newer feature band when the generated Docker image
+ * carries the current published SDK band, while still keeping the .NET 10 SDK
+ * family selected by the generated global.json.
  */
-export const DOTNET_SDK_ROLL_FORWARD = "latestPatch";
+export const DOTNET_SDK_ROLL_FORWARD = "latestFeature";
 
 export const DOTNET_SDK_ALLOW_PRERELEASE = false;
 
@@ -37,7 +38,11 @@ export const DOTNET_NUGET_AUDIT_WARNING_CODES = [
 ] as const;
 export const DOTNET_NUGET_AUDIT_ERROR_CODES = ["NU1900", "NU1903", "NU1904", "NU1905"] as const;
 
-export const DOTNET_CONTAINER_BUILDER_IMAGE = `mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}-alpine`;
+// Microsoft publishes .NET SDK container images by major/minor version, not by
+// the SDK feature-band version used by global.json (for example, 10.0.115).
+// global.json still sets the minimum SDK family selected inside the image via
+// latestFeature.
+export const DOTNET_CONTAINER_BUILDER_IMAGE = "mcr.microsoft.com/dotnet/sdk:10.0-alpine";
 export const DOTNET_CONTAINER_RUNTIME_IMAGE = "mcr.microsoft.com/dotnet/aspnet:10.0-alpine";
 export const DOTNET_CONTAINER_PORT = 8080;
 export const DOTNET_CONTAINER_USER_NAME = "app";

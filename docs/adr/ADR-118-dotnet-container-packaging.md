@@ -19,8 +19,12 @@ partial selections; only a selection containing `bootstrap` is documented as
 containerizable.
 
 The Dockerfile is a two-stage build using
-`mcr.microsoft.com/dotnet/sdk:10.0.115-alpine` and
-`mcr.microsoft.com/dotnet/aspnet:10.0-alpine`. The adapter prepares the build
+`mcr.microsoft.com/dotnet/sdk:10.0-alpine` and
+`mcr.microsoft.com/dotnet/aspnet:10.0-alpine`. The SDK image uses the
+published major/minor container tag because the registry does not publish
+feature-band tags such as `10.0.115-alpine`; the generated `global.json` still
+sets the minimum SDK feature band and permits a later feature band when the
+published image advances. The adapter prepares the build
 descriptors, production project paths derived from `PROJECTS_BY_MODULE`, the
 Bootstrap project, restore and publish commands, the real root-namespace
 assembly name, the port, readiness path, image coordinates and user/group
