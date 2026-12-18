@@ -162,7 +162,7 @@ describe("dotnet clean architecture artifact producers", () => {
       ],
       restoreCommand: "dotnet restore src/main/Bootstrap/Bootstrap.csproj -p:AuditPipeline=true",
       publishCommand: "dotnet publish src/main/Bootstrap/Bootstrap.csproj --configuration Release --no-restore --output /app/publish",
-      runtimeUserSetupCommand: "addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app",
+      runtimeUserSetupCommand: "addgroup -S -g 10001 codegen && adduser -S -D -H -u 10001 -G codegen codegen",
       runtimeUserId: 10001,
       runtimeGroupId: 10001,
       serverPort: 8080,

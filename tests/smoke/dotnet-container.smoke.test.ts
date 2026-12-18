@@ -119,8 +119,8 @@ describe(".NET container packaging smoke", () => {
       expect(dockerfile).toContain("RUN dotnet restore src/main/Bootstrap/Bootstrap.csproj -p:AuditPipeline=true");
       expect(dockerfile).toContain("COPY src/main src/main");
       expect(dockerfile).toContain("RUN dotnet publish src/main/Bootstrap/Bootstrap.csproj --configuration Release --no-restore --output /app/publish");
-      expect(dockerfile).toContain("addgroup -S -g 10001 app");
-      expect(dockerfile).toContain("adduser -S -D -H -u 10001 -G app app");
+      expect(dockerfile).toContain("addgroup -S -g 10001 codegen");
+      expect(dockerfile).toContain("adduser -S -D -H -u 10001 -G codegen codegen");
       expect(dockerfile).toContain("COPY --from=build --chown=10001:10001 /app/publish/ /app/");
       expect(dockerfile).toContain("USER 10001:10001");
       expect(dockerfile).toContain("ENV ASPNETCORE_HTTP_PORTS=8080");

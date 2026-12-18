@@ -19,7 +19,7 @@ WORKDIR /app
 
 ENV ASPNETCORE_HTTP_PORTS=8080
 
-RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
+RUN addgroup -S -g 10001 codegen && adduser -S -D -H -u 10001 -G codegen codegen
 
 COPY --from=build --chown=10001:10001 /app/publish/ /app/
 

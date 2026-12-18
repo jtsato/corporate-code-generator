@@ -31,9 +31,10 @@ assembly name, the port, readiness path, image coordinates and user/group
 values. Templates only render these prepared values.
 
 The build restores and publishes `src/main/Bootstrap/Bootstrap.csproj` to
-`/app/publish`. The runtime creates UID/GID `10001`, copies the publish output
-with ownership, runs as `10001:10001`, sets `ASPNETCORE_HTTP_PORTS=8080`, and
-exposes port `8080`. Its healthcheck polls
+`/app/publish`. The runtime creates the private `codegen` user and group at
+UID/GID `10001` (the base image already reserves the generic `app` group),
+copies the publish output with ownership, runs as `10001:10001`, sets
+`ASPNETCORE_HTTP_PORTS=8080`, and exposes port `8080`. Its healthcheck polls
 `/health-check/ready` with `wget`.
 
 Compose contains one `app` service, uses `build: .`, maps `8080:8080`, tags
