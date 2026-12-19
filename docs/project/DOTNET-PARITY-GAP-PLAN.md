@@ -1,6 +1,6 @@
 # .NET Parity Gap Plan
 
-> **Status:** this plan does not approve implementation. Each milestone it sequences still needs its own ADR, its own Golden coverage and the quality gates of [ADR-010](../adr/ADR-010-golden-tests.md) and [Quality Gates](QUALITY-GATES.md). Milestone numbers 8.7 and later are a sequence, not a commitment, as [ADR-101](../adr/ADR-101-dotnet-as-third-golden-path.md) says.
+> **Status:** closed after milestone 8.20. This plan did not approve implementation; each sequenced milestone was executed with its own ADR, Golden coverage and the quality gates of [ADR-010](../adr/ADR-010-golden-tests.md) and [Quality Gates](QUALITY-GATES.md). Milestone numbers 8.7 and later were a sequence rather than a commitment, as [ADR-101](../adr/ADR-101-dotnet-as-third-golden-path.md) says.
 
 ## Purpose
 
@@ -16,12 +16,12 @@ milestone carries its own ADR.
 
 ## Baseline and what this plan is not
 
-The baseline is the `dotnet-clean-architecture` profile as it stands after milestone 8.5. It
-generates a framework-free Core with typed commands and queries, an in-memory persistence adapter,
-minimal-API create, get-by-id and paged, filtered collection endpoints (8.7) with a shared `ResponseStatus` error contract, and a
-`Bootstrap` web host that serves an OpenAPI document. A generated-project gate restores, builds,
-tests and boots the generated service and calls it over HTTP. Current measurements are in
-[Current State](CURRENT-STATE.md#milestone-85-validation).
+The baseline is the `dotnet-clean-architecture` profile as it stood after milestone 8.5. The
+completed Phase 8 sequence now generates a framework-free Core with typed commands and queries,
+selectable in-memory or EF Core persistence, full CRUD, paging, filtering, sorting, soft delete,
+restore, auditing, localization, CORS, container packaging, generated CI and module-boundary
+guardrails. A generated-project gate restores, builds, tests and boots the generated service and
+calls it over HTTP. Current measurements are in [Current State](CURRENT-STATE.md#milestone-821-validation).
 
 What this plan is not: a claim that the three Golden Paths should converge on identical artifacts,
 or an ADR. Anything that needs a decision is listed under
@@ -201,7 +201,7 @@ gate that matches the capability.
 | 8.12 | Uniqueness (Done, [ADR-114](../adr/ADR-114-dotnet-uniqueness.md)) | Rendering `unique` and `uniqueGroups`; the identifier conflict of F1 as `ConflictException` mapped to 409 (XD6), including the update of the pinned 8.5 smoke assertion (X6) | 8.10 |
 | 8.13 | Repository Hygiene (Done, [ADR-116](../adr/ADR-116-dotnet-generated-repository-hygiene.md)) | A generated, selection-scoped README and tightened ignore rules (X7) | 8.6 |
 | 8.14 | Environment Configuration and CORS (Done, [ADR-117](../adr/ADR-117-dotnet-environment-configuration-and-cors.md)) | Base and Development settings, CORS with no registration/middleware for an empty allowlist, explicit-origin and lone-wildcard support, and Development-only OpenAPI mapping (X8) | 8.5 |
-| 8.15 | Container Packaging | Multi-stage `Dockerfile`, `.dockerignore` and a compose file whose probe targets `/health-check/ready` (X9) | 8.8, 8.14 |
+| 8.15 | Container Packaging (Done, [ADR-118](../adr/ADR-118-dotnet-container-packaging.md)) | Multi-stage `Dockerfile`, `.dockerignore` and a compose file whose probe targets `/health-check/ready` (X9) | 8.8, 8.14 |
 | 8.16 | Generated CI (Done, [ADR-119](../adr/ADR-119-dotnet-generated-continuous-integration.md)) | A generated workflow with SHA-pinned actions, complete-solution build/test and real container readiness verification; explicit transitive NuGet Audit with high/critical and audit-source failures blocking CI (X10, open decision 15) | 8.13 |
 | 8.17 | Relational Persistence (Done, [ADR-120](../adr/ADR-120-dotnet-relational-persistence.md)) | A `persistence` profile option beside the in-memory adapter; EF Core/Npgsql PostgreSQL runtime, SQLite in-memory tests, healthy Compose dependency and external schema management close XD1, XD2 and XD3 (X11) | 8.14, 8.15 |
 | 8.18 | Soft Delete (Done, [ADR-121](../adr/ADR-121-dotnet-soft-delete-and-restore.md)) | Tombstones, active-row filtering, deleted-only queries and restore, mirroring the Java contract (X12) | 8.17 |

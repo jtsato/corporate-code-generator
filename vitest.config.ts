@@ -42,6 +42,7 @@ const toolchainSmokes = [
   "tests/smoke/nestjs-typeorm-generated-project.smoke.test.ts",
   "tests/smoke/dotnet-solution-build.smoke.test.ts",
   "tests/smoke/dotnet-generated-project.smoke.test.ts",
+  "tests/smoke/dotnet-auditing.smoke.test.ts",
 ];
 
 const baseExclude = [

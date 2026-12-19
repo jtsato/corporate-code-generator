@@ -51,6 +51,48 @@ export async function detectDocker(): Promise<{ readonly available: boolean; rea
   }
 }
 
+function quoteWindowsCommandArg(value: string): string {
+  return /[\s"]/.test(value) ? `"${value.replaceAll("\"", "\\\"")}"` : value;
+}
+
+export function getDockerCommand(args: readonly string[]): { readonly command: string; readonly args: readonly string[] } {
+  return process.platform === "win32"
+    ? { command: "cmd.exe", args: ["/d", "/s", "/c", ["docker", ...args.map(quoteWindowsCommandArg)].join(" ")] }
+    : { command: "docker", args };
+}
+
+export async function execDocker(
+  args: readonly string[],
+  options: { readonly cwd?: string; readonly maxBuffer?: number; readonly timeout?: number } = {},
+): Promise<{ readonly stdout: string; readonly stderr: string }> {
+  const command = getDockerCommand(args);
+
+  return await execFileAsync(command.command, command.args, options);
+}
+
+export async function detectDockerCli(): Promise<{ readonly available: boolean; readonly reason: string }> {
+  const command = getDockerCommand(["info", "--format", "{{.ServerVersion}}"]);
+
+  try {
+    const result = await execFileAsync(command.command, command.args, { timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
+    const version = result.stdout.trim();
+
+    return version === ""
+      ? { available: false, reason: "Docker CLI returned no server version." }
+      : { available: true, reason: `Docker Engine ${version} is reachable through the Docker CLI.` };
+  } catch (error) {
+    const failure = error as { readonly code?: string | number; readonly stdout?: string; readonly stderr?: string };
+    const output = `${failure.stdout ?? ""}\n${failure.stderr ?? ""}`.trim();
+
+    return {
+      available: false,
+      reason: output === ""
+        ? `Docker CLI is unavailable (code ${String(failure.code ?? "unknown")}).`
+        : `Docker CLI cannot reach a daemon: ${output}`,
+    };
+  }
+}
+
 export async function integrationTestWithMaven(cwd: string, profileId: string, moduleId: string): Promise<void> {
   // A cold run pulls a database image before the first test starts, which can
   // outlast the compile-oriented default timeout.

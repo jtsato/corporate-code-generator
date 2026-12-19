@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { detectDocker } from "./support/MavenSmokeSupport.js";
+import { detectDockerCli, execDocker } from "./support/MavenSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -198,7 +198,7 @@ describe(".NET container packaging smoke", () => {
       return;
     }
 
-    const docker = await detectDocker();
+    const docker = await detectDockerCli();
     if (!docker.available) throw new Error(`.NET Docker smoke requires Docker, but ${docker.reason}`);
 
     let project: GeneratedProject | undefined;
@@ -206,11 +206,11 @@ describe(".NET container packaging smoke", () => {
     const container = "ccg-dotnet-wallet-service-ci-smoke";
     try {
       project = await generateProject();
-      await execFileAsync("docker", ["build", "-t", image, project.root], {
-        cwd: repoRoot,
+      await execDocker(["build", "-t", image, "."], {
+        cwd: project.root,
         maxBuffer: 16 * 1024 * 1024,
       });
-      await execFileAsync("docker", [
+      await execDocker([
         "run",
         "--rm",
         "-d",
@@ -233,12 +233,12 @@ describe(".NET container packaging smoke", () => {
       }
       if (!ready) {
         let logs = "";
-        try { logs = (await execFileAsync("docker", ["logs", container], { cwd: repoRoot })).stdout; } catch { /* cleanup reports the final state */ }
+        try { logs = (await execDocker(["logs", container], { cwd: repoRoot })).stdout; } catch { /* cleanup reports the final state */ }
         throw new Error(`Container did not become ready within 60 seconds.\n${logs}`);
       }
     } finally {
-      try { await execFileAsync("docker", ["rm", "-f", container], { cwd: repoRoot }); } catch { /* already removed */ }
-      try { await execFileAsync("docker", ["image", "rm", "-f", image], { cwd: repoRoot }); } catch { /* image cleanup is best effort */ }
+      try { await execDocker(["rm", "-f", container], { cwd: repoRoot }); } catch { /* already removed */ }
+      try { await execDocker(["image", "rm", "-f", image], { cwd: repoRoot }); } catch { /* image cleanup is best effort */ }
       await removeProject(project);
     }
   }, 300_000);

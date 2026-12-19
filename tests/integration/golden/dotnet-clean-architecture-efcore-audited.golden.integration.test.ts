@@ -12,7 +12,7 @@ describe("golden delta dotnet-clean-architecture-efcore-audited", () => {
   beforeAll(async () => { await golden.generate(); }, 120_000);
 
   it("has the approved auditing delta", () => {
-    expect(golden.goldenFileCount).toBeGreaterThan(0);
+    expect(golden.goldenFileCount).toBe(159);
   });
 
   it.each(golden.modules)("matches every audited EF Core golden file of module %s", (module) => {

@@ -49,10 +49,11 @@ not change general application-name validation.
 The repository smoke validates the generated Dockerfile, Compose file,
 `.dockerignore`, project paths, assembly, readiness route, non-root user,
 partial-selection distinction, counts and two-run determinism without calling
-a container runtime. Docker client/server metadata was detected, but
-`docker info` fails with `E_ACCESSDENIED` while creating the WSL instance.
-Therefore no real image build or container run is claimed. Native image
-verification remains pending for CI / milestone 8.16.
+a container runtime. At milestone 8.15, the local Docker daemon was unavailable,
+so no real image build or container run was claimed; milestone 8.16 delegated
+that verification to CI. The later Release 3 readiness audit also built and ran
+the generated image locally through the Docker CLI, confirming readiness on
+`/health-check/ready`.
 
 ## Consequences
 

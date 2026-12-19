@@ -5,6 +5,16 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import {
+  codedDiagnostics,
+  detectDotNet,
+  dotnetSmokeRequired,
+  isFeedUnavailable,
+  parseTestSummary,
+  runDotNet,
+  unavailableMessage,
+  type DotNetResult,
+} from "./support/DotNetSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -36,14 +46,71 @@ async function generate(root: string, model: string, efcore = false): Promise<vo
   await execFileAsync(process.execPath, args, { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 });
 }
 
-async function nativeValidation(root: string, expectedTests: number): Promise<void> {
-  for (const args of [
-    ["restore", solution],
-    ["build", solution, "--no-restore"],
-    ["test", "--solution", solution, "--no-build", "--no-restore", "--minimum-expected-tests", String(expectedTests)],
-  ]) {
-    const result = await execFileAsync("dotnet", args, { cwd: root, maxBuffer: 20 * 1024 * 1024 });
-    expect(result.stderr, args.join(" ")).not.toMatch(/error [A-Z]+\d+/i);
+function outputOf(result: DotNetResult): string {
+  return `${result.stdout}\n${result.stderr}`;
+}
+
+async function nativeValidation(root: string, expectedTests: number, skip: (reason: string) => void): Promise<void> {
+  const required = dotnetSmokeRequired();
+  const sdk = await detectDotNet(root);
+  if (!sdk.available) {
+    const message = unavailableMessage(sdk.reason, required, ".NET auditing smoke");
+    if (required) throw new Error(message);
+    console.warn(message);
+    skip(message);
+
+    return;
+  }
+  console.log(`.NET SDK resolved by the generated global.json: ${sdk.version}`);
+
+  const restored = await runDotNet(root, ["restore", solution, "--disable-build-servers"]);
+  if (isFeedUnavailable(restored)) {
+    const message = unavailableMessage("the NuGet feed could not be reached", required, ".NET auditing smoke");
+    if (required) throw new Error(`${message}\n${outputOf(restored)}`);
+    console.warn(message);
+    skip(message);
+
+    return;
+  }
+  expect(restored.code, `restore\n${outputOf(restored)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(restored)), "restore").toEqual([]);
+
+  const built = await runDotNet(root, ["build", solution, "--no-restore", "--disable-build-servers", "-nologo"]);
+  expect(built.code, `build\n${outputOf(built)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(built)), "build").toEqual([]);
+
+  const tested = await runDotNet(root, [
+    "test",
+    "--solution",
+    solution,
+    "--no-build",
+    "--no-ansi",
+    "--minimum-expected-tests",
+    String(expectedTests),
+  ]);
+  expect(tested.code, `test\n${outputOf(tested)}`).toBe(0);
+  expect(codedDiagnostics(outputOf(tested)), "test").toEqual([]);
+  expect(parseTestSummary(tested.stdout), `test summary\n${tested.stdout}`).toEqual({
+    total: expectedTests,
+    failed: 0,
+    succeeded: expectedTests,
+  });
+}
+
+async function auditedProjectTest(
+  name: string,
+  efcore: boolean,
+  expectedTests: number,
+  skip: (reason: string) => void,
+): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), `ccg-dotnet-audit-${name}-`));
+
+  try {
+    await generate(root, auditedModel, efcore);
+    expect(await listFiles(root)).toHaveLength(efcore ? 159 : 156);
+    await nativeValidation(root, expectedTests, skip);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 }
 
@@ -77,18 +144,11 @@ describe(".NET auditing smoke test", () => {
     }
   }, 60_000);
 
-  it.each([
-    ["memory", false, 171],
-    ["efcore", true, 170],
-  ] as const)("builds and tests the audited %s project", async (name, efcore, expectedTests) => {
-    const root = await mkdtemp(join(tmpdir(), `ccg-dotnet-audit-${name}-`));
+  it("builds and tests the audited memory project", async ({ skip }) => {
+    await auditedProjectTest("memory", false, 175, skip);
+  }, 300_000);
 
-    try {
-      await generate(root, auditedModel, efcore);
-      expect(await listFiles(root)).toHaveLength(efcore ? 159 : 156);
-      await nativeValidation(root, expectedTests);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+  it("builds and tests the audited efcore project", async ({ skip }) => {
+    await auditedProjectTest("efcore", true, 174, skip);
   }, 300_000);
 });

@@ -95,7 +95,11 @@ The generated CI workflow for the complete `efcore` variant restores, builds
 and tests the solution, starts the PostgreSQL Compose dependency, and probes
 the generated application. The repository smoke is conditional on
 `CODEGEN_REQUIRE_DOTNET_SMOKE`/Docker availability according to the existing
-.NET policy.
+.NET policy. The Release 3 readiness audit built both ordinary and audited
+`efcore` projects without warnings, ran their native suites (`173/173` and
+`174/174`), and exercised both generated Compose stacks against PostgreSQL
+18-alpine through readiness, create, read, delete, tombstone and restore HTTP
+requests.
 
 ## Consequences
 

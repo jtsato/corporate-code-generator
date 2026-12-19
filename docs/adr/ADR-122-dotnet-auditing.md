@@ -67,7 +67,8 @@ contract and receive independent audited golden trees and native test coverage.
 
 The milestone is validated by the memory and EF Core audited golden trees
 (`156` and `159` files, `14/14` golden assertions), the auditing smoke (`3/3`,
-including native suites of `171/171` and `170/170`), preservation of the
-non-audited goldens (`29/29`) and .NET smoke (`14/14`), the complete test
-suite (`114` files, `1,357` passed, `1` skipped), lint, typecheck, build and
-`git diff --check`.
+including the original native suites of `171/171` and `170/170`), preservation
+of the non-audited goldens (`29/29`) and .NET smoke (`14/14`), the complete
+test suite, lint, typecheck, build and `git diff --check`. The Release 3
+readiness audit reconfirmed the audited native suites at `175/175` and
+`174/174`, and added exact test-summary assertions to the auditing smoke.
