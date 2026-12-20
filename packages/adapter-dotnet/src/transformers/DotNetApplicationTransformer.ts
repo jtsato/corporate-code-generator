@@ -1137,6 +1137,10 @@ export class DotNetApplicationTransformer {
       ...unique.map((resolved) => [resolved]),
       ...groups,
     ][0] as readonly ResolvedAttribute[] | undefined;
+    const conflictRequestValue = (resolved: ResolvedAttribute): string => {
+      if (resolved === identifier) return resolved.secondJsonValue;
+      return firstEqual?.includes(resolved) === true ? resolved.jsonValue : resolved.secondJsonValue;
+    };
 
     return {
       alreadyExistsMessageKey: alreadyExistsMessageKey(typeName),
@@ -1156,10 +1160,7 @@ export class DotNetApplicationTransformer {
       httpConflictTests: first === undefined || firstEqual === undefined
         ? []
         : [{
-          requestBody: jsonBody((resolved) =>
-            resolved === identifier
-              ? resolved.secondJsonValue
-              : firstEqual.includes(resolved) ? resolved.jsonValue : resolved.secondJsonValue),
+          requestBody: jsonBody(conflictRequestValue),
           fieldsJson: fieldsJson(fieldsOf(firstEqual), CONFLICT_FIELD_DEFAULT_MESSAGE),
           localizedFieldsJson: fieldsJson(fieldsOf(firstEqual), localizedField),
         }],

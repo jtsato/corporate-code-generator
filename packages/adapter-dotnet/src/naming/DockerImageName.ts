@@ -4,7 +4,7 @@ export function normalizeDockerImageName(value: string): string {
   let separatorPending = false;
 
   for (const character of value.toLowerCase()) {
-    const code = character.charCodeAt(0);
+    const code = character.codePointAt(0) as number;
     const alphanumeric = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
 
     if (!alphanumeric) {

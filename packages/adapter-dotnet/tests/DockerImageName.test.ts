@@ -25,6 +25,7 @@ describe("normalizeDockerImageName", () => {
     ["é", ""],
     ["AéB", "a-b"],
     ["A１２B", "a-b"],
+    ["A😀B", "a-b"],
     ["ABC123XYZ", "abc123xyz"],
     [`${"!".repeat(1000)}Wallet${"@".repeat(1000)}`, "wallet"],
     [`a${"!".repeat(10000)}b`, "a-b"],
