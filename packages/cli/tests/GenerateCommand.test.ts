@@ -622,7 +622,7 @@ describe("GenerateCommand input hardening (ADR-112)", () => {
     ["java-spring-clean", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
     ["java-spring-clean-multimodule", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
     ["nestjs-clean-architecture", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "NESTJS001"],
-    ["java-spring-clean", caseModel, "FILEPLAN002"],
+    ["java-spring-clean", caseModel, "JAVA009"],
   ])("rejects the unsafe %s model with %s and writes nothing", async (profileId, content, code) => {
     const directory = await mkdtemp(join(tmpdir(), "ccg-hardening-"));
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);

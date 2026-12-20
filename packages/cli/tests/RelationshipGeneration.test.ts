@@ -35,7 +35,7 @@ describe("unsupported model capabilities", () => {
     const after = await new GenerateCommand(undefined, reader).generate({ ...options, modelPath: "model" });
     expect(after.operations).toEqual(before.operations);
   });
-  it.each(profiles.flatMap((profileId) => [true, false].flatMap((dryRun) => ["relationship", "plural"].map((kind) => ({ profileId, dryRun, kind })))))
+  it.each(profiles.flatMap((profileId) => [true, false].map((dryRun) => ({ profileId, dryRun, kind: "relationship" }))))
   ("rejects $kind for $profileId (dryRun=$dryRun) without writing", async ({ profileId, dryRun, kind }) => {
     const model = { schemaVersion: "1.1", application: { name: "app", namespace: "io.example" }, entities: [
       { name: "Item", attributes: [{ name: "id", type: "uuid" }], ...(kind === "plural" ? { plural: "Items" } : { relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] }) },

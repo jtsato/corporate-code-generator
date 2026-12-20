@@ -55,7 +55,7 @@ export function createJavaQuerydslFilterPersistenceTestModel(
 ): JavaQuerydslFilterPersistenceTestTemplateModel {
   const domainName = toJavaPackageSegment(entity.name);
   const entityType = toJavaTypeName(entity.name);
-  const useCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterUseCase`;
+  const useCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterUseCase`;
 
   const identifier = entity.attributes.find((attribute) => attribute.identifier);
   if (identifier === undefined) {

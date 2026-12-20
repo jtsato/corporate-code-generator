@@ -1,4 +1,7 @@
-import { displayValue, type ApplicationModel } from "@corporate-code-generator/core";
+import { displayValue, pluralize, type ApplicationModel } from "@corporate-code-generator/core";
+
+import { POSTGRES_RESERVED_TABLE_NAMES } from "./PostgresReservedNames.js";
+import { toPluralKebabCaseName, toTypeScriptTypeName } from "../naming/TypeScriptNames.js";
 
 import {
   NestJsModelValidationError,
@@ -48,6 +51,25 @@ export class NestJsModelValidator {
         path,
       });
     }
+
+    const seen = new Map<string, string>();
+    application.entities.forEach((entity, index) => {
+      const location = `entities[${index}].${entity.plural === undefined ? "name" : "plural"}`;
+      try {
+        const plural = toPluralKebabCaseName(entity.name, entity.plural);
+        const type = toTypeScriptTypeName(pluralize(entity.name, entity.plural));
+        const table = plural.replaceAll("-", "_");
+        if (table.length > 63 || (application.schemaVersion === "1.1" && POSTGRES_RESERVED_TABLE_NAMES.has(table))) issues.push({ code: "NESTJS004", message: `Derived table '${table}' is reserved or exceeds 63 characters.`, path: location });
+        for (const [scope, value] of [["route", plural], ["table", table], ["type", type.toLowerCase()]] as const) {
+          const key = `${scope}:${value}`;
+          const previous = seen.get(key);
+          if (previous !== undefined) issues.push({ code: "NESTJS005", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path: location });
+          else seen.set(key, entity.name);
+        }
+      } catch {
+        issues.push({ code: "NESTJS004", message: `Invalid plural for entity '${entity.name}'.`, path: location });
+      }
+    });
 
     if (issues.length > 0) {
       throw new NestJsModelValidationError(issues);

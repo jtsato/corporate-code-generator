@@ -1,7 +1,8 @@
 import { toJavaTypeName } from "./JavaTypeName.js";
+import { toJavaPluralTypeName } from "./JavaPluralTypeName.js";
 
-export function toJavaDatabaseTableName(value: string): string {
-  return toSnakeCase(toJavaTypeName(value));
+export function toJavaDatabaseTableName(value: string, override?: string): string {
+  return toSnakeCase(toJavaPluralTypeName(value, override));
 }
 
 export function toJavaDatabaseColumnName(value: string): string {

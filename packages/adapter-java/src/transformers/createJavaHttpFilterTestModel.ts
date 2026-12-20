@@ -248,7 +248,7 @@ export function createJavaHttpFilterTestModel(
       expectedOrdered: true,
     }),
     failure("shouldRejectUnknownField", ["unknown:eq:1"], "null", "null"),
-    failure(`shouldRejectDisallowedOperatorFor${driverLabel}`, [`${driver.name}:contains:1`], "null", "null"),
+    failure(`shouldRejectDisallowedOperatorFor${driverLabel}`, [`${driver.name}:${driver.type === "string" ? "gt" : "contains"}:1`], "null", "null"),
     ...(driver.type !== "string"
       ? [failure(`shouldRejectInvalid${driverLabel}Value`, [`${driver.name}:eq:not-a-valid-value`], "0", "2")]
       : []),
@@ -274,7 +274,7 @@ export function createJavaHttpFilterTestModel(
     repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
     serverPortAnnotationType: "LocalServerPort",
     serverPortFieldName: "port",
-    endpointPath: toRestCollectionPath(entity.name),
+    endpointPath: toRestCollectionPath(entity.name, entity.plural),
     filterParameterName: "filter",
     requestType: "HttpRequest",
     responseType: "HttpResponse",

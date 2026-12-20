@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GenerationRequest } from "@corporate-code-generator/core";
+import { primitiveTypes, type GenerationRequest, type PrimitiveType } from "@corporate-code-generator/core";
 import { JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer } from "../src/index.js";
 
 function buildRequest(overrides?: Partial<GenerationRequest>): GenerationRequest {
@@ -18,6 +18,43 @@ function buildRequest(overrides?: Partial<GenerationRequest>): GenerationRequest
 }
 
 describe("JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer", () => {
+  it("derives the exact REST filter operator contract for every primitive type", () => {
+    // Independent contract: do not derive these expectations from the producer or generated tests.
+    const expected: Record<PrimitiveType, readonly string[]> = {
+      string: ["EQ", "NE", "CONTAINS", "STARTS", "ENDS", "IN", "IS_NULL", "NOT_NULL"],
+      boolean: ["EQ", "NE", "IN", "IS_NULL", "NOT_NULL"],
+      int32: ["EQ", "NE", "GT", "GTE", "LT", "LTE", "IN", "IS_NULL", "NOT_NULL"],
+      int64: ["EQ", "NE", "GT", "GTE", "LT", "LTE", "IN", "IS_NULL", "NOT_NULL"],
+      decimal: ["EQ", "NE", "GT", "GTE", "LT", "LTE", "IN", "IS_NULL", "NOT_NULL"],
+      uuid: ["EQ", "NE", "IN", "IS_NULL", "NOT_NULL"],
+      date: ["EQ", "NE", "GT", "GTE", "LT", "LTE", "IN", "IS_NULL", "NOT_NULL"],
+      datetime: ["EQ", "NE", "GT", "GTE", "LT", "LTE", "IN", "IS_NULL", "NOT_NULL"],
+    };
+    expect(Object.keys(expected).sort()).toEqual([...primitiveTypes].sort());
+    const attributes = [
+      { name: "id", type: "uuid" as const, identifier: true },
+      ...primitiveTypes.map((type) => ({ name: `field_${type}`, type, identifier: false })),
+    ];
+    const request = buildRequest();
+    const artifacts = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer().produce({
+      ...request, application: { ...request.application, entities: [{ name: "Record", attributes }] },
+    });
+    const definitions = artifacts.filter((artifact) => artifact.templateId === "entrypoints-rest-domain-filter-definition");
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0]!.model).toMatchObject({
+      className: "RecordRestFilterDefinition",
+      fields: [
+        { name: "id", operators: ["EQ", "NE", "IN", "IS_NULL", "NOT_NULL"] },
+        ...primitiveTypes.map((type) => ({ name: `field_${type}`, operators: expected[type] })),
+      ],
+    });
+    const fields = (definitions[0]!.model as { fields: { name: string; operators: string[] }[] }).fields;
+    expect(fields).toHaveLength(attributes.length);
+    for (const field of fields) {
+      expect(new Set(field.operators).size, field.name).toBe(field.operators.length);
+      expect(field.operators, field.name).toEqual(expect.arrayContaining(["EQ", "NE", "IN", "IS_NULL", "NOT_NULL"]));
+    }
+  });
   it("produces a delegating controller then a response with a domain factory", () => {
     const producer = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer();
     const artifacts = producer.produce({

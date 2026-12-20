@@ -15,8 +15,7 @@ The Maven build includes `spring-boot-starter-web` only when `api-rest` is
 among the resolved modules. Dependency ordering remains deterministic and no
 generic build-contribution system is introduced.
 
-REST collection paths use intentionally naive kebab-case plus `s` pluralization
-as a temporary convention.
+The original naive pluralization convention was superseded by [ADR-126](ADR-126-shared-plural-naming.md).
 
 ## Scope exclusions
 

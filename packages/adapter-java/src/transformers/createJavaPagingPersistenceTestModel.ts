@@ -26,7 +26,7 @@ export function createJavaPagingPersistenceTestModel(
 ): JavaPagingPersistenceTestTemplateModel {
   const domainName = toJavaPackageSegment(entity.name);
   const entityType = toJavaTypeName(entity.name);
-  const pageUseCaseType = `Find${toJavaPluralTypeName(entityType)}PageUseCase`;
+  const pageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}PageUseCase`;
 
   const imports = new JavaImportCollector();
   imports.add(`${namespace}.core.common.paging.PageRequest`);

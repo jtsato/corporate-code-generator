@@ -306,7 +306,7 @@ export class DotNetApplicationTransformer {
 
   private readmeEndpoints(entities: readonly DotNetEntityTemplateModel[]): readonly DotNetReadmeEntityTemplateModel[] {
     return entities.map((entity) => {
-      const byIdPath = getByIdPath(entity.typeName);
+      const byIdPath = `${entity.web.route}/{id}`;
 
       return {
         name: entity.name,
@@ -611,8 +611,8 @@ export class DotNetApplicationTransformer {
           ? `RegistersThe${entity.typeName}ServicesWithScopedLifetimes`
           : `RegistersThe${entity.typeName}ServicesAsSingletons`,
         roundTripTestName: `Creates${entity.typeName}ThenReadsItBack`,
-        pageTestName: `Pages${entity.typeName}sAfterCreatingOne`,
-        sortTestName: `Sorts${entity.typeName}sAfterCreatingOne`,
+        pageTestName: `Pages${entity.featureName}AfterCreatingOne`,
+        sortTestName: `Sorts${entity.featureName}AfterCreatingOne`,
         sortField: entity.web.identifierJsonName,
         singletonAssertions: [
           { service: entity.names.createUseCaseInterface, implementation: entity.names.createUseCase },
@@ -668,7 +668,7 @@ export class DotNetApplicationTransformer {
           entity.web.deletedRoute,
           entity.web.deletedByIdRoute,
           entity.web.restoreRoute,
-          getByIdPath(entity.typeName),
+          `${entity.web.route}/{id}`,
         ])
         .map((path) => `"${path}"`)
         .join(", "),
@@ -804,7 +804,7 @@ export class DotNetApplicationTransformer {
 
   private transformEntity(rootNamespace: string, entity: Entity, persistence: PersistenceOption): DotNetEntityTemplateModel {
     const typeName = toCSharpName(entity.name);
-    const featureName = toFeatureName(typeName);
+    const featureName = toFeatureName(entity.name, entity.plural);
     const namespaces = this.namespacesOf(rootNamespace, featureName);
     const attributes = entity.attributes.map((attribute) => this.resolveAttribute(attribute));
     // Validation guarantees exactly one identifier.
@@ -861,7 +861,7 @@ export class DotNetApplicationTransformer {
       alreadyExistsMessage: alreadyExistsMessage(typeName),
       uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier, persistence),
       page: this.pageOf(attributes, identifier, this.uniqueAttributesOf(attributes, identifier)),
-      web: this.webOf(typeName, namespaces, attributes, identifier, createViolations, mutable),
+      web: this.webOf(typeName, namespaces, attributes, identifier, createViolations, mutable, toFeatureName(entity.name, entity.plural)),
     };
   }
 
@@ -872,8 +872,9 @@ export class DotNetApplicationTransformer {
     identifier: ResolvedAttribute,
     createViolations: readonly { readonly resolved: ResolvedAttribute; readonly violation: DotNetViolationTemplateModel }[],
     mutable: readonly ResolvedAttribute[],
+    plural?: string,
   ): DotNetEntityWebTemplateModel {
-    const route = collectionPath(typeName);
+    const route = collectionPath(typeName, plural);
     const body = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(attributes, valueOf);
     const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
     const sampleBody = body((resolved) => resolved.jsonValue);
@@ -889,7 +890,7 @@ export class DotNetApplicationTransformer {
 
     return {
       route,
-      tag: endpointTag(typeName),
+      tag: endpointTag(typeName, plural),
       createOperationName: createEndpointName(typeName),
       getByIdOperationName: getByIdEndpointName(typeName),
       getPageOperationName: getPageEndpointName(typeName),
@@ -899,9 +900,9 @@ export class DotNetApplicationTransformer {
       updateOperationName: updateEndpointName(typeName),
       patchOperationName: patchEndpointName(typeName),
       deleteOperationName: deleteEndpointName(typeName),
-      deletedRoute: deletedCollectionPath(typeName),
-      deletedByIdRoute: deletedByIdPath(typeName),
-      restoreRoute: restorePath(typeName),
+      deletedRoute: deletedCollectionPath(typeName, plural),
+      deletedByIdRoute: deletedByIdPath(typeName, plural),
+      restoreRoute: restorePath(typeName, plural),
       mapMethodName: mapEndpointsMethodName(typeName),
       requestUsings: attributes.some((resolved) => resolved.attribute.type === "datetime")
         ? [namespaces.webApiCommonsPresenters]

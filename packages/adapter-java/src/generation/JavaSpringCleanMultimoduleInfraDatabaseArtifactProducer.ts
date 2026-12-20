@@ -38,7 +38,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
   public readonly moduleId = "infra-database";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
-    validateJavaApplication(request.application);
+    validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Infrastructure generation requires an application namespace.");
@@ -82,7 +82,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         packageName: `${namespace}.infra.database.domains.${domainName}.entity`,
         imports: persistenceImports.values(),
         className: `${entityType}Entity`,
-        tableName: toJavaDatabaseTableName(entityType),
+        tableName: toJavaDatabaseTableName(entity.name, entity.plural),
         fields: allFields,
         constructorParameters: allFields.map(({ name, type }) => ({ name, type })),
         getters: allFields.map(({ name, type }) => ({ name: `get${toJavaTypeName(name)}`, returnType: type, fieldName: name })),
@@ -99,14 +99,14 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         uniqueConstraints: [
           ...uniqueAttributes.map((attribute) => ({
           name: toJavaDatabaseUniqueConstraintName(
-            toJavaDatabaseTableName(entityType),
+            toJavaDatabaseTableName(entity.name, entity.plural),
             [toJavaDatabaseColumnName(attribute.name)],
           ),
           columnNames: [toJavaDatabaseColumnName(attribute.name), "deletion_scope"],
           })),
           ...uniqueGroups.map((group) => ({
             name: toJavaDatabaseUniqueConstraintName(
-              toJavaDatabaseTableName(entityType),
+              toJavaDatabaseTableName(entity.name, entity.plural),
               group.map((attributeName) => toJavaDatabaseColumnName(attributeName)),
             ),
             columnNames: [...group.map((attributeName) => toJavaDatabaseColumnName(attributeName)), "deletion_scope"],
@@ -387,7 +387,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         });
         return [
           { templateId: "infra-database-querydsl-predicate-builder", model: { packageName, exceptionPackage: `${namespace}.core.common.exception`, entityPackage: `${namespace}.infra.database.domains.${domainName}.entity`, entityType, entityName: entity.name, qVariableName: toJavaFieldName(`${entityType}Entity`), methods: predicateMethods, imports: [...new Set(predicateMethods.flatMap((method) => method.import === undefined ? [] : [method.import]))] }, outputVariables: { ...pagingVariables, domainName, className: `${entityType}PredicateBuilder` } },
-          { templateId: "infra-database-querydsl-predicate-builder-test", model: { packageName, exceptionPackage: `${namespace}.core.common.exception`, entityType, className: `${entityType}PredicateBuilderTests`, methods: predicateMethods, imports: [...new Set(predicateMethods.flatMap((method) => method.import === undefined ? [] : [method.import]))] }, outputVariables: { ...pagingVariables, domainName, className: `${entityType}PredicateBuilderTests` } },
+          { templateId: "infra-database-querydsl-predicate-builder-test", model: { packageName, exceptionPackage: `${namespace}.core.common.exception`, entityType, entityName: entity.name, className: `${entityType}PredicateBuilderTests`, methods: predicateMethods, imports: [...new Set(predicateMethods.flatMap((method) => method.import === undefined ? [] : [method.import]))] }, outputVariables: { ...pagingVariables, domainName, className: `${entityType}PredicateBuilderTests` } },
         ];
       }),
       { templateId: "infra-database-test-application", model: { packageName: namespace, className: "PersistenceTestApplication" }, outputVariables: { ...pagingVariables, className: "PersistenceTestApplication" } },

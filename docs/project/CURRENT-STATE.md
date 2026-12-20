@@ -25,7 +25,7 @@ npm run build
 
 ### Model schema versions
 
-The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals, but generation rejects both until implemented (ADR-125). Schema 1.0 remains unchanged.
+The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals. Generation rejects relationships (ADR-125) and supports shared plural naming for schema 1.0 and 1.1 (ADR-126). Schema 1.0 itself remains unchanged.
 
 ### Profiles, versions, and modules
 
@@ -885,6 +885,6 @@ The following facts are documented in ADRs and target-architecture docs and are 
 - Profiles, template packs, and modules are resolved from local repository paths.
 - The output root must exist before physical generation.
 - There is no overwrite, skip, merge, rollback, remote registry, or plugin marketplace.
-- Schema 1.1 expresses validated `many-to-one` relationships and optional explicit entity plurals (ADR-125), but no profile generates either; planning rejects them. The model does not yet express security, deployment, runtime health, advanced persistence options, or authorization intent.
+- Schema 1.1 expresses validated `many-to-one` relationships and optional explicit entity plurals; planning rejects relationships (ADR-125) and supports plural overrides (ADR-126). The model does not yet express security, deployment, runtime health, advanced persistence options, or authorization intent.
 - Partial module selections can be structural and are not guaranteed to be independently runnable unless a smoke explicitly validates that selection.
 - Maven validation requires compatible Java and Maven installations and may download dependencies on first use.

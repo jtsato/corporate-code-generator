@@ -123,3 +123,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [123](ADR-123-dotnet-module-boundary-gate.md) | .NET Module Boundary Gate | Accepted - Milestone 8.20 | Milestone 8.20 | 086 (precedent), 101 (open decision 18) | Not recorded |
 | [124](ADR-124-generator-batch-mode.md) | Generator Batch Mode | Accepted - generator performance follow-up to ADR-098; no new milestone | Not a milestone | Not recorded | Not recorded |
 | [125](ADR-125-relationship-model-foundation.md) | Relationship model foundation | Accepted | Not recorded | Not recorded | Not recorded |
+| [126](ADR-126-shared-plural-naming.md) | Shared plural naming | Accepted | Not recorded | 125 (plural generation) | Not recorded |

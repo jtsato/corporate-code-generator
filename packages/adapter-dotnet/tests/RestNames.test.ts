@@ -29,16 +29,16 @@ describe("RestNames", () => {
     expect(toKebabCase(typeName)).toBe(expected);
   });
 
-  it("builds the collection segment, route and tag from the kebab-case type name, naively pluralized", () => {
-    expect(collectionSegment("LedgerEntry")).toBe("ledger-entrys");
-    expect(collectionPath("LedgerEntry")).toBe("/ledger-entrys");
-    expect(endpointTag("LedgerEntry")).toBe("ledger-entrys");
+  it("builds the collection segment, route and tag using shared pluralization", () => {
+    expect(collectionSegment("LedgerEntry")).toBe("ledger-entries");
+    expect(collectionPath("LedgerEntry")).toBe("/ledger-entries");
+    expect(endpointTag("LedgerEntry")).toBe("ledger-entries");
     expect(collectionPath("Wallet")).toBe("/wallets");
   });
 
   it("names the route template of the get-by-id endpoint and the OpenAPI document path", () => {
     expect(getByIdPath("Wallet")).toBe("/wallets/{id}");
-    expect(getByIdPath("LedgerEntry")).toBe("/ledger-entrys/{id}");
+    expect(getByIdPath("LedgerEntry")).toBe("/ledger-entries/{id}");
     expect(OPEN_API_DOCUMENT_PATH).toBe("/openapi/v1.json");
     expect(HEALTH_LIVE_PATH).toBe("/health-check/live");
     expect(HEALTH_READY_PATH).toBe("/health-check/ready");

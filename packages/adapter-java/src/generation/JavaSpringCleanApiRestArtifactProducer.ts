@@ -25,12 +25,12 @@ export class JavaSpringCleanApiRestArtifactProducer
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("REST generation requires an application namespace.");
     return request.application.entities.flatMap((entity) => [
-      this.createControllerInvocation(namespace, entity.name),
+      this.createControllerInvocation(namespace, entity.name, entity.plural),
       this.createResponseInvocation(namespace, entity),
     ]);
   }
 
-  private createControllerInvocation(namespace: string, entityName: string): TemplateInvocation {
+  private createControllerInvocation(namespace: string, entityName: string, plural?: string): TemplateInvocation {
     const className = `${toJavaTypeName(entityName)}Controller`;
     const imports = new JavaImportCollector();
     imports.add("java.util.List");
@@ -41,7 +41,7 @@ export class JavaSpringCleanApiRestArtifactProducer
       packageName: `${namespace}.api`,
       imports: imports.values(),
       className,
-      requestMapping: toRestCollectionPath(entityName),
+      requestMapping: toRestCollectionPath(entityName, plural),
       responseClassName: `${toJavaTypeName(entityName)}Response`,
       findAllMethodName: "findAll",
     };

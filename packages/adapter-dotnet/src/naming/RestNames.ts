@@ -1,21 +1,23 @@
+import { pluralize } from "@corporate-code-generator/core";
+
 /** `Wallet` -> `wallet`, `LedgerEntry` -> `ledger-entry`: lower case words joined by hyphens. */
 export function toKebabCase(typeName: string): string {
   return typeName.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }
 
-/** The route segment of an entity's collection: `ledger-entrys` for `LedgerEntry`, naively pluralized. */
-export function collectionSegment(typeName: string): string {
-  return `${toKebabCase(typeName)}s`;
+/** The route segment of an entity's collection. */
+export function collectionSegment(typeName: string, override?: string): string {
+  return toKebabCase(pluralize(typeName, override));
 }
 
 /** The route of an entity's collection, for example `/wallets`. */
-export function collectionPath(typeName: string): string {
-  return `/${collectionSegment(typeName)}`;
+export function collectionPath(typeName: string, override?: string): string {
+  return `/${collectionSegment(typeName, override)}`;
 }
 
 /** The OpenAPI tag of an entity's operations, for example `wallets`. */
-export function endpointTag(typeName: string): string {
-  return collectionSegment(typeName);
+export function endpointTag(typeName: string, override?: string): string {
+  return collectionSegment(typeName, override);
 }
 
 /** `CreateWallet`: the operation name of the create endpoint. */
@@ -78,21 +80,21 @@ export const HEALTH_LIVE_PATH = "/health-check/live";
 export const HEALTH_READY_PATH = "/health-check/ready";
 
 /** `/wallets/{id}`: the route template of an entity's get-by-id endpoint. */
-export function getByIdPath(typeName: string): string {
-  return `${collectionPath(typeName)}/{id}`;
+export function getByIdPath(typeName: string, override?: string): string {
+  return `${collectionPath(typeName, override)}/{id}`;
 }
 
 /** `/wallets/deleted`: the route of the deleted-only collection endpoint. */
-export function deletedCollectionPath(typeName: string): string {
-  return `${collectionPath(typeName)}/deleted`;
+export function deletedCollectionPath(typeName: string, override?: string): string {
+  return `${collectionPath(typeName, override)}/deleted`;
 }
 
 /** `/wallets/deleted/{id}`: the route of the deleted-by-id endpoint. */
-export function deletedByIdPath(typeName: string): string {
-  return `${deletedCollectionPath(typeName)}/{id}`;
+export function deletedByIdPath(typeName: string, override?: string): string {
+  return `${deletedCollectionPath(typeName, override)}/{id}`;
 }
 
 /** `/wallets/{id}/restore`: the route of the restore endpoint. */
-export function restorePath(typeName: string): string {
-  return `${getByIdPath(typeName)}/restore`;
+export function restorePath(typeName: string, override?: string): string {
+  return `${getByIdPath(typeName, override)}/restore`;
 }

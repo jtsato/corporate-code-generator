@@ -1,5 +1,6 @@
 export type { ApplicationModel } from "./model/ApplicationModel.js";
 export type { Attribute } from "./model/Attribute.js";
+export { pluralize } from "./model/Pluralize.js";
 export type { Entity, Relationship } from "./model/Entity.js";
 export { assertSupportedModelCapabilities, UnsupportedModelCapabilityError } from "./generation/UnsupportedModelCapabilityError.js";
 

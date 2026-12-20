@@ -62,6 +62,14 @@ function codesOf(model: ApplicationModel): readonly string[] {
 }
 
 describe("DotNetModelValidator", () => {
+  it.each(["Select", "Database", "ApplicationDbContext", "Set", "Entry", "SaveChangesAsync", "OnModelCreating"])("rejects unsafe derived name %s", (plural) => {
+    const model = { ...application([{ ...entity("Person"), plural }]), schemaVersion: "1.1" as const };
+    expect(issuesOf(model)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "DOTNET021", path: "entities[0].plural" })]));
+  });
+  it("accepts a valid underscore plural", () => {
+    const model = { ...application([{ ...entity("Person"), plural: "Team_Members" }]), schemaVersion: "1.1" as const };
+    expect(issuesOf(model)).toEqual([]);
+  });
   it("accepts the wallet model", () => {
     const wallet = entity(
       "Wallet",

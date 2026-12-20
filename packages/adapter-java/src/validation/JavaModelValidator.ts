@@ -1,5 +1,9 @@
 import { displayValue, type ApplicationModel } from "@corporate-code-generator/core";
 
+import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
+import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
+import { toJavaDatabaseTableName } from "../naming/JavaDatabaseTableName.js";
+import { RESERVED_TABLE_NAMES } from "./SqlReservedNames.js";
 import { JAVA_RESERVED_WORDS } from "../naming/JavaReservedWords.js";
 import {
   JavaModelValidationError,
@@ -24,15 +28,40 @@ export const MIN_NAMESPACE_SEGMENTS = 2;
  * file. Every issue is collected in order and thrown once.
  */
 export class JavaModelValidator {
-  public validate(application: ApplicationModel): void {
+  public validate(application: ApplicationModel, persistence = false): void {
     const issues: JavaModelValidationIssue[] = [];
 
     this.validateNamespace(application.namespace, issues);
     this.validateName(application.name, issues);
+    this.validatePluralNames(application, issues, persistence);
 
     if (issues.length > 0) {
       throw new JavaModelValidationError(issues);
     }
+  }
+
+  private validatePluralNames(application: ApplicationModel, issues: JavaModelValidationIssue[], persistence: boolean): void {
+    const seen = new Map<string, string>();
+    application.entities.forEach((entity, index) => {
+      const path = `entities[${index}].${entity.plural === undefined ? "name" : "plural"}`;
+      try {
+        const type = toJavaPluralTypeName(entity.name, entity.plural);
+        const route = toRestCollectionPath(entity.name, entity.plural);
+        const table = toJavaDatabaseTableName(entity.name, entity.plural);
+        if (JAVA_RESERVED_WORDS.has(type) || (persistence && (table.length > 63 || (application.schemaVersion === "1.1" && RESERVED_TABLE_NAMES.has(table))))) {
+          issues.push({ code: "JAVA008", message: `Invalid derived plural '${type}' or table '${table}'.`, path });
+        }
+        const names: readonly (readonly [string, string])[] = [["type", type.toLowerCase()], ["route", route], ...(persistence ? [["table", table] as const] : [])];
+        for (const [scope, value] of names) {
+          const key = `${scope}:${value}`;
+          const previous = seen.get(key);
+          if (previous !== undefined) issues.push({ code: "JAVA009", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path });
+          else seen.set(key, entity.name);
+        }
+      } catch {
+        issues.push({ code: "JAVA008", message: `Invalid plural for entity '${entity.name}'.`, path });
+      }
+    });
   }
 
   private validateNamespace(
@@ -114,6 +143,6 @@ export class JavaModelValidator {
 }
 
 /** The check every producer runs before it reads the application. */
-export function validateJavaApplication(application: ApplicationModel): void {
-  new JavaModelValidator().validate(application);
+export function validateJavaApplication(application: ApplicationModel, persistence = false): void {
+  new JavaModelValidator().validate(application, persistence);
 }

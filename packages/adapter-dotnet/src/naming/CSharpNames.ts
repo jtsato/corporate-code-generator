@@ -1,3 +1,5 @@
+import { pluralize } from "@corporate-code-generator/core";
+
 /**
  * A name the .NET Golden Path can turn into a C# identifier by changing nothing
  * but the case of its first character. Deliberately ASCII-only: `\p{L}` would
@@ -27,7 +29,7 @@ export function toCSharpRootNamespace(namespace: string): string {
   return namespace.split(".").map(toCSharpName).join(".");
 }
 
-/** The `Domains/<Feature>` segment of an entity: its type name, naively pluralized. */
-export function toFeatureName(typeName: string): string {
-  return `${typeName}s`;
+/** The `Domains/<Feature>` segment of an entity. */
+export function toFeatureName(typeName: string, override?: string): string {
+  return toCSharpName(pluralize(typeName, override));
 }

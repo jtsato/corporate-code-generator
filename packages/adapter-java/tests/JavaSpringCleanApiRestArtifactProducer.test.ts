@@ -40,8 +40,8 @@ describe("JavaSpringCleanApiRestArtifactProducer", () => {
     ]);
   });
 
-  it("uses intentionally naive collection pluralization", () => {
+  it("uses shared collection pluralization", () => {
     expect(toRestCollectionPath("OrderItem")).toBe("/order-items");
-    expect(toRestCollectionPath("Address")).toBe("/addresss");
+    expect(toRestCollectionPath("Address")).toBe("/addresses");
   });
 });

@@ -38,6 +38,18 @@ function codesOf(model: ApplicationModel): readonly string[] {
 }
 
 describe("JavaModelValidator", () => {
+  it("rejects schema 1.1 reserved table names but does not add that restriction to 1.0", () => {
+    const base = application();
+    expect(codesOf({ ...base, entities: [{ name: "A", attributes: [] }] })).not.toContain("JAVA008");
+    const model = { ...base, schemaVersion: "1.1" as const, entities: [{ name: "Person", plural: "Select", attributes: [] }] };
+    expect(codesOf(model)).not.toContain("JAVA008");
+    expect(() => new JavaModelValidator().validate(model, true)).toThrow(JavaModelValidationError);
+  });
+
+  it("detects plural overrides normalized to the same Java name", () => {
+    const base = application();
+    expect(codesOf({ ...base, schemaVersion: "1.1", entities: [{ name: "Person", plural: "AB", attributes: [] }, { name: "Member", plural: "A_B", attributes: [] }] })).toContain("JAVA009");
+  });
   it.each([
     ["wallet-service", "io.github.jtsato.walletservice"],
     ["audited-wallet-service", "io.github.jtsato.auditedwalletservice"],

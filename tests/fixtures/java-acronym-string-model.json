@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.1",
+  "application": { "name": "people-service", "namespace": "io.example.people" },
+  "entities": [{
+    "name": "API_PERSON",
+    "attributes": [
+      { "name": "id", "type": "uuid", "identifier": true, "required": true },
+      { "name": "label", "type": "string", "required": true }
+    ]
+  }]
+}

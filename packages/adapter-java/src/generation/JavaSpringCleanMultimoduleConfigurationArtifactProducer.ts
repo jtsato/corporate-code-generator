@@ -95,7 +95,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
   }
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
-    validateJavaApplication(request.application);
+    validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("Java bootstrap generation requires an application namespace.");
     const className = `${toJavaTypeName(request.application.name)}Application`;
@@ -207,17 +207,17 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const gatewayType = `${entityType}Gateway`;
-        const useCaseType = `Find${toJavaPluralTypeName(entityType)}UseCase`;
-        const byFilterUseCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterUseCase`;
-        const pageUseCaseType = `Find${toJavaPluralTypeName(entityType)}PageUseCase`;
-        const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+        const useCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}UseCase`;
+        const byFilterUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterUseCase`;
+        const pageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}PageUseCase`;
+        const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
         const byIdUseCaseType = `Find${entityType}ByIdUseCase`;
         const createUseCaseType = `Create${entityType}UseCase`;
         const updateUseCaseType = `Update${entityType}UseCase`;
         const patchUseCaseType = `Patch${entityType}UseCase`;
         const deleteUseCaseType = `Delete${entityType}UseCase`;
         const deletedByIdUseCaseType = `FindDeleted${entityType}ByIdUseCase`;
-        const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+        const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
         const restoreUseCaseType = `Restore${entityType}UseCase`;
         const imports = new JavaImportCollector();
         imports.add(`${namespace}.core.domains.${domainName}.gateway.${gatewayType}`);
@@ -261,20 +261,20 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           gatewayImplementationType: `${gatewayType}Provider`,
           repositoryType: `${entityType}Repository`,
           repositoryParameterName: `${domainName}Repository`,
-          useCaseBeanMethodName: `find${toJavaPluralTypeName(entityType)}UseCase`,
+          useCaseBeanMethodName: `find${toJavaPluralTypeName(entity.name, entity.plural)}UseCase`,
           useCaseType,
           useCaseImplementationType: `${useCaseType}Interactor`,
           gatewayParameterName: `${domainName}Gateway`,
           byIdUseCaseBeanMethodName: `find${entityType}ByIdUseCase`,
           byIdUseCaseType,
           byIdUseCaseImplementationType: `${byIdUseCaseType}Interactor`,
-          byFilterUseCaseBeanMethodName: `find${toJavaPluralTypeName(entityType)}ByFilterUseCase`,
+          byFilterUseCaseBeanMethodName: `find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterUseCase`,
           byFilterUseCaseType,
           byFilterUseCaseImplementationType: `${byFilterUseCaseType}Interactor`,
-          pageUseCaseBeanMethodName: `find${toJavaPluralTypeName(entityType)}PageUseCase`,
+          pageUseCaseBeanMethodName: `find${toJavaPluralTypeName(entity.name, entity.plural)}PageUseCase`,
           pageUseCaseType,
           pageUseCaseImplementationType: `${pageUseCaseType}Interactor`,
-          byFilterPageUseCaseBeanMethodName: `find${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`,
+          byFilterPageUseCaseBeanMethodName: `find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`,
           byFilterPageUseCaseType,
           byFilterPageUseCaseImplementationType: `${byFilterPageUseCaseType}Interactor`,
           createUseCaseBeanMethodName: `create${entityType}UseCase`,
@@ -292,7 +292,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           deletedByIdUseCaseBeanMethodName: `findDeleted${entityType}ByIdUseCase`,
           deletedByIdUseCaseType,
           deletedByIdUseCaseImplementationType: `${deletedByIdUseCaseType}Interactor`,
-          deletedByFilterPageUseCaseBeanMethodName: `findDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`,
+          deletedByFilterPageUseCaseBeanMethodName: `findDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`,
           deletedByFilterPageUseCaseType,
           deletedByFilterPageUseCaseImplementationType: `${deletedByFilterPageUseCaseType}Interactor`,
           restoreUseCaseBeanMethodName: `restore${entityType}UseCase`,
@@ -356,7 +356,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         const corsSmokeModel: JavaCorsSmokeTestTemplateModel = {
           packageName: `${namespace}.smoke`,
           className: `${toJavaTypeName(entity.name)}CorsSmokeTests`,
-          endpointPath: toRestCollectionPath(entity.name),
+          endpointPath: toRestCollectionPath(entity.name, entity.plural),
           allowedOrigin: "http://localhost:3000",
           expectedStatusCode: 200,
         };
@@ -369,11 +369,12 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           packageName: `${namespace}.smoke`,
           className: `${toJavaTypeName(entity.name)}OpenApiSmokeTests`,
           title: openApiConfiguration.title,
-          endpointPath: toRestCollectionPath(entity.name),
-          findByIdEndpointPath: `${toRestCollectionPath(entity.name)}/{${identifier.name}}`,
-          deletedByIdEndpointPath: `${toRestCollectionPath(entity.name)}/deleted/{${identifier.name}}`,
-          restoreEndpointPath: `${toRestCollectionPath(entity.name)}/{${identifier.name}}/restore`,
+          endpointPath: toRestCollectionPath(entity.name, entity.plural),
+          findByIdEndpointPath: `${toRestCollectionPath(entity.name, entity.plural)}/{${identifier.name}}`,
+          deletedByIdEndpointPath: `${toRestCollectionPath(entity.name, entity.plural)}/deleted/{${identifier.name}}`,
+          restoreEndpointPath: `${toRestCollectionPath(entity.name, entity.plural)}/{${identifier.name}}/restore`,
           identifierParameterName: identifier.name,
+          mutableAttributeNames: entity.attributes.filter((attribute) => !attribute.identifier).map((attribute) => attribute.name),
           identifierSchemaFormat: identifier.type === "uuid" ? "uuid" : "",
           filterParameterName: "filter",
           filterParameterDescriptionFragment: "<field>:<operator>[:<value>]",
@@ -410,7 +411,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           className: `${entityType}HttpSmokeTests`,
           serverPortAnnotationType: "LocalServerPort",
           serverPortFieldName: "port",
-          endpointUriExpression: `"http://localhost:" + port + "${toRestCollectionPath(entity.name)}"`,
+          endpointUriExpression: `"http://localhost:" + port + "${toRestCollectionPath(entity.name, entity.plural)}"`,
           testMethodName: "findAllReturnsEmptyList",
           requestType: "HttpRequest",
           responseType: "HttpResponse",
@@ -555,7 +556,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           serverPortAnnotationType: "LocalServerPort",
           serverPortFieldName: "port",
           testMethodName: `findAllReturnsPersisted${entityType}`,
-          endpointUriExpression: `"http://localhost:" + port + "${toRestCollectionPath(entity.name)}"`,
+          endpointUriExpression: `"http://localhost:" + port + "${toRestCollectionPath(entity.name, entity.plural)}"`,
           requestType: "HttpRequest",
           responseType: "HttpResponse",
           responseBodyType: "String",
@@ -734,7 +735,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           fixtures,
           identifierConstantName: toJavaConstantName(`${entity.name}_${identifier.name}`),
           missingIdentifierExpression: this.fixtureResolver.resolve(identifier.type, 1).javaExpression,
-          endpointPath: toRestCollectionPath(entity.name),
+          endpointPath: toRestCollectionPath(entity.name, entity.plural),
         };
         return {
           templateId: "configuration-http-find-by-id-test",
@@ -1016,7 +1017,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         imports.add(`${namespace}.core.domains.${domainName}.usecase.delete.Delete${entityType}Command`);
         imports.add(`${namespace}.core.domains.${domainName}.usecase.delete.Delete${entityType}UseCase`);
         imports.add(`${namespace}.core.domains.${domainName}.usecase.find.FindDeleted${entityType}ByIdUseCase`);
-        imports.add(`${namespace}.core.domains.${domainName}.usecase.find.FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`);
+        imports.add(`${namespace}.core.domains.${domainName}.usecase.find.FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`);
         imports.add(`${namespace}.infra.database.domains.${domainName}.entity.${entityType}Entity`);
         imports.add(`${namespace}.infra.database.domains.${domainName}.repository.${entityType}Repository`);
         imports.add(`${namespace}.core.common.filter.FilterExpression`);
@@ -1051,8 +1052,8 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           deleteCommandType: `Delete${entityType}Command`,
           deletedByIdUseCaseType: `FindDeleted${entityType}ByIdUseCase`,
           deletedByIdUseCaseFieldName: toJavaFieldName(`FindDeleted${entityType}ByIdUseCase`),
-          deletedByFilterPageUseCaseType: `FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`,
-          deletedByFilterPageUseCaseFieldName: toJavaFieldName(`FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`),
+          deletedByFilterPageUseCaseType: `FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`,
+          deletedByFilterPageUseCaseFieldName: toJavaFieldName(`FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`),
           repositoryType: `${entityType}Repository`,
           repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
           persistenceEntityType: `${entityType}Entity`,
@@ -1145,7 +1146,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           imports: insertUriImport(httpImports.values()),
           className: `${entityType}HttpDeletedQueryTests`,
           activeProfile: "test",
-          endpointPath: toRestCollectionPath(entity.name),
+          endpointPath: toRestCollectionPath(entity.name, entity.plural),
           persistenceEntityType: `${entityType}Entity`,
           repositoryType: `${entityType}Repository`,
           repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
@@ -1158,7 +1159,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           imports: insertUriImport(httpImports.values()),
           className: `${entityType}HttpRestoreTests`,
           activeProfile: "test",
-          endpointPath: toRestCollectionPath(entity.name),
+          endpointPath: toRestCollectionPath(entity.name, entity.plural),
           persistenceEntityType: `${entityType}Entity`,
           repositoryType: `${entityType}Repository`,
           repositoryFieldName: toJavaFieldName(`${entityType}Repository`),

@@ -7,7 +7,7 @@ import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
-import { selectDriverAttribute } from "./createJavaQuerydslFilterPersistenceTestModel.js";
+import { comparablePrimitiveTypes, selectDriverAttribute } from "./createJavaQuerydslFilterPersistenceTestModel.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
 const recordCount = 5;
@@ -20,7 +20,7 @@ export function createJavaFilteredPagingPersistenceTestModel(
 ): JavaFilteredPagingPersistenceTestTemplateModel {
   const domainName = toJavaPackageSegment(entity.name);
   const entityType = toJavaTypeName(entity.name);
-  const useCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+  const useCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
   const identifier = entity.attributes.find((attribute) => attribute.identifier);
   if (identifier === undefined) throw new Error(`Cannot generate filtered paging persistence test for '${entity.name}' without an identifier.`);
   const driver = selectDriverAttribute(entity, identifier);
@@ -71,9 +71,13 @@ export function createJavaFilteredPagingPersistenceTestModel(
   const first = toFilterLiteral(driverValues[0]!);
   const second = toFilterLiteral(driverValues[1]!);
   const third = toFilterLiteral(driverValues[2]!);
-  const greaterThanSecond = condition(driver.name, "GREATER_THAN", second);
-  const greaterThanFirst = condition(driver.name, "GREATER_THAN", first);
-  const lessThanThird = condition(driver.name, "LESS_THAN", third);
+  const ordered = comparablePrimitiveTypes.has(driver.type);
+  const laterValues = ordered
+    ? condition(driver.name, "GREATER_THAN", second)
+    : `FilterCondition.of(${JSON.stringify(driver.name)}, FilterOperator.IN, List.of(${driverValues.slice(2).map(toFilterLiteral).join(", ")}))`;
+  const middleValue = ordered
+    ? [condition(driver.name, "GREATER_THAN", first), condition(driver.name, "LESS_THAN", third)]
+    : [condition(driver.name, "NOT_EQUALS", first), condition(driver.name, "EQUALS", second)];
   return {
     packageName: `${namespace}.persistence`,
     imports: imports.values(),
@@ -101,22 +105,22 @@ export function createJavaFilteredPagingPersistenceTestModel(
       },
       {
         methodName: `shouldFilterBy${driverLabel}AndReturnFirstPage`,
-        expression: expressionOf(andGroup([greaterThanSecond])),
+        expression: expressionOf(andGroup([laterValues])),
         page: 0, size: 2, expectedItemCount: 2, expectedTotalItems: 3, expectedTotalPages: 2,
       },
       {
         methodName: `shouldFilterBy${driverLabel}AndReturnSecondPage`,
-        expression: expressionOf(andGroup([greaterThanSecond])),
+        expression: expressionOf(andGroup([laterValues])),
         page: 1, size: 2, expectedItemCount: 1, expectedTotalItems: 3, expectedTotalPages: 2,
       },
       {
         methodName: `shouldApply${driverLabel}AndFilterWithPaging`,
-        expression: expressionOf(andGroup([greaterThanFirst, lessThanThird])),
+        expression: expressionOf(andGroup(middleValue)),
         page: 0, size: 2, expectedItemCount: 1, expectedTotalItems: 1, expectedTotalPages: 1,
       },
       {
         methodName: `shouldReturnEmptyPageFor${driverLabel}FilterOutOfRange`,
-        expression: expressionOf(andGroup([greaterThanSecond])),
+        expression: expressionOf(andGroup([laterValues])),
         page: 5, size: 2, expectedItemCount: 0, expectedTotalItems: 3, expectedTotalPages: 2,
       },
       {

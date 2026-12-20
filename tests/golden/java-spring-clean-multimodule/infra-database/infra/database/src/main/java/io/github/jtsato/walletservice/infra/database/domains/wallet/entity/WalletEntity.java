@@ -10,8 +10,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "wallet", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_wallet_balance_active_scope", columnNames = { "balance", "deletion_scope" })
+@Table(name = "wallets", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_wallets_balance_active_scope", columnNames = { "balance", "deletion_scope" })
 })
 public class WalletEntity {
     @Id

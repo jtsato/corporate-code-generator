@@ -36,8 +36,7 @@ for controllers), and the mapping method is the single registration point 8.5 ca
 
 ### D2 — Routes
 
-The group is `/<kebab(T)>s` with `.WithTags("<kebab(T)>s")` (`LedgerEntry` becomes `/ledger-entrys`, the same naive
-plural as the feature folder). `POST` maps `string.Empty` and answers `201` with a relative `Location`
+The original naive group and tag plural convention is superseded by [ADR-126](ADR-126-shared-plural-naming.md). `POST` maps `string.Empty` and answers `201` with a relative `Location`
 `/<route>/<id>` and the entity as the body; `GET /{id}` answers `200`, `404` for an unknown identifier and `400`
 for a malformed one. Operation names are `Create<T>` and `Get<T>ById`; both operations declare
 `.Produces<ResponseStatus>(400)` and the `GET` also `404`.

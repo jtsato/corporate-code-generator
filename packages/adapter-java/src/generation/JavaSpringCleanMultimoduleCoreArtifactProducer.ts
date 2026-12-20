@@ -107,7 +107,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
   }
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
-    validateJavaApplication(request.application);
+    validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Java generation requires an application namespace.");
@@ -139,8 +139,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           model: {
             packageName: `${namespace}.core.domains.${domainName}.model`,
             exceptionPackage: packageName,
-            className: `${entity.name}ValidationTests`,
-            entityType: entity.name,
+            className: `${toJavaTypeName(entity.name)}ValidationTests`,
+            entityType: toJavaTypeName(entity.name),
             // The rejects-missing-required-fields test invokes the constructor with every argument set to
             // the literal `null` (see validation-test.java.njk), so only the argument COUNT matters here —
             // audited entities' constructors gain two trailing createdAt/updatedAt parameters. A neutral,
@@ -149,7 +149,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
             nullArguments: Array.from({ length: entity.attributes.length + (entity.audited === true ? 2 : 0) }, () => null),
             requiredFieldNames: entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name).sort((left, right) => left.localeCompare(right)),
           },
-          outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${entity.name}ValidationTests` },
+          outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${toJavaTypeName(entity.name)}ValidationTests` },
         };
       }),
       ...["SortOrder", "PageRequest", "PageResult"].map((typeName) => ({ templateId: `core-${typeName.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}-test`, model: { packageName: pagingPackageName, exceptionPackage: packageName, className: `${typeName}Tests`, typeName }, outputVariables: { ...pagingVariables, className: `${typeName}Tests` } })),
@@ -160,17 +160,17 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
 
   private entityArtifacts(entity: Entity, namespace: string): readonly TemplateInvocation[] {
     const domainName = toJavaPackageSegment(entity.name);
-    const entityType = entity.name;
+    const entityType = toJavaTypeName(entity.name);
     const gatewayType = `${entityType}Gateway`;
-    const useCaseType = `Find${toJavaPluralTypeName(entityType)}UseCase`;
+    const useCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}UseCase`;
     const interactorType = `${useCaseType}Interactor`;
-    const byFilterUseCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterUseCase`;
+    const byFilterUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterUseCase`;
     const byFilterInteractorType = `${byFilterUseCaseType}Interactor`;
-    const pageUseCaseType = `Find${toJavaPluralTypeName(entityType)}PageUseCase`;
+    const pageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}PageUseCase`;
     const pageInteractorType = `${pageUseCaseType}Interactor`;
-    const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+    const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
     const byFilterPageInteractorType = `${byFilterPageUseCaseType}Interactor`;
-    const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+    const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
     const deletedByFilterPageInteractorType = `${deletedByFilterPageUseCaseType}Interactor`;
     const byIdUseCaseType = `Find${entityType}ByIdUseCase`;
     const byIdInteractorType = `${byIdUseCaseType}Interactor`;

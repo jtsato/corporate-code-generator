@@ -700,8 +700,8 @@ describe("DotNetApplicationTransformer", () => {
     const [entry] = new DotNetApplicationTransformer().transform(application).entities;
 
     expect(entry?.web).toEqual({
-      route: "/ledger-entrys",
-      tag: "ledger-entrys",
+      route: "/ledger-entries",
+      tag: "ledger-entries",
       createOperationName: "CreateLedgerEntry",
       getByIdOperationName: "GetLedgerEntryById",
       getPageOperationName: "GetLedgerEntryPage",
@@ -711,9 +711,9 @@ describe("DotNetApplicationTransformer", () => {
       getDeletedByIdOperationName: "GetDeletedLedgerEntryById",
       getDeletedPageOperationName: "GetDeletedLedgerEntryPage",
       restoreOperationName: "RestoreLedgerEntry",
-      deletedRoute: "/ledger-entrys/deleted",
-      deletedByIdRoute: "/ledger-entrys/deleted/{id}",
-      restoreRoute: "/ledger-entrys/{id}/restore",
+      deletedRoute: "/ledger-entries/deleted",
+      deletedByIdRoute: "/ledger-entries/deleted/{id}",
+      restoreRoute: "/ledger-entries/{id}/restore",
       mapMethodName: "MapLedgerEntryEndpoints",
       requestUsings: ["Io.Github.Jtsato.Walletservice.EntryPoint.WebApi.Commons.Presenters"],
       identifierParsers: [{ type: "Guid" }],
@@ -761,7 +761,7 @@ describe("DotNetApplicationTransformer", () => {
         message: "Amount is required.",
       }],
       patchEmpty: { field: "command", message: "At least one field must be provided." },
-      malformedIdentifierTests: [{ path: "/ledger-entrys/rejected-value" }],
+      malformedIdentifierTests: [{ path: "/ledger-entries/rejected-value" }],
       invalidValueMessageKey: "common.error.invalid-value",
       invalidValueMessage: "Invalid value.",
       invalidRequestMessage: "Invalid request.",

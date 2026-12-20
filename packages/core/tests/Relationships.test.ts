@@ -57,9 +57,8 @@ describe("schema 1.1 relationships", () => {
     const doc = document();
     expect(() => new ModelSchemaRegistry().getValidator("1.0").validate({ ...doc, schemaVersion: "1.0" })).toThrow();
   });
-  it.each(["relationship", "plural"])("rejects %s in the public planner before producer or renderer", async (kind) => {
-    const doc = document();
-    const application = new ModelParser().parse(kind === "plural" ? { ...doc, entities: [{ ...doc.entities[0]!, relationships: [], plural: "Items" }, doc.entities[1]!] } : doc);
+  it("rejects relationships in the public planner before producer or renderer", async () => {
+    const application = new ModelParser().parse(document());
     const produce = vi.fn(() => []); const render = vi.fn(async () => "");
     const producer = { profileId: "x", moduleId: "x", produce } satisfies GenerationArtifactProducer;
     const planner = new GenerationPlanner({ render } satisfies TemplateEngine, producer, { id: "x", version: "1", templates: [] });

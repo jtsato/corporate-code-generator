@@ -168,7 +168,7 @@ describe("CLI input hardening smoke test (ADR-112)", () => {
     ["java-spring-clean-multimodule", model("wallet-service", "io.x</groupId><evil>1</evil><groupId>y"), "JAVA002"],
     ["java-spring-clean", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "JAVA005"],
     ["nestjs-clean-architecture", model("wallet/../../../escape", "io.github.jtsato.walletservice"), "NESTJS001"],
-    ["java-spring-clean", `${model("wallet-service", "io.github.jtsato.walletservice")}  - name: wallet\n    attributes:\n      - name: id\n        type: uuid\n        identifier: true\n`, "FILEPLAN002"],
+    ["java-spring-clean", `${model("wallet-service", "io.github.jtsato.walletservice")}  - name: wallet\n    attributes:\n      - name: id\n        type: uuid\n        identifier: true\n`, "JAVA009"],
   ])("rejects the unsafe %s model with %s before writing any file", async (profile, content, code) => {
     const root = await mkdtemp(join(tmpdir(), "ccg-smoke-hardening-"));
     try {

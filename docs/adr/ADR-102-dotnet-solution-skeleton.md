@@ -28,8 +28,7 @@ src/main/Core/Domains/<Feature>/Models/<Type>.cs
 ```
 
 The namespace of a record is `<Root>.Core.Domains.<Feature>.Models`. `<Type>` is the entity name
-upper-cased on its first character; `<Feature>` is `<Type>` plus `s`, the same naive plural the Java
-and NestJS adapters use. `Commons/` is reserved for later milestones and is not emitted.
+upper-cased on its first character. The original naive `<Feature>` plural convention is superseded by [ADR-126](ADR-126-shared-plural-naming.md). `Commons/` was reserved for later milestones.
 
 ### D-L2 — Naming rule
 

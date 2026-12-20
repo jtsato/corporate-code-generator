@@ -7,6 +7,7 @@ import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
+import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
 export function createJavaRestControllerTestModel(
@@ -17,7 +18,7 @@ export function createJavaRestControllerTestModel(
 ): JavaRestControllerTestTemplateModel {
   const domainName = toJavaPackageSegment(entity.name);
   const entityType = toJavaTypeName(entity.name);
-  const pluralType = `${entityType}s`;
+  const pluralType = toJavaPluralTypeName(entity.name, entity.plural);
   const identifier = entity.attributes.find((attribute) => attribute.identifier);
   if (identifier === undefined) {
     throw new Error(`Cannot generate the REST controller test for entity '${entity.name}' without an identifier.`);
@@ -98,7 +99,7 @@ export function createJavaRestControllerTestModel(
     tombstoneType: `${entityType}Tombstone`,
     responseType: `${entityType}Response`,
     tombstoneResponseType: `${entityType}TombstoneResponse`,
-    collectionPath: toRestCollectionPath(entity.name),
+    collectionPath: toRestCollectionPath(entity.name, entity.plural),
     identifierJsonName: identifier.name,
     identifierConstantName: fields[identifierIndex]!.constantName,
     useCases,

@@ -137,8 +137,9 @@ class {{ className }} {
         assertThat(requestReference).contains("{{ updateRequestSchemaName }}");
         JsonNode requestSchema = document.path("components").path("schemas").path("{{ updateRequestSchemaName }}");
         assertThat(requestSchema.isObject()).isTrue();
-        assertThat(requestSchema.path("properties").has("id")).isFalse();
-        assertThat(requestSchema.path("properties").has("balance")).isTrue();
+        assertThat(requestSchema.path("properties").has("{{ identifierParameterName }}")).isFalse();
+{% for name in mutableAttributeNames %}        assertThat(requestSchema.path("properties").has("{{ name }}")).isTrue();
+{% endfor %}
 
         JsonNode response = operation.path("responses").path("200");
         JsonNode content = response.path("content");
@@ -165,8 +166,9 @@ class {{ className }} {
         assertThat(requestReference).contains("{{ patchRequestSchemaName }}");
         JsonNode requestSchema = document.path("components").path("schemas").path("{{ patchRequestSchemaName }}");
         assertThat(requestSchema.isObject()).isTrue();
-        assertThat(requestSchema.path("properties").has("id")).isFalse();
-        assertThat(requestSchema.path("properties").has("balance")).isTrue();
+        assertThat(requestSchema.path("properties").has("{{ identifierParameterName }}")).isFalse();
+{% for name in mutableAttributeNames %}        assertThat(requestSchema.path("properties").has("{{ name }}")).isTrue();
+{% endfor %}
 
         JsonNode response = operation.path("responses").path("200");
         JsonNode content = response.path("content");

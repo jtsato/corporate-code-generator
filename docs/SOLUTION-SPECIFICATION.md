@@ -622,7 +622,7 @@ O mapeamento exato pertence ao Technology Adapter e poderá ser influenciado pel
 
 # 13. Relacionamentos
 
-O schema 1.1 expressa relacionamentos semanticamente (ADR-125). Atualmente somente `many-to-one` é aceito; `required` omitido é `false` e `onDelete` omitido é `restrict`, o único valor aceito. Alvos inexistentes ou ambíguos, nomes em conflito, autorreferências e ciclos são rejeitados antes da resolução para o IR. A entidade pode declarar `plural` opcional. Nenhum perfil gera relacionamentos ou aplica `plural`: geração e planejamento rejeitam essas declarações, sem renderizar ou escrever. O schema 1.0 permanece inalterado.
+O schema 1.1 expressa relacionamentos semanticamente (ADR-125). Atualmente somente `many-to-one` é aceito; `required` omitido é `false` e `onDelete` omitido é `restrict`, o único valor aceito. Alvos inexistentes ou ambíguos, nomes em conflito, autorreferências e ciclos são rejeitados antes da resolução para o IR. A entidade pode declarar `plural` opcional. Nenhum perfil gera relacionamentos: geração e planejamento os rejeitam sem renderizar ou escrever. Os perfis aplicam `plural` explícito ou o algoritmo compartilhado de pluralização; mudanças de saída também afetam modelos 1.0. Validação, limitações e riscos de migração estão no ADR-126. O schema 1.0 permanece inalterado.
 
 Cardinalidades previstas futuramente, ainda não aceitas, além de `many-to-one`:
 

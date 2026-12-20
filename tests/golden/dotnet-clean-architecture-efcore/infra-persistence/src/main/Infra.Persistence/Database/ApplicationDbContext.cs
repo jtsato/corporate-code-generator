@@ -15,6 +15,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         base.OnModelCreating(modelBuilder);
 
         var walletentity = modelBuilder.Entity<WalletEntity>();
+        walletentity.ToTable("wallets");
         walletentity.HasKey(value => value.Id);
         walletentity.Property(value => value.Id).ValueGeneratedNever();
         walletentity.Property(value => value.DeletedAt).IsRequired(false);

@@ -1,3 +1,5 @@
+import { pluralize } from "@corporate-code-generator/core";
+
 export function toTypeScriptTypeName(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length === 0) throw new Error("TypeScript type name source must not be empty.");
@@ -20,8 +22,8 @@ export function toKebabCaseName(value: string): string {
     .toLowerCase();
 }
 
-export function toPluralKebabCaseName(value: string): string {
-  return `${toKebabCaseName(value)}s`;
+export function toPluralKebabCaseName(value: string, override?: string): string {
+  return toKebabCaseName(pluralize(value, override));
 }
 
 /**
@@ -33,6 +35,6 @@ export function toSnakeCaseName(value: string): string {
   return toKebabCaseName(value).replaceAll("-", "_");
 }
 
-export function toRestCollectionPath(entityName: string): string {
-  return `/${toPluralKebabCaseName(entityName)}`;
+export function toRestCollectionPath(entityName: string, override?: string): string {
+  return `/${toPluralKebabCaseName(entityName, override)}`;
 }

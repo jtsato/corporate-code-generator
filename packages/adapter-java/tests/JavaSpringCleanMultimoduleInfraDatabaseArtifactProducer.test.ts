@@ -44,7 +44,7 @@ describe("JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer", () => {
       model: {
         packageName: "io.github.jtsato.walletservice.infra.database.domains.wallet.entity",
         imports: ["jakarta.persistence.Column", "jakarta.persistence.Entity", "jakarta.persistence.Id", "jakarta.persistence.Table", "java.math.BigDecimal", "java.time.Instant", "java.util.UUID"],
-        className: "WalletEntity", tableName: "wallet", deletionTimestampFieldName: "deletedAt", deletionTimestampColumnName: "deleted_at", deletionTimestampGetterName: "getDeletedAt", deletionScopeFieldName: "deletionScope", deletionScopeColumnName: "deletion_scope", activeScopeConstantName: "ACTIVE_SCOPE", activeScopeValue: "ACTIVE", markDeletedMethodName: "markDeleted", restoreMethodName: "restore", isActiveMethodName: "isActive", uniqueConstraints: [], setters: [],
+        className: "WalletEntity", tableName: "wallets", deletionTimestampFieldName: "deletedAt", deletionTimestampColumnName: "deleted_at", deletionTimestampGetterName: "getDeletedAt", deletionScopeFieldName: "deletionScope", deletionScopeColumnName: "deletion_scope", activeScopeConstantName: "ACTIVE_SCOPE", activeScopeValue: "ACTIVE", markDeletedMethodName: "markDeleted", restoreMethodName: "restore", isActiveMethodName: "isActive", uniqueConstraints: [], setters: [],
         fields: [
           { name: "id", type: "UUID", columnName: "id", nullable: false, identifier: true },
           { name: "balance", type: "BigDecimal", columnName: "balance", nullable: false, identifier: false },
@@ -239,6 +239,7 @@ describe("JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer", () => {
         exceptionPackage: "io.github.jtsato.walletservice.core.common.exception",
         entityType: "Wallet",
         className: "WalletPredicateBuilderTests",
+        entityName: "Wallet",
         imports: ["java.util.UUID", "java.math.BigDecimal"],
         methods: [
           { name: "id", type: "UUID", import: "java.util.UUID", fixture: 'UUID.fromString("11111111-1111-1111-1111-111111111111")', methodName: "idEquals", testSuffix: "Id" },
@@ -348,7 +349,7 @@ describe("JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer", () => {
     const entity = artifacts.find((artifact) => artifact.templateId === "infra-database-persistence-entity");
     expect(entity?.model).toMatchObject({
       uniqueConstraints: [{
-        name: "uk_product_g2_tenant_id_external_id_active_scope",
+        name: "uk_products_g2_tenant_id_external_id_active_scope",
         columnNames: ["tenant_id", "external_id", "deletion_scope"],
       }],
     });

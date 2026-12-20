@@ -2,6 +2,7 @@ import type { Entity } from "@corporate-code-generator/core";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaEntityTemplateModel } from "../model/JavaEntityTemplateModel.js";
 import type { JavaFieldModel } from "../model/JavaFieldModel.js";
+import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
 export interface JavaSyntheticFieldModel {
@@ -43,11 +44,11 @@ export function createJavaEntityTemplateModel(
   return {
     packageName,
     imports: imports.values(),
-    className: entity.name,
+    className: toJavaTypeName(entity.name),
     modifiers: ["public"],
     fields,
     constructorParameters,
     getters,
-    ...(validationEnabled ? { extendsType: `SelfValidating<${entity.name}>`, validateSelf: true } : {}),
+    ...(validationEnabled ? { extendsType: `SelfValidating<${toJavaTypeName(entity.name)}>`, validateSelf: true } : {}),
   };
 }

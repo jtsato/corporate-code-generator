@@ -93,7 +93,7 @@ export function createJavaHttpUpdateTestModel(
     imports: imports.values(),
     className: `${entityType}HttpUpdateTests`,
     activeProfile: "test",
-    endpointPath: toRestCollectionPath(entity.name),
+    endpointPath: toRestCollectionPath(entity.name, entity.plural),
     entityType: `${entityType}Entity`,
     persistenceEntityType: `${entityType}Entity`,
     repositoryType: `${entityType}Repository`,

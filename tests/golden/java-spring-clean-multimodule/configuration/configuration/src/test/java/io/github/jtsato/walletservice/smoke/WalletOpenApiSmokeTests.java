@@ -140,6 +140,7 @@ class WalletOpenApiSmokeTests {
         assertThat(requestSchema.path("properties").has("id")).isFalse();
         assertThat(requestSchema.path("properties").has("balance")).isTrue();
 
+
         JsonNode response = operation.path("responses").path("200");
         JsonNode content = response.path("content");
         JsonNode media = content.has("application/json") ? content.path("application/json") : content.path("*/*");
@@ -167,6 +168,7 @@ class WalletOpenApiSmokeTests {
         assertThat(requestSchema.isObject()).isTrue();
         assertThat(requestSchema.path("properties").has("id")).isFalse();
         assertThat(requestSchema.path("properties").has("balance")).isTrue();
+
 
         JsonNode response = operation.path("responses").path("200");
         JsonNode content = response.path("content");

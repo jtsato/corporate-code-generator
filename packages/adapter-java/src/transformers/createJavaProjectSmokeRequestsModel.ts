@@ -38,7 +38,7 @@ export function createJavaProjectSmokeRequestsModel(
 
     return {
       entityName: toJavaTypeName(entity.name),
-      collectionPath: toRestCollectionPath(entity.name),
+      collectionPath: toRestCollectionPath(entity.name, entity.plural),
       // The identifier travels in the URL, so it is emitted unquoted.
       identifierValue: identifierField.jsonLiteral.replaceAll('"', ""),
       createFields,

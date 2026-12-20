@@ -7,6 +7,7 @@ export interface JavaOpenApiSmokeTestTemplateModel {
   readonly deletedByIdEndpointPath: string;
   readonly restoreEndpointPath: string;
   readonly identifierParameterName: string;
+  readonly mutableAttributeNames: readonly string[];
   readonly identifierSchemaFormat: string;
   readonly filterParameterName: string;
   readonly filterParameterDescriptionFragment: string;

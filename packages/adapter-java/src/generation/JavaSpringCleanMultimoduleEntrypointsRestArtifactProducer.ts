@@ -35,7 +35,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
   public constructor(private readonly typeResolver: JavaTypeResolver = new JavaTypeResolver()) {}
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
-    validateJavaApplication(request.application);
+    validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("REST generation requires an application namespace.");
     const entityArtifacts = request.application.entities.flatMap((entity) => {
@@ -45,9 +45,9 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
       const controllerName = `${entityType}Controller`;
       const responseName = `${entityType}Response`;
       const tombstoneResponseName = `${entityType}TombstoneResponse`;
-      const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+      const byFilterPageUseCaseType = `Find${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
       const byIdUseCaseType = `Find${entityType}ByIdUseCase`;
-      const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entityType)}ByFilterPageUseCase`;
+      const deletedByFilterPageUseCaseType = `FindDeleted${toJavaPluralTypeName(entity.name, entity.plural)}ByFilterPageUseCase`;
       const deletedByIdUseCaseType = `FindDeleted${entityType}ByIdUseCase`;
       const restoreUseCaseType = `Restore${entityType}UseCase`;
       const createUseCaseType = `Create${entityType}UseCase`;
@@ -135,7 +135,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         apiImports: apiImports.values(),
         apiClassName: `${entityType}Api`,
         className: controllerName,
-        requestMapping: toRestCollectionPath(entity.name),
+        requestMapping: toRestCollectionPath(entity.name, entity.plural),
         responseClassName: responseName,
         domainClassName: entityType,
         pageResponseClassName: `${entityType}PageResponse`,
@@ -157,7 +157,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         findByIdOperationSummary: `Find ${entityType.toLowerCase()} by id`,
         findByIdOperationDescription: `Returns a ${entityType.toLowerCase()} by its identifier.`,
         responseFactoryMethodName: "from",
-        tagName: toJavaPluralTypeName(entityType), tagDescription: `${entityType} operations`, operationSummary: `Find ${toJavaPluralTypeName(entityType).toLowerCase()}`, operationDescription: `Returns all ${toJavaPluralTypeName(entityType).toLowerCase()}.`,
+        tagName: toJavaPluralTypeName(entity.name, entity.plural), tagDescription: `${entityType} operations`, operationSummary: `Find ${toJavaPluralTypeName(entity.name, entity.plural).toLowerCase()}`, operationDescription: `Returns all ${toJavaPluralTypeName(entity.name, entity.plural).toLowerCase()}.`,
         filterParameterName: "filter",
         filterParameterType: "List<String>",
         filterParameterDescription: restFilterParameterDescription,
@@ -220,8 +220,8 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         deletedByIdUseCaseType,
         deletedByIdUseCaseFieldName: toJavaFieldName(deletedByIdUseCaseType),
         deletedByIdUseCaseExecuteMethodName: "execute",
-        deletedOperationSummary: `Find deleted ${toJavaPluralTypeName(entityType).toLowerCase()}`,
-        deletedOperationDescription: `Returns deleted ${toJavaPluralTypeName(entityType).toLowerCase()}.`,
+        deletedOperationSummary: `Find deleted ${toJavaPluralTypeName(entity.name, entity.plural).toLowerCase()}`,
+        deletedOperationDescription: `Returns deleted ${toJavaPluralTypeName(entity.name, entity.plural).toLowerCase()}.`,
         deletedByIdOperationSummary: `Find deleted ${entityType.toLowerCase()} by id`,
         deletedByIdOperationDescription: `Returns a deleted ${entityType.toLowerCase()} by its identifier.`,
         restoreUseCaseType,
@@ -331,9 +331,13 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
       const domainName = toJavaPackageSegment(entity.name);
       const entityType = toJavaTypeName(entity.name);
       const definitionName = `${entityType}RestFilterDefinition`;
+      const fields = entity.attributes.map((attribute) => ({
+        name: attribute.name,
+        operators: ["EQ", "NE", ...(["decimal", "int32", "int64", "date", "datetime"].includes(attribute.type) ? ["GT", "GTE", "LT", "LTE"] : attribute.type === "string" ? ["CONTAINS", "STARTS", "ENDS"] : []), "IN", "IS_NULL", "NOT_NULL"],
+      }));
       return [
-        { templateId: "entrypoints-rest-domain-filter-definition", model: { packageName: `${namespace}.entrypoint.rest.domains.${domainName}.filter`, commonFilterPackage: `${namespace}.entrypoint.rest.common.filter`, className: definitionName, attributes: entity.attributes.map((attribute) => ({ name: attribute.name, type: attribute.type })) }, outputVariables: { packagePath, domainName, className: definitionName } },
-        { templateId: "entrypoints-rest-domain-filter-definition-test", model: { packageName: `${namespace}.entrypoint.rest.domains.${domainName}.filter`, commonFilterPackage: `${namespace}.entrypoint.rest.common.filter`, exceptionPackage: `${namespace}.core.common.exception`, definitionName, className: `${definitionName}Tests` }, outputVariables: { packagePath, domainName, className: `${definitionName}Tests` } },
+        { templateId: "entrypoints-rest-domain-filter-definition", model: { packageName: `${namespace}.entrypoint.rest.domains.${domainName}.filter`, commonFilterPackage: `${namespace}.entrypoint.rest.common.filter`, className: definitionName, fields }, outputVariables: { packagePath, domainName, className: definitionName } },
+        { templateId: "entrypoints-rest-domain-filter-definition-test", model: { packageName: `${namespace}.entrypoint.rest.domains.${domainName}.filter`, commonFilterPackage: `${namespace}.entrypoint.rest.common.filter`, exceptionPackage: `${namespace}.core.common.exception`, definitionName, className: `${definitionName}Tests`, fields }, outputVariables: { packagePath, domainName, className: `${definitionName}Tests` } },
       ];
     });
     const sortArtifacts: TemplateInvocation[] = [

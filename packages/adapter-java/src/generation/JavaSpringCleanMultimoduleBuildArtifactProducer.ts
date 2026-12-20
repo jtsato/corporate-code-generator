@@ -95,7 +95,7 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
   public readonly moduleId = "build";
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
-    validateJavaApplication(request.application);
+    validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) {
       throw new Error("Maven project generation requires an application namespace.");
@@ -265,7 +265,7 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
       modules: parent.modules,
       resources: request.application.entities.map((entity) => ({
         entityName: toJavaTypeName(entity.name),
-        collectionPath: toRestCollectionPath(entity.name),
+        collectionPath: toRestCollectionPath(entity.name, entity.plural),
       })),
       containerImageReference: `${dockerCompose.imageName}:${dockerCompose.imageTag}`,
       containerServerPort: springApplicationPort,

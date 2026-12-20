@@ -11,6 +11,8 @@ import {
   type EntityTypeNames,
   type GeneratedTypeName,
 } from "../naming/GeneratedTypeNames.js";
+import { POSTGRES_RESERVED_TABLE_NAMES } from "./PostgresReservedNames.js";
+import { collectionSegment } from "../naming/RestNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../naming/ImplicitUsingTypeNames.js";
 import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../platform/DotNetPlatform.js";
 import {
@@ -26,6 +28,11 @@ import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
 } from "./DotNetModelValidationError.js";
+
+// Members invoked by generated EF Core code, plus the enclosing type and override.
+const RESERVED_DB_CONTEXT_MEMBERS: ReadonlySet<string> = new Set([
+  "ApplicationDbContext", "Database", "Set", "Entry", "SaveChangesAsync", "OnModelCreating",
+]);
 
 const APPLICATION_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -213,6 +220,28 @@ export class DotNetModelValidator {
       typeName: isValidCSharpName(entity.name) ? toCSharpName(entity.name) : undefined,
     }));
 
+    const derived = new Map<string, string>();
+    for (const { entity, index, typeName } of entities) {
+      if (typeName === undefined) continue;
+      const path = `entities[${index}].${entity.plural === undefined ? "name" : "plural"}`;
+      const plural = entity.plural;
+      if (plural !== undefined && !isValidCSharpName(plural)) {
+        issues.push({ code: "DOTNET021", message: `Invalid plural '${plural}' for C# generation.`, path });
+        continue;
+      }
+      const feature = toFeatureName(entity.name, plural);
+      const route = collectionSegment(feature, feature);
+      const table = feature.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+      if (table.length > 63 || (application.schemaVersion === "1.1" && POSTGRES_RESERVED_TABLE_NAMES.has(table))) issues.push({ code: "DOTNET021", message: `Derived table '${table}' is reserved or exceeds 63 characters.`, path });
+      if (RESERVED_DB_CONTEXT_MEMBERS.has(feature)) issues.push({ code: "DOTNET021", message: `DbSet '${feature}' conflicts with a generated or inherited DbContext member used by generated code.`, path });
+      for (const [scope, value] of [["feature", feature.toLowerCase()], ["route", route], ["table", table]] as const) {
+        const key = `${scope}:${value}`;
+        const previous = derived.get(key);
+        if (previous !== undefined && previous.toLowerCase() !== entity.name.toLowerCase()) issues.push({ code: "DOTNET022", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path });
+        else derived.set(key, entity.name);
+      }
+    }
+
     for (const names of entities) {
       this.validateEntityName(names, entities, rootSegments, issues);
       this.validateIdentifiers(names.entity, issues);
@@ -314,7 +343,9 @@ export class DotNetModelValidator {
     }
 
     this.validateEntityNameTypeCollisions(entity.name, typeName, path, all, index, rootSegments, issues);
-    this.validateEntityNameAmbiguities(entity.name, typeName, path, issues);
+    if (entity.plural === undefined || isValidCSharpName(entity.plural)) {
+      this.validateEntityNameAmbiguities(entity.name, typeName, path, issues, entity.plural);
+    }
     this.validateEntityNameGeneratedTypes(entity.name, typeName, path, rootSegments, issues);
     this.validateEntityNameCaseCollision(entity.name, typeName, path, all, index, issues);
   }
@@ -344,7 +375,7 @@ export class DotNetModelValidator {
     }
 
     for (const other of all) {
-      if (other.index !== index && other.typeName !== undefined && toFeatureName(other.typeName) === typeName) {
+      if (other.index !== index && other.typeName !== undefined && (other.entity.plural === undefined || isValidCSharpName(other.entity.plural)) && toFeatureName(other.entity.name, other.entity.plural) === typeName) {
         issues.push(collision(typeName, `entity '${other.entity.name}'`));
       }
     }
@@ -355,8 +386,9 @@ export class DotNetModelValidator {
     typeName: string,
     path: string,
     issues: DotNetModelValidationIssue[],
+    plural?: string,
   ): void {
-    const featureName = toFeatureName(typeName);
+    const featureName = toFeatureName(entityName, plural);
     const featureImportedFrom = IMPLICIT_USING_TYPE_NAMES.get(featureName);
 
     if (featureImportedFrom !== undefined) {

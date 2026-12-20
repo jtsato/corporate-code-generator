@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class {{ className }} {
 {% for method in methods %}    @Test void shouldBuild{{ method.testSuffix }}EqualsPredicate() { assertNotNull({{ entityType }}PredicateBuilder.{{ method.methodName }}({{ method.fixture }})); }
-    @Test void shouldRejectNull{{ method.testSuffix }}() { assertViolation("{{ method.name }}", "common.querydsl.{{ entityType | lower }}.{{ method.name }}.required", () -> {{ entityType }}PredicateBuilder.{{ method.methodName }}(null)); }
+    @Test void shouldRejectNull{{ method.testSuffix }}() { assertViolation("{{ method.name }}", "common.querydsl.{{ entityName | lower }}.{{ method.name }}.required", () -> {{ entityType }}PredicateBuilder.{{ method.methodName }}(null)); }
 {% endfor %}
     private static void assertViolation(String name, String key, org.junit.jupiter.api.function.Executable executable) { var violation = assertThrows(ValidationException.class, executable).getFields().getFirst(); assertEquals(name, violation.name()); assertEquals(key, violation.messageKey()); }
 }

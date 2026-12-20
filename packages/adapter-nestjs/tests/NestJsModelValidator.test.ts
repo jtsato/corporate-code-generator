@@ -27,6 +27,15 @@ function issuesOf(model: ApplicationModel): readonly { code: string; message: st
 }
 
 describe("NestJsModelValidator", () => {
+  it("rejects schema 1.1 reserved derived table names", () => {
+    const base = application("example");
+    expect(issuesOf({ ...base, schemaVersion: "1.1", entities: [{ name: "Person", plural: "Select", attributes: [] }] })).toEqual(expect.arrayContaining([expect.objectContaining({ code: "NESTJS004", path: "entities[0].plural" })]));
+    expect(issuesOf({ ...base, entities: [{ name: "A", attributes: [] }] })).toEqual([]);
+  });
+  it("detects collisions after TypeScript naming", () => {
+    const base = application("example");
+    expect(issuesOf({ ...base, schemaVersion: "1.1", entities: [{ name: "Person", plural: "AB", attributes: [] }, { name: "Member", plural: "A_B", attributes: [] }] })).toEqual(expect.arrayContaining([expect.objectContaining({ code: "NESTJS005", path: "entities[1].plural" })]));
+  });
   it.each([
     "wallet-service", "nestjs-wallet-service", "a", "a1", "wallet_service", "a-b_c-d", "x".repeat(63),
   ])("should accept %s", (name) => {

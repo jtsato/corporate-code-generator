@@ -31,7 +31,7 @@ For measured profile versions, module selections, artifact counts, implemented r
 
 The product is a generator of application scaffolds, not a single Wallet application. It reads a declarative YAML application model, validates it, resolves a local Golden Path and template pack, builds a validated File Plan, and either previews or writes the generated artifacts.
 
-The application model supports applications, entities, primitive attributes (`string`, `boolean`, `int32`, `int64`, `decimal`, `uuid`, `date`, and `datetime`), identifiers, required values, attribute uniqueness, composite unique groups, and optional auditing fields. It can also express validated many-to-one relationships and explicit plurals, but generation rejects these until implemented. See [Current State](docs/project/CURRENT-STATE.md) for supported schema versions and [ADR-125](docs/adr/ADR-125-relationship-model-foundation.md) for the relationship boundary.
+The application model supports applications, entities, primitive attributes (`string`, `boolean`, `int32`, `int64`, `decimal`, `uuid`, `date`, and `datetime`), identifiers, required values, attribute uniqueness, composite unique groups, and optional auditing fields. It can also express validated many-to-one relationships and explicit plurals. Generation uses explicit plurals and rejects relationships until implemented. See [Current State](docs/project/CURRENT-STATE.md) for supported schema versions, [ADR-125](docs/adr/ADR-125-relationship-model-foundation.md) for the relationship boundary and [ADR-126](docs/adr/ADR-126-shared-plural-naming.md) for plural naming and migration.
 
 The CLI currently provides:
 

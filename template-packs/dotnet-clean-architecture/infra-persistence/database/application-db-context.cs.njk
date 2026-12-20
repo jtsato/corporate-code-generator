@@ -16,6 +16,7 @@ public sealed class {{ typeName }}(DbContextOptions<{{ typeName }}> options) : D
         base.OnModelCreating(modelBuilder);
 {% for entity in entities %}
         var {{ entity.typeName | lower }} = modelBuilder.Entity<{{ entity.typeName }}>();
+        {{ entity.typeName | lower }}.ToTable("{{ entity.tableName }}");
         {{ entity.typeName | lower }}.HasKey(value => value.{{ entity.identifier }});
         {{ entity.typeName | lower }}.Property(value => value.{{ entity.identifier }}).ValueGeneratedNever();
         {{ entity.typeName | lower }}.Property(value => value.DeletedAt).IsRequired(false);

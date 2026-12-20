@@ -144,7 +144,8 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
         return {
           typeName: entity.names.persistenceEntity,
           namespace: entity.namespaces.persistenceModels,
-          dbSetName: `${entity.typeName}s`,
+          dbSetName: entity.featureName,
+          tableName: entity.featureName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
           audited: entity.audited,
           identifier: entity.identifier.name,
           properties: entity.properties.map((property) => ({

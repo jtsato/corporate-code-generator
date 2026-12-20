@@ -81,7 +81,7 @@ export function createJavaHttpPatchTestModel(
 
   return {
     packageName: `${namespace}.http`, imports: imports.values(), className: `${entityType}HttpPatchTests`, activeProfile: "test",
-    endpointPath: toRestCollectionPath(entity.name), entityType: `${entityType}Entity`, persistenceEntityType: `${entityType}Entity`,
+    endpointPath: toRestCollectionPath(entity.name, entity.plural), entityType: `${entityType}Entity`, persistenceEntityType: `${entityType}Entity`,
     repositoryType: `${entityType}Repository`, repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
     identifierConstantName: fixtures[identifierIndex]!.constantName,
     missingIdentifierExpression: fixtureResolver.resolve(identifier.type, occurrences.get(identifier.type) ?? 1).javaExpression,

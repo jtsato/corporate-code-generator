@@ -89,7 +89,7 @@ export function createJavaPersistenceProviderTestModel(
     entityType,
     persistenceEntityType: `${entityType}Entity`,
     domainVariableName: toJavaFieldName(entityType),
-    tableName: toJavaDatabaseTableName(entity.name),
+    tableName: toJavaDatabaseTableName(entity.name, entity.plural),
     activeScope: "ACTIVE",
     deletionScopeColumn: "deletion_scope",
     seededColumns,

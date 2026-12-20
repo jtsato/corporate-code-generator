@@ -12,7 +12,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
 
 describe("Java multi-module Maven reactor smoke test", () => {
-  it("runs the complete Maven reactor test suite without a feature filter when Maven is available", async ({ skip }) => {
+  for (const model of ["examples/wallet-service/model.yaml", "tests/fixtures/java-acronym-string-model.json"]) {
+  it(`runs the complete Maven reactor for ${model} when Maven is available`, async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
     const maven = await detectMaven(repoRoot);
     if (!maven.available) {
@@ -22,8 +23,9 @@ describe("Java multi-module Maven reactor smoke test", () => {
     }
     const outputRoot = await mkdtemp(join(tmpdir(), "ccg-multimodule-maven-reactor-smoke-"));
     try {
-      await execFileAsync(process.execPath, [cliEntryPoint, "generate", "examples/wallet-service/model.yaml", "--profile", "java-spring-clean-multimodule", "--output", outputRoot], { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 });
+      await execFileAsync(process.execPath, [cliEntryPoint, "generate", model, "--profile", "java-spring-clean-multimodule", "--output", outputRoot], { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 });
       await testWithMaven(outputRoot);
     } finally { await rm(outputRoot, { recursive: true, force: true }); }
   }, 300_000);
+  }
 });

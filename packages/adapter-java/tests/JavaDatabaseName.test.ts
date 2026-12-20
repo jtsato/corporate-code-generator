@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { toJavaDatabaseColumnName, toJavaDatabaseTableName, toJavaDatabaseUniqueConstraintName } from "../src/index.js";
 
 describe("Java database names", () => {
-  it("converts Java type names to singular snake case table names", () => {
-    expect(toJavaDatabaseTableName("Wallet")).toBe("wallet");
-    expect(toJavaDatabaseTableName("OrderItem")).toBe("order_item");
+  it("converts Java type names to plural snake case table names", () => {
+    expect(toJavaDatabaseTableName("Wallet")).toBe("wallets");
+    expect(toJavaDatabaseTableName("OrderItem")).toBe("order_items");
   });
 
   it("converts simple Java property names to snake case column names", () => {
