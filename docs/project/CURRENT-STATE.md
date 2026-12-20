@@ -159,7 +159,7 @@ The root `package.json` declares 55 scripts:
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
 - 45 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 476 templates in 4 packs, including 169 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 473 templates in 4 packs, including 169 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
