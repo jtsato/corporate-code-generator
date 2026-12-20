@@ -24,4 +24,9 @@ public interface {{ interfaceName }} {
     void {{ deleteMethodName }}({{ identifierType }} {{ deleteParameterName }});
 
     void {{ restoreMethodName }}({{ identifierType }} {{ deleteParameterName }});
+{%- if relationshipCommands %}
+    {{ entityType }} createWithRelationships({{ relationshipCommands.createCommandType }} command);
+    {{ entityType }} updateWithRelationships({{ relationshipCommands.updateCommandType }} command);
+    {{ entityType }} patchWithRelationships({{ relationshipCommands.patchCommandType }} command);
+{% endif %}
 }

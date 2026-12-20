@@ -12,13 +12,26 @@ describe("Java relationship naming plan", () => {
   it("plans simple and qualified routes and distinct FK names", () => {
     const single = planJavaRelationshipNames(model({ name: "Order", attributes: [id], relationships: [relation("customer")] }));
     expect(single.issues).toEqual([]);
-    expect(single.relationships).toEqual([{ entityIndex: 0, relationshipIndex: 0, property: "customer", commandProperty: "customerId", column: "customer_id", foreignKey: "fk_orders_customer_id", route: "/customers/{id}/orders" }]);
+    expect(single.relationships).toEqual([{ entityIndex: 0, relationshipIndex: 0, property: "customer", commandProperty: "customerId", column: "customer_id", foreignKey: "fk_orders_customer_id", route: "/customers/{id}/orders", targetEntityName: "Customer", targetType: "Customer", targetPackageSegment: "customer", identifierType: "UUID", identifierPrimitiveType: "uuid", identifierImport: "java.util.UUID", identifierName: "id", required: false }]);
     const multiple = planJavaRelationshipNames(model({ name: "Order", attributes: [id], relationships: [relation("billingCustomer"), relation("shippingCustomer")] }));
     expect(multiple.issues).toEqual([]);
     expect(multiple.relationships.map((item) => [item.column, item.route])).toEqual([
       ["billing_customer_id", "/customers/{id}/relationships/billing-customer/orders"],
       ["shipping_customer_id", "/customers/{id}/relationships/shipping-customer/orders"],
     ]);
+  });
+  it.each([[[]], [[id, { name: "otherId", type: "uuid" as const, identifier: true }]]])("rejects target with %s invalid identifiers", (attributes) => {
+    const target: Entity = { name: "Customer", attributes };
+    const application = model({ name: "Order", attributes: [id], relationships: [{ ...relation("customer"), target }] });
+    const result = planJavaRelationshipNames(application);
+    expect(result.issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: "JAVA012", path: "entities[0].relationships[0].target" })]));
+    expect(result.relationships).toEqual([]);
+  });
+  it("derives the command identifier type from the resolved target", () => {
+    const target: Entity = { name: "Customer", attributes: [{ name: "code", type: "int64", identifier: true }] };
+    const result = planJavaRelationshipNames(model({ name: "Order", attributes: [id], relationships: [{ ...relation("customer"), target, required: true }] }));
+    expect(result.issues).toEqual([]);
+    expect(result.relationships[0]).toMatchObject({ targetType: "Customer", identifierName: "code", identifierType: "Long", required: true });
   });
   it("rejects attribute and FK normalization collisions and reports exact paths", () => {
     const result = planJavaRelationshipNames(model({ name: "Order", attributes: [id, { name: "customerId", type: "uuid" }], relationships: [relation("customer")] }));

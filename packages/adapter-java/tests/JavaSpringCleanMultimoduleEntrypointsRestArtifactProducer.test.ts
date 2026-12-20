@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { primitiveTypes, type GenerationRequest, type PrimitiveType } from "@corporate-code-generator/core";
+import { primitiveTypes, type Entity, type GenerationRequest, type PrimitiveType } from "@corporate-code-generator/core";
 import { JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer } from "../src/index.js";
 
 function buildRequest(overrides?: Partial<GenerationRequest>): GenerationRequest {
@@ -314,6 +314,113 @@ describe("JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer", () => {
         expect.objectContaining({ name: "deletedAt" }),
       ]),
       factoryArguments: expect.arrayContaining(["walletTombstone.getCreatedAt()", "walletTombstone.getUpdatedAt()", "walletTombstone.getDeletedAt()"]),
+    });
+  });
+
+  it("adapts REST responses, requests and controller tests to relationships", () => {
+    const customer: Entity = {
+      name: "Customer",
+      attributes: [
+        { name: "id", type: "int64", required: true, identifier: true },
+        { name: "name", type: "string", required: true },
+      ],
+    };
+    const order: Entity = {
+      name: "Order",
+      attributes: [
+        { name: "id", type: "uuid", required: true, identifier: true },
+        { name: "status", type: "string", required: false, identifier: false },
+      ],
+      relationships: [
+        { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+        { name: "referrer", target: customer, cardinality: "many-to-one", required: false, onDelete: "restrict" },
+      ],
+    };
+    const producer = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer();
+    const artifacts = producer.produce(buildRequest({
+      application: {
+        schemaVersion: "1.1",
+        name: "order-service",
+        namespace: "io.github.jtsato.orderservice",
+        entities: [order, customer],
+      },
+    }));
+    const find = (templateId: string) => artifacts.find((artifact) => artifact.templateId === templateId && artifact.outputVariables?.domainName === "order");
+
+    expect(find("entrypoints-rest-response")?.model).toMatchObject({
+      components: [
+        { name: "id", type: "UUID" },
+        { name: "status", type: "String" },
+        { name: "customerId", type: "Long" },
+        { name: "referrerId", type: "Long" },
+      ],
+      factoryArguments: [
+        "order.getId()",
+        "order.getStatus()",
+        "order.getCustomer() == null ? null : order.getCustomer().getId()",
+        "order.getReferrer() == null ? null : order.getReferrer().getId()",
+      ],
+    });
+    expect(find("entrypoints-rest-tombstone-response")?.model).toMatchObject({
+      components: [
+        { name: "id", type: "UUID" },
+        { name: "status", type: "String" },
+        expect.objectContaining({ name: "deletedAt" }),
+      ],
+    });
+
+    expect(find("entrypoints-rest-domain-create-request")?.model).toMatchObject({
+      components: [
+        { name: "id", type: "UUID" },
+        { name: "status", type: "String" },
+        { name: "customerId", type: "Long" },
+        { name: "referrerId", type: "Long" },
+      ],
+      commandArguments: ["id", "status", "customerId", "referrerId"],
+      imports: expect.arrayContaining(["java.util.UUID"]),
+    });
+    expect(find("entrypoints-rest-domain-update-request")?.model).toMatchObject({
+      components: [
+        { name: "status", type: "String" },
+        { name: "customerId", type: "Long" },
+        { name: "referrerId", type: "Long" },
+      ],
+      commandArguments: ["id", "status", "customerId", "referrerId"],
+      imports: expect.arrayContaining(["java.util.UUID"]),
+    });
+    expect(find("entrypoints-rest-domain-patch-request")?.model).toMatchObject({
+      components: [
+        { name: "status", type: "String", accessorName: "getStatus", setterName: "setStatus" },
+        { name: "customerId", type: "Long", accessorName: "getCustomerId", setterName: "setCustomerId" },
+        { name: "referrerId", type: "Long", accessorName: "getReferrerId", setterName: "setReferrerId" },
+      ],
+      commandArguments: ["id", "status", "statusProvided", "customerId", "customerIdProvided", "referrerId", "referrerIdProvided"],
+    });
+    expect(find("entrypoints-rest-controller-test")?.model).toMatchObject({
+      relationshipFields: [
+        {
+          constantName: "ORDER_CUSTOMER_ID",
+          type: "Long",
+          javaExpression: "43L",
+          jsonName: "customerId",
+          jsonLiteral: "43",
+        },
+        {
+          constantName: "ORDER_REFERRER_ID",
+          type: "Long",
+          javaExpression: "44L",
+          jsonName: "referrerId",
+          jsonLiteral: "44",
+        },
+      ],
+      entityConstructorArguments: [
+        "ORDER_ID",
+        "ORDER_STATUS",
+        'new Customer(43L, "sample-2")',
+        'new Customer(44L, "sample-2")',
+      ],
+      hasDistinctTombstoneExpectedBody: true,
+      hasOptionalRelationshipPatchScenarios: true,
     });
   });
 

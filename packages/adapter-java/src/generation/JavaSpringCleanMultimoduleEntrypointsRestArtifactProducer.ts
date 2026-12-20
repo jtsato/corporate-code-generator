@@ -17,6 +17,10 @@ import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
 import { createJavaRestControllerTestModel } from "../transformers/createJavaRestControllerTestModel.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
+import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
+import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
+import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
+import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
 
 /**
  * Mirrors the field/operator combinations hard-coded by the
@@ -32,13 +36,23 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
   public readonly profileId = "java-spring-clean-multimodule";
   public readonly moduleId = "entrypoints-rest";
 
-  public constructor(private readonly typeResolver: JavaTypeResolver = new JavaTypeResolver()) {}
+  public constructor(
+    private readonly typeResolver: JavaTypeResolver = new JavaTypeResolver(),
+    private readonly fixtureResolver: JavaTestFixtureValueResolver = new JavaTestFixtureValueResolver(),
+  ) {}
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
     validateJavaApplication(request.application, true);
     const namespace = request.application.namespace;
     if (namespace === undefined) throw new Error("REST generation requires an application namespace.");
-    const entityArtifacts = request.application.entities.flatMap((entity) => {
+    const relationshipPlan = planJavaRelationshipNames(request.application);
+    const entityArtifacts = request.application.entities.flatMap((entity, index) => {
+      const relationships = createJavaRelationshipCoreRestModels(
+        relationshipPlan.relationships.filter((relationship) => relationship.entityIndex === index),
+        request.application,
+        namespace,
+        this.fixtureResolver,
+      );
       const domainName = toJavaPackageSegment(entity.name);
       const packageName = `${namespace}.entrypoint.rest.domains.${domainName}`;
       const entityType = toJavaTypeName(entity.name);
@@ -246,23 +260,23 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
           { name: "updatedAt", type: "LocalDateTime", description: `${entityType} updatedAt.` },
         );
       }
+      const activeComponents = [...components, ...relationships.map((relationship) => {
+        responseImports.add(relationship.identifierField.import);
+        return { name: relationship.identifierField.name, type: relationship.identifierField.type, description: `${entityType} ${relationship.identifierField.name}.` };
+      })];
       const response: JavaFactoryRestResponseTemplateModel = {
         packageName,
         imports: responseImports.values(),
         recordName: responseName,
-        components,
+        components: activeComponents,
         factoryMethodName: "from",
         factoryParameterType: entityType,
         factoryParameterName: toJavaFieldName(entityType),
-        factoryArguments: entity.audited === true
-          ? [
-              ...entity.attributes.map((attribute) => `${toJavaFieldName(entityType)}.get${attribute.name[0]?.toUpperCase() ?? ""}${attribute.name.slice(1)}()`),
-              `${toJavaFieldName(entityType)}.getCreatedAt()`,
-              `${toJavaFieldName(entityType)}.getUpdatedAt()`,
-            ]
-          : entity.attributes.map((attribute) =>
-              `${toJavaFieldName(entityType)}.get${attribute.name[0]?.toUpperCase() ?? ""}${attribute.name.slice(1)}()`,
-            ),
+        factoryArguments: [
+          ...entity.attributes.map((attribute) => `${toJavaFieldName(entityType)}.get${attribute.name[0]?.toUpperCase() ?? ""}${attribute.name.slice(1)}()`),
+          ...(entity.audited === true ? [`${toJavaFieldName(entityType)}.getCreatedAt()`, `${toJavaFieldName(entityType)}.getUpdatedAt()`] : []),
+          ...relationships.map((relationship) => relationship.responseExpression.replaceAll("entity.", `${toJavaFieldName(entityType)}.`)),
+        ],
       };
       const tombstoneResponseImports = new JavaImportCollector();
       tombstoneResponseImports.add(`${namespace}.core.domains.${domainName}.model.${entityType}Tombstone`);
@@ -298,23 +312,23 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         { templateId: "entrypoints-rest-response", model: response, outputVariables: { ...variables, className: responseName } },
         {
           templateId: "entrypoints-rest-domain-create-request",
-          model: createRequestModel(entity.attributes, namespace, domainName, entityType, this.typeResolver),
+          model: createRequestModel(entity.attributes, namespace, domainName, entityType, this.typeResolver, relationships),
           outputVariables: { ...variables, domainName, className: createRequestType },
         },
         {
           templateId: "entrypoints-rest-domain-update-request",
-          model: createUpdateRequestModel(entity.attributes, identifier, namespace, domainName, entityType, this.typeResolver),
+          model: createUpdateRequestModel(entity.attributes, identifier, namespace, domainName, entityType, this.typeResolver, relationships),
           outputVariables: { ...variables, domainName, className: updateRequestType },
         },
         {
           templateId: "entrypoints-rest-domain-patch-request",
-          model: createPatchRequestModel(entity.attributes, identifier, namespace, domainName, entityType, this.typeResolver),
+          model: createPatchRequestModel(entity.attributes, identifier, namespace, domainName, entityType, this.typeResolver, relationships),
           outputVariables: { ...variables, domainName, className: patchRequestType },
         },
         { templateId: "entrypoints-rest-tombstone-response", model: tombstoneResponse, outputVariables: { ...variables, className: tombstoneResponseName } },
         {
           templateId: "entrypoints-rest-controller-test",
-          model: createJavaRestControllerTestModel(entity, namespace, this.typeResolver),
+          model: createJavaRestControllerTestModel(entity, namespace, this.typeResolver, this.fixtureResolver, relationships),
           outputVariables: { ...variables, className: `${entityType}ControllerTests` },
         },
       ];
@@ -385,6 +399,7 @@ function createRequestModel(
   domainName: string,
   entityType: string,
   typeResolver: JavaTypeResolver,
+  relationships: readonly JavaRelationshipCoreRestModel[],
 ): JavaCreateRestRequestTemplateModel {
   const commandType = `Create${entityType}Command`;
   const imports = new JavaImportCollector();
@@ -394,6 +409,10 @@ function createRequestModel(
     imports.add(type.import);
     return { name: attribute.name, type: type.name };
   });
+  for (const relationship of relationships) {
+    imports.add(relationship.identifierField.import);
+    components.push({ name: relationship.identifierField.name, type: relationship.identifierField.type });
+  }
   return {
     packageName: `${namespace}.entrypoint.rest.domains.${domainName}.request`,
     imports: imports.values(),
@@ -401,7 +420,7 @@ function createRequestModel(
     components,
     commandType,
     commandPackageName: `${namespace}.core.domains.${domainName}.usecase.create`,
-    commandArguments: attributes.map((attribute) => attribute.name),
+    commandArguments: components.map((component) => component.name),
   };
 }
 
@@ -412,6 +431,7 @@ function createUpdateRequestModel(
   domainName: string,
   entityType: string,
   typeResolver: JavaTypeResolver,
+  relationships: readonly JavaRelationshipCoreRestModel[],
 ): JavaUpdateRestRequestTemplateModel {
   const commandType = `Update${entityType}Command`;
   const imports = new JavaImportCollector();
@@ -423,6 +443,10 @@ function createUpdateRequestModel(
       imports.add(type.import);
       return { name: attribute.name, type: type.name };
     });
+  for (const relationship of relationships) {
+    imports.add(relationship.identifierField.import);
+    components.push({ name: relationship.identifierField.name, type: relationship.identifierField.type });
+  }
   const identifierType = typeResolver.resolve(identifier.type);
   imports.add(identifierType.import);
   return {
@@ -445,6 +469,7 @@ function createPatchRequestModel(
   domainName: string,
   entityType: string,
   typeResolver: JavaTypeResolver,
+  relationships: readonly JavaRelationshipCoreRestModel[],
 ): JavaPatchRestRequestTemplateModel {
   const commandType = `Patch${entityType}Command`;
   const imports = new JavaImportCollector();
@@ -456,6 +481,11 @@ function createPatchRequestModel(
       imports.add(type.import);
       return { name: attribute.name, type: type.name, accessorName: `get${toJavaTypeName(attribute.name)}`, setterName: `set${toJavaTypeName(attribute.name)}` };
     });
+  for (const relationship of relationships) {
+    const { name, type } = relationship.identifierField;
+    imports.add(relationship.identifierField.import);
+    components.push({ name, type, accessorName: `get${toJavaTypeName(name)}`, setterName: `set${toJavaTypeName(name)}` });
+  }
   const identifierType = typeResolver.resolve(identifier.type);
   imports.add(identifierType.import);
   return {

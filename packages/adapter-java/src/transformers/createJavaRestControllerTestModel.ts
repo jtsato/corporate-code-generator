@@ -1,7 +1,12 @@
 import type { Entity } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
-import type { JavaRestControllerTestTemplateModel } from "../model/JavaRestControllerTestTemplateModel.js";
+import type {
+  JavaRestControllerTestFieldTemplateModel,
+  JavaRestControllerTestRelationshipPatchScenario,
+  JavaRestControllerTestRelationshipTemplateModel,
+  JavaRestControllerTestTemplateModel,
+} from "../model/JavaRestControllerTestTemplateModel.js";
 import { toJavaConstantName } from "../naming/JavaConstantName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
@@ -9,12 +14,26 @@ import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
+import type { JavaRelationshipCoreRestModel } from "./createJavaRelationshipCoreRestModels.js";
+
+const AUDITED_CREATED_AT_EXPRESSION = 'LocalDateTime.parse("2026-01-15T10:30:00")';
+const AUDITED_UPDATED_AT_EXPRESSION = 'LocalDateTime.parse("2026-01-15T10:31:00")';
+const AUDITED_CREATED_AT_JSON = '"2026-01-15T10:30:00"';
+const AUDITED_UPDATED_AT_JSON = '"2026-01-15T10:31:00"';
+const DELETED_AT_JSON = '"2026-01-20T08:00:00Z"';
+
+function javaJsonBody(entries: readonly { readonly name: string; readonly jsonLiteral: string }[]): string {
+  return `{${entries
+    .map((entry) => `\\"${entry.name}\\":${entry.jsonLiteral.replaceAll('"', String.raw`\"`)}`)
+    .join(",")}}`;
+}
 
 export function createJavaRestControllerTestModel(
   entity: Entity,
   namespace: string,
   typeResolver: JavaTypeResolver = new JavaTypeResolver(),
   fixtureResolver: JavaTestFixtureValueResolver = new JavaTestFixtureValueResolver(),
+  relationships: readonly JavaRelationshipCoreRestModel[] = [],
 ): JavaRestControllerTestTemplateModel {
   const domainName = toJavaPackageSegment(entity.name);
   const entityType = toJavaTypeName(entity.name);
@@ -61,7 +80,7 @@ export function createJavaRestControllerTestModel(
   imports.add(`${namespace}.core.domains.${domainName}.usecase.restore.Restore${entityType}Command`);
 
   const occurrenceCounts = new Map<string, number>();
-  const fields = entity.attributes.map((attribute) => {
+  const fields: JavaRestControllerTestFieldTemplateModel[] = entity.attributes.map((attribute) => {
     const occurrenceIndex = occurrenceCounts.get(attribute.type) ?? 0;
     occurrenceCounts.set(attribute.type, occurrenceIndex + 1);
     const javaType = typeResolver.resolve(attribute.type);
@@ -76,18 +95,101 @@ export function createJavaRestControllerTestModel(
     };
   });
 
-  const identifierIndex = entity.attributes.indexOf(identifier);
-  const entityConstructorArguments = fields.map((field) => field.constantName);
-  if (entity.audited === true) {
-    imports.add("java.time.OffsetDateTime");
-    entityConstructorArguments.push('OffsetDateTime.parse("2026-01-15T10:30:00Z")', 'OffsetDateTime.parse("2026-01-15T10:31:00Z")');
-  }
+  const relationshipFields: JavaRestControllerTestRelationshipTemplateModel[] = relationships.map((relationship) => {
+    imports.add(relationship.identifierField.import);
+    for (const importPath of relationship.domainFixtureImports) imports.add(importPath);
+    return {
+      constantName: toJavaConstantName(`${entity.name}_${relationship.identifierField.name}`),
+      type: relationship.identifierField.type,
+      javaExpression: relationship.identifierFixtureExpression,
+      jsonName: relationship.identifierField.name,
+      jsonLiteral: relationship.identifierFixtureJsonLiteral,
+      domainConstructorArgument: relationship.domainFixtureExpression,
+      required: relationship.required,
+    };
+  });
 
-  const body = (values: readonly string[]): string => `{${entity.attributes
-    .map((attribute, index) => String.raw`\"${attribute.name}\":${values[index]}`)
-    .join(",")}}`;
-  const allValues = fields.map((field) => field.jsonLiteral.replaceAll('"', String.raw`\"`));
-  const nonIdentifierOnly = allValues.map((value, index) => index === identifierIndex ? undefined : value);
+  const identifierIndex = entity.attributes.indexOf(identifier);
+  const identifierConstantName = fields[identifierIndex]!.constantName;
+  const audited = entity.audited === true;
+  if (audited) imports.add("java.time.LocalDateTime");
+  const entityConstructorArguments = [
+    ...fields.map((field) => field.constantName),
+    ...(audited ? [AUDITED_CREATED_AT_EXPRESSION, AUDITED_UPDATED_AT_EXPRESSION] : []),
+    ...relationshipFields.map((field) => field.domainConstructorArgument),
+  ];
+  const tombstoneConstructorArguments = [
+    ...fields.map((field) => field.constantName),
+    ...(audited ? [AUDITED_CREATED_AT_EXPRESSION, AUDITED_UPDATED_AT_EXPRESSION] : []),
+    "DELETED_AT",
+  ];
+
+  const attributeEntries = entity.attributes.map((attribute, index) => ({ name: attribute.name, jsonLiteral: fields[index]!.jsonLiteral }));
+  const relationshipEntries = relationshipFields.map((field) => ({ name: field.jsonName, jsonLiteral: field.jsonLiteral }));
+  const auditedEntries = audited
+    ? [
+        { name: "createdAt", jsonLiteral: AUDITED_CREATED_AT_JSON },
+        { name: "updatedAt", jsonLiteral: AUDITED_UPDATED_AT_JSON },
+      ]
+    : [];
+  const createRequestBody = javaJsonBody([...attributeEntries, ...relationshipEntries]);
+  const updateRequestBody = javaJsonBody([...attributeEntries, ...relationshipEntries]);
+  const patchAttributeEntries = attributeEntries.filter((_, index) => index !== identifierIndex);
+  const patchRequestBody = javaJsonBody([...patchAttributeEntries, ...relationshipEntries]);
+  const expectedBody = javaJsonBody([...attributeEntries, ...auditedEntries, ...relationshipEntries]);
+  const tombstoneExpectedBody = javaJsonBody([
+    ...attributeEntries,
+    ...auditedEntries,
+    { name: "deletedAt", jsonLiteral: DELETED_AT_JSON },
+  ]);
+
+  const nonIdentifierFields = entity.attributes
+    .map((attribute, index) => ({ attribute, field: fields[index]! }))
+    .filter(({ attribute }) => !attribute.identifier);
+  const patchCommandPrefix = [
+    identifierConstantName,
+    ...nonIdentifierFields.flatMap(({ field }) => [field.constantName, "true"]),
+  ];
+  const relationshipCommandArguments = (target: JavaRestControllerTestRelationshipTemplateModel | undefined, identifierExpression: string | undefined, provided: "true" | "false") =>
+    relationshipFields.flatMap((field) => field === target
+      ? [identifierExpression ?? "null", provided]
+      : [field.constantName, "true"]);
+  const nonIdentifierAttributeEntries = attributeEntries.filter((_, index) => index !== identifierIndex);
+
+  const optionalRelationshipPatchScenarios: JavaRestControllerTestRelationshipPatchScenario[] = relationships
+    .map((relationship, index) => ({ relationship, field: relationshipFields[index]! }))
+    .filter(({ relationship }) => !relationship.required)
+    .map(({ relationship, field }) => {
+      const otherRelationshipEntries = relationshipFields
+        .filter((candidate) => candidate !== field)
+        .map((candidate) => ({ name: candidate.jsonName, jsonLiteral: candidate.jsonLiteral }));
+      const hasOtherPatchField = nonIdentifierAttributeEntries.length > 0 || otherRelationshipEntries.length > 0;
+      const relationshipEntriesWith = (targetLiteral: string | undefined) => relationshipFields.flatMap((candidate) => {
+        if (candidate !== field) return [{ name: candidate.jsonName, jsonLiteral: candidate.jsonLiteral }];
+        return targetLiteral === undefined ? [] : [{ name: field.jsonName, jsonLiteral: targetLiteral }];
+      });
+      const testMethodSuffix = toJavaTypeName(relationship.identifierField.name);
+      return {
+        testMethodSuffix,
+        ...(hasOtherPatchField ? {
+          absentBody: javaJsonBody([...nonIdentifierAttributeEntries, ...relationshipEntriesWith(undefined)]),
+          absentCommandArguments: [
+            ...patchCommandPrefix,
+            ...relationshipCommandArguments(field, undefined, "false"),
+          ],
+        } : {}),
+        nullBody: javaJsonBody([...nonIdentifierAttributeEntries, ...relationshipEntriesWith("null")]),
+        nullCommandArguments: [
+          ...patchCommandPrefix,
+          ...relationshipCommandArguments(field, "null", "true"),
+        ],
+        suppliedBody: javaJsonBody([...nonIdentifierAttributeEntries, ...relationshipEntriesWith(field.jsonLiteral)]),
+        suppliedCommandArguments: [
+          ...patchCommandPrefix,
+          ...relationshipCommandArguments(field, field.constantName, "true"),
+        ],
+      };
+    });
 
   return {
     packageName: `${namespace}.entrypoint.rest.domains.${domainName}`,
@@ -101,22 +203,26 @@ export function createJavaRestControllerTestModel(
     tombstoneResponseType: `${entityType}TombstoneResponse`,
     collectionPath: toRestCollectionPath(entity.name, entity.plural),
     identifierJsonName: identifier.name,
-    identifierConstantName: fields[identifierIndex]!.constantName,
+    identifierConstantName,
     useCases,
     fields,
+    relationshipFields,
     entityConstructorArguments,
-    tombstoneConstructorArguments: [...fields.map((field) => field.constantName), "DELETED_AT"],
-    createCommandArguments: fields.map((field) => field.constantName),
-    updateCommandArguments: fields.map((field) => field.constantName),
+    tombstoneConstructorArguments,
+    createCommandArguments: [...fields.map((field) => field.constantName), ...relationshipFields.map((field) => field.constantName)],
+    updateCommandArguments: [...fields.map((field) => field.constantName), ...relationshipFields.map((field) => field.constantName)],
     patchCommandArguments: [
-      fields[identifierIndex]!.constantName,
-      ...fields.flatMap((field, index) => index === identifierIndex ? [] : [field.constantName, "true"]),
+      ...patchCommandPrefix,
+      ...relationshipFields.flatMap((field) => [field.constantName, "true"]),
     ],
-    createRequestBody: body(allValues),
-    updateRequestBody: body(allValues),
-    patchRequestBody: `{${entity.attributes
-      .map((attribute, index) => nonIdentifierOnly[index] === undefined ? undefined : String.raw`\"${attribute.name}\":${nonIdentifierOnly[index]}`)
-      .filter((entry) => entry !== undefined)
-      .join(",")}}`,
+    createRequestBody,
+    createRequestMatchesExpectedBody: createRequestBody === expectedBody,
+    updateRequestBody,
+    patchRequestBody,
+    expectedBody,
+    tombstoneExpectedBody,
+    hasDistinctTombstoneExpectedBody: relationships.length > 0,
+    optionalRelationshipPatchScenarios,
+    hasOptionalRelationshipPatchScenarios: optionalRelationshipPatchScenarios.length > 0,
   };
 }

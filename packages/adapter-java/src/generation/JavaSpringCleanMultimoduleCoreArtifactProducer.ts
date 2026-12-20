@@ -5,6 +5,7 @@ import type {
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
+import type { ApplicationModel } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaCreateCommandTemplateModel } from "../model/JavaCreateCommandTemplateModel.js";
@@ -34,6 +35,9 @@ import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { createJavaEntityTemplateModel } from "../transformers/createJavaEntityTemplateModel.js";
+import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
+import { planJavaRelationshipNames, type JavaRelationshipName } from "../validation/JavaRelationshipNamingPlan.js";
+import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
 function optionally<T extends object>(condition: boolean, properties: T): Partial<T> {
@@ -113,7 +117,21 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       throw new Error("Java generation requires an application namespace.");
     }
 
-    const entityArtifacts = request.application.entities.flatMap((entity) => this.entityArtifacts(entity, namespace));
+    const relationshipPlan = planJavaRelationshipNames(request.application);
+    const relationshipModels = request.application.entities.map((_, index) =>
+      createJavaRelationshipCoreRestModels(
+        relationshipPlan.relationships.filter((relationship) => relationship.entityIndex === index),
+        request.application,
+        namespace,
+        this.fixtureResolver,
+      ));
+    const entityArtifacts = request.application.entities.flatMap((entity, index) => this.entityArtifacts(
+      entity,
+      namespace,
+      relationshipModels[index]!,
+      request.application,
+      relationshipPlan.relationships,
+    ));
     const packageName = `${namespace}.core.common.exception`;
     const pagingPackageName = `${namespace}.core.common.paging`;
     const filterPackageName = `${namespace}.core.common.filter`;
@@ -132,9 +150,13 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         { templateId: "core-get-local-date-time-impl", model: { packageName: timePackageName }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), className: "GetLocalDateTimeImpl" } },
       ] : []),
       ...["SortDirection", "SortOrder", "PageRequest", "PageResult"].map((className) => ({ templateId: `core-${className.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}`, model: { packageName: pagingPackageName, exceptionPackage: packageName, className }, outputVariables: { ...pagingVariables, className } })),
-      ...request.application.entities.filter((entity) => entity.attributes.some((attribute) => attribute.required)).map((entity) => {
+      ...request.application.entities.flatMap((entity, entityIndex) => {
+        const entityRelationships = relationshipPlan.relationships.filter((relationship) => relationship.entityIndex === entityIndex);
+        if (!entity.attributes.some((attribute) => attribute.required) && !entityRelationships.some((relationship) => relationship.required)) {
+          return [];
+        }
         const domainName = toJavaPackageSegment(entity.name);
-        return {
+        return [{
           templateId: "core-domain-validation-test",
           model: {
             packageName: `${namespace}.core.domains.${domainName}.model`,
@@ -143,14 +165,14 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
             entityType: toJavaTypeName(entity.name),
             // The rejects-missing-required-fields test invokes the constructor with every argument set to
             // the literal `null` (see validation-test.java.njk), so only the argument COUNT matters here —
-            // audited entities' constructors gain two trailing createdAt/updatedAt parameters. A neutral,
-            // uniformly-typed placeholder (rather than mixing Attribute objects with Java-expression strings)
-            // keeps this array's element type consistent and avoids implying the values are ever read.
-            nullArguments: Array.from({ length: entity.attributes.length + (entity.audited === true ? 2 : 0) }, () => null),
-            requiredFieldNames: entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name).sort((left, right) => left.localeCompare(right)),
+            // audited entities' constructors gain two trailing createdAt/updatedAt parameters before
+            // relationship parameters. A neutral, uniformly-typed placeholder (rather than mixing Attribute
+            // objects with Java-expression strings) keeps this array's element type consistent.
+            nullArguments: Array.from({ length: entity.attributes.length + (entity.audited === true ? 2 : 0) + entityRelationships.length }, () => null),
+            requiredFieldNames: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name), ...entityRelationships.filter((relationship) => relationship.required).map((relationship) => relationship.property)].sort((left, right) => left < right ? -1 : left > right ? 1 : 0),
           },
           outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${toJavaTypeName(entity.name)}ValidationTests` },
-        };
+        }];
       }),
       ...["SortOrder", "PageRequest", "PageResult"].map((typeName) => ({ templateId: `core-${typeName.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}-test`, model: { packageName: pagingPackageName, exceptionPackage: packageName, className: `${typeName}Tests`, typeName }, outputVariables: { ...pagingVariables, className: `${typeName}Tests` } })),
       ...["FilterOperator", "FilterCondition", "FilterGroupOperator", "FilterGroup", "FilterExpression"].map((className) => ({ templateId: `core-${className.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}`, model: { packageName: filterPackageName, exceptionPackage: packageName, className }, outputVariables: { ...pagingVariables, className } })),
@@ -158,7 +180,13 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     ];
   }
 
-  private entityArtifacts(entity: Entity, namespace: string): readonly TemplateInvocation[] {
+  private entityArtifacts(
+    entity: Entity,
+    namespace: string,
+    relationships: readonly JavaRelationshipCoreRestModel[],
+    application: ApplicationModel,
+    allRelationships: readonly JavaRelationshipName[],
+  ): readonly TemplateInvocation[] {
     const domainName = toJavaPackageSegment(entity.name);
     const entityType = toJavaTypeName(entity.name);
     const gatewayType = `${entityType}Gateway`;
@@ -201,6 +229,13 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     }
     const identifier = identifiers[0]!;
     const identifierType = this.typeResolver.resolve(identifier.type);
+    const relationshipGatewayStubs = relationships.length > 0 ? {
+      relationshipFakeMethods: [
+        { commandType: createCommandType, methodName: "createWithRelationships" },
+        { commandType: updateCommandType, methodName: "updateWithRelationships" },
+        { commandType: patchCommandType, methodName: "patchWithRelationships" },
+      ],
+    } : {};
     const entityImports = new JavaImportCollector();
     entityImports.add(`${domainPackage}.model.${entityType}`);
     entityImports.add("java.util.List");
@@ -212,6 +247,11 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     gatewayImports.add(`${domainPackage}.model.${entityType}Tombstone`);
     gatewayImports.add(identifierType.import);
     gatewayImports.add("java.util.List");
+    if (relationships.length > 0) {
+      gatewayImports.add(`${domainPackage}.usecase.create.${createCommandType}`);
+      gatewayImports.add(`${domainPackage}.usecase.update.${updateCommandType}`);
+      gatewayImports.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
+    }
     const pageUseCaseImports = new JavaImportCollector();
     pageUseCaseImports.add(`${pagingPackage}.PageRequest`);
     pageUseCaseImports.add(`${pagingPackage}.PageResult`);
@@ -458,6 +498,51 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         ...required,
       };
     });
+    for (const relationship of relationships) {
+      const field = relationship.identifierField;
+      createCommandImports.add(field.import);
+      updateCommandImports.add(field.import);
+      patchCommandImports.add(field.import);
+      createInteractorImports.add(field.import);
+      updateInteractorImports.add(field.import);
+      patchInteractorImports.add(field.import);
+      createInteractorTestImports.add(field.import);
+      updateInteractorTestImports.add(field.import);
+      patchInteractorTestImports.add(field.import);
+      createCommandFields.push({ name: field.name, type: field.type, ...optionally(field.required, { requiredMessageKey: `${domainName}.${field.name}.required`, requiredDefaultMessage: `${field.name} is required.` }) });
+    }
+    if (relationships.length > 0) {
+      for (const relationship of relationships) {
+        createInteractorTestImports.add(relationship.domainField.import!);
+        updateInteractorTestImports.add(relationship.domainField.import!);
+        patchInteractorTestImports.add(relationship.domainField.import!);
+        byIdInteractorTestImports.add(relationship.domainField.import!);
+        for (const importPath of relationship.domainFixtureImports) {
+          createInteractorTestImports.add(importPath);
+          updateInteractorTestImports.add(importPath);
+          patchInteractorTestImports.add(importPath);
+          byIdInteractorTestImports.add(importPath);
+        }
+      }
+      createInteractorTestImports.add(`${domainPackage}.usecase.update.${updateCommandType}`);
+      createInteractorTestImports.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
+      updateInteractorTestImports.add(`${domainPackage}.usecase.create.${createCommandType}`);
+      updateInteractorTestImports.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
+      patchInteractorTestImports.add(`${domainPackage}.usecase.create.${createCommandType}`);
+      patchInteractorTestImports.add(`${domainPackage}.usecase.update.${updateCommandType}`);
+      for (const collector of [
+        deleteInteractorTestImports,
+        restoreInteractorTestImports,
+        byIdInteractorTestImports,
+        byFilterInteractorTestImports,
+        byFilterPageInteractorTestImports,
+        pageInteractorTestImports,
+      ]) {
+        collector.add(`${domainPackage}.usecase.create.${createCommandType}`);
+        collector.add(`${domainPackage}.usecase.update.${updateCommandType}`);
+        collector.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
+      }
+    }
     const createCommandModel: JavaCreateCommandTemplateModel = {
       packageName: `${domainPackage}.usecase.create`,
       imports: createCommandImports.values(),
@@ -486,7 +571,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       gatewayCreateMethodName: "create",
       commandRequiredMessageKey: "common.command.required",
       commandRequiredDefaultMessage: "Command is required.",
-      ...optionally(entity.audited === true, {
+      ...optionally(relationships.length > 0, { relationshipAtomicMethod: "createWithRelationships" }),
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyType: "GetLocalDateTime",
         secondaryDependencyFieldName: "getLocalDateTime",
         preStatements: [
@@ -497,15 +583,32 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     };
     const attributeFixtureArguments = entity.attributes.map((attribute, index) => this.fixtureResolver.resolve(attribute.type, index).javaExpression);
     const fixtureArguments = appendWhenAudited(entity, attributeFixtureArguments, this.auditedFixtureArguments());
+    const relationshipCommandArguments = relationships.map((relationship) => relationship.required ? relationship.identifierFixtureExpression : "null");
+    const relationshipEntityArguments = relationships.map((relationship) => relationship.required ? relationship.domainFixtureExpression : "null");
     // requiredFields[].nullArguments build the create/update command constructor call (CreateWalletCommand/
     // UpdateWalletCommand), which never gains createdAt/updatedAt parameters (those are server-generated via
-    // GetLocalDateTime, not client-supplied) — so this must stay attribute-length even when entity.audited.
-    const requiredFields = entity.attributes.filter((attribute) => attribute.required).map((attribute) => ({
-      fieldName: attribute.name,
-      messageKey: requiredMessageKey(domainName, attribute),
-      testMethodSuffix: toJavaTypeName(attribute.name),
-      nullArguments: entity.attributes.map((candidate, index) => candidate === attribute ? "null" : attributeFixtureArguments[index]!),
-    }));
+    // GetLocalDateTime, not client-supplied) — so this must stay attribute + relationship length even when
+    // entity.audited.
+    const requiredFields = [
+      ...entity.attributes.filter((attribute) => attribute.required).map((attribute) => ({
+        fieldName: attribute.name,
+        messageKey: requiredMessageKey(domainName, attribute),
+        testMethodSuffix: toJavaTypeName(attribute.name),
+        nullArguments: [
+          ...entity.attributes.map((candidate, index) => candidate === attribute ? "null" : attributeFixtureArguments[index]!),
+          ...relationshipCommandArguments,
+        ],
+      })),
+      ...relationships.filter((relationship) => relationship.required).map((relationship) => ({
+        fieldName: relationship.identifierField.name,
+        messageKey: `${domainName}.${relationship.identifierField.name}.required`,
+        testMethodSuffix: toJavaTypeName(relationship.identifierField.name),
+        nullArguments: [
+          ...attributeFixtureArguments,
+          ...relationships.map((candidate) => candidate === relationship ? "null" : candidate.required ? candidate.identifierFixtureExpression : "null"),
+        ],
+      })),
+    ];
     const createInteractorTestModel: JavaCreateUseCaseInteractorTestTemplateModel = {
       packageName: `${domainPackage}.usecase.create`,
       imports: createInteractorTestImports.values(),
@@ -516,8 +619,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       entityType,
       commandType: createCommandType,
       identifierType: identifierType.name,
-      entityConstructorArguments: fixtureArguments,
-      commandArguments: attributeFixtureArguments,
+      entityConstructorArguments: [...fixtureArguments, ...relationshipEntityArguments],
+      commandArguments: [...attributeFixtureArguments, ...relationshipCommandArguments],
       fieldAssertions: entity.attributes.map((attribute, index) => ({
         accessorName: `get${toJavaTypeName(attribute.name)}`,
         expectedExpression: fixtureArguments[index]!,
@@ -525,8 +628,21 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       requiredFields,
       executeMethodName: "execute",
       gatewayCreateMethodName: "create",
+      ...optionally(relationships.length > 0, {
+        relationshipAtomicMethod: "createWithRelationships",
+        relationshipDelegationCommandType: createCommandType,
+        relationshipFakeMethods: [
+          { commandType: createCommandType, methodName: "createWithRelationships", callCount: "create", recordsCommand: true },
+          { commandType: updateCommandType, methodName: "updateWithRelationships" },
+          { commandType: patchCommandType, methodName: "patchWithRelationships" },
+        ],
+        commandAssertions: [
+          ...entity.attributes.map((attribute, index) => ({ accessorName: attribute.name, expectedExpression: attributeFixtureArguments[index]! })),
+          ...relationships.map((relationship, index) => ({ accessorName: relationship.identifierField.name, expectedExpression: relationshipCommandArguments[index]! })),
+        ],
+      }),
       commandRequiredMessageKey: "common.command.required",
-      ...optionally(entity.audited === true, {
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyFixtureExpression: this.auditedSecondaryDependencyFixtureExpression(),
       }),
     };
@@ -558,7 +674,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       gatewayUpdateMethodName: "update",
       commandRequiredMessageKey: "common.command.required",
       commandRequiredDefaultMessage: "Command is required.",
-      ...optionally(entity.audited === true, {
+      ...optionally(relationships.length > 0, { relationshipAtomicMethod: "updateWithRelationships" }),
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyType: "GetLocalDateTime",
         secondaryDependencyFieldName: "getLocalDateTime",
         preStatements: ["final LocalDateTime updatedAt = getLocalDateTime.now();"],
@@ -574,8 +691,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       entityType,
       commandType: updateCommandType,
       identifierType: identifierType.name,
-      entityConstructorArguments: fixtureArguments,
-      commandArguments: attributeFixtureArguments,
+      entityConstructorArguments: [...fixtureArguments, ...relationshipEntityArguments],
+      commandArguments: [...attributeFixtureArguments, ...relationshipCommandArguments],
       fieldAssertions: entity.attributes.map((attribute, index) => ({
         accessorName: `get${toJavaTypeName(attribute.name)}`,
         expectedExpression: fixtureArguments[index]!,
@@ -583,8 +700,21 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       requiredFields,
       executeMethodName: "execute",
       gatewayUpdateMethodName: "update",
+      ...optionally(relationships.length > 0, {
+        relationshipAtomicMethod: "updateWithRelationships",
+        relationshipDelegationCommandType: updateCommandType,
+        relationshipFakeMethods: [
+          { commandType: createCommandType, methodName: "createWithRelationships" },
+          { commandType: updateCommandType, methodName: "updateWithRelationships", callCount: "update", recordsCommand: true },
+          { commandType: patchCommandType, methodName: "patchWithRelationships" },
+        ],
+        commandAssertions: [
+          ...entity.attributes.map((attribute, index) => ({ accessorName: attribute.name, expectedExpression: attributeFixtureArguments[index]! })),
+          ...relationships.map((relationship, index) => ({ accessorName: relationship.identifierField.name, expectedExpression: relationshipCommandArguments[index]! })),
+        ],
+      }),
       commandRequiredMessageKey: "common.command.required",
-      ...optionally(entity.audited === true, {
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyFixtureExpression: this.auditedSecondaryDependencyFixtureExpression(),
       }),
     };
@@ -599,6 +729,10 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         }),
       };
     });
+    for (const relationship of relationships) {
+      const field = relationship.identifierField;
+      patchValueFields.push({ name: field.name, type: field.type, ...optionally(field.required, { requiredMessageKey: `${domainName}.${field.name}.required`, requiredDefaultMessage: `${field.name} is required.` }) });
+    }
     if (patchValueFields.length === 0) {
       throw new Error(`Cannot generate PATCH use case for entity '${entity.name}' without a non-identifier attribute.`);
     }
@@ -644,18 +778,22 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       gatewayUpdateMethodName: "update",
       commandRequiredMessageKey: "common.command.required",
       commandRequiredDefaultMessage: "Command is required.",
-      ...optionally(entity.audited === true, {
+      ...optionally(relationships.length > 0, { relationshipAtomicMethod: "patchWithRelationships" }),
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyType: "GetLocalDateTime",
         secondaryDependencyFieldName: "getLocalDateTime",
         preStatements: ["final LocalDateTime updatedAt = getLocalDateTime.now();"],
       }),
     };
     const patchFixtureArguments = appendWhenAudited(entity, entity.attributes.map((attribute, index) => this.fixtureResolver.resolve(attribute.type, index).javaExpression), this.auditedFixtureArguments());
-    const patchCommandArguments = patchCommandArgumentList(entity, patchFixtureArguments);
-    const patchUpdatedArguments = this.patchUpdatedArguments(entity, patchFixtureArguments);
+    const patchAttributeArguments = patchCommandArgumentList(entity, patchFixtureArguments);
+    const relationshipCommandArgs = relationships.flatMap((relationship) => [relationship.identifierFixtureExpression, "true"]);
+    const patchCommandArguments = [...patchAttributeArguments, ...relationshipCommandArgs];
+    const patchUpdatedArguments = this.patchUpdatedArguments(entity, patchFixtureArguments, relationships);
     const patchUpdatedAssertions = this.patchUpdatedAssertions(entity, patchFixtureArguments);
-    const patchScenario = this.patchOptionalScenarioFields(entity, patchFixtureArguments);
-    const patchEmptyCommandArguments = entity.attributes.flatMap((attribute, index) => attribute.identifier ? [patchFixtureArguments[index]!] : ["null", "false"]);
+    const patchScenario = this.patchOptionalScenarioFields(entity, patchFixtureArguments, relationships);
+    const optionalRelationshipScenarios = this.patchOptionalRelationshipScenarios(entity, patchFixtureArguments, relationships);
+    const patchEmptyCommandArguments = [...entity.attributes.flatMap((attribute, index) => attribute.identifier ? [patchFixtureArguments[index]!] : ["null", "false"]), ...relationships.flatMap(() => ["null", "false"])];
     const patchInteractorTestModel: JavaPatchUseCaseInteractorTestTemplateModel = {
       packageName: `${domainPackage}.usecase.patch`,
       imports: patchInteractorTestImports.values(),
@@ -666,25 +804,50 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       entityType,
       commandType: patchCommandType,
       identifierType: identifierType.name,
-      currentEntityArguments: patchFixtureArguments,
+      currentEntityArguments: [...patchFixtureArguments, ...relationships.map((relationship) => relationship.required ? relationship.domainFixtureExpression : "null")],
       commandArguments: patchCommandArguments,
       updatedCommandArguments: patchUpdatedArguments,
       fieldAssertions: entity.attributes.map((attribute, index) => ({ accessorName: `get${toJavaTypeName(attribute.name)}`, expectedExpression: patchFixtureArguments[index]! })),
       updatedFieldAssertions: patchUpdatedAssertions,
-      requiredFields: entity.attributes.filter((attribute) => attribute.required).map((attribute) => ({
+      requiredFields: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => ({
         fieldName: attribute.name,
         messageKey: requiredMessageKey(domainName, attribute),
         testMethodSuffix: toJavaTypeName(attribute.name),
-        nullArguments: patchCommandArgumentList(entity, patchFixtureArguments, attribute, attribute.identifier ? ["null"] : ["null", "true"]),
-      })),
+        nullArguments: [...patchCommandArgumentList(entity, patchFixtureArguments, attribute, attribute.identifier ? ["null"] : ["null", "true"]), ...relationshipCommandArgs],
+      })), ...relationships.filter((relationship) => relationship.required).map((relationship) => ({
+        fieldName: relationship.identifierField.name,
+        messageKey: `${domainName}.${relationship.identifierField.name}.required`,
+        testMethodSuffix: toJavaTypeName(relationship.identifierField.name),
+        nullArguments: [...patchAttributeArguments, ...relationships.flatMap((candidate) => [candidate === relationship ? "null" : candidate.identifierFixtureExpression, "true"])],
+      }))],
       emptyCommandArguments: patchEmptyCommandArguments,
       executeMethodName: "execute",
       gatewayFindByIdMethodName: "findById",
       gatewayUpdateMethodName: "update",
+      ...optionally(relationships.length > 0, {
+        relationshipAtomicMethod: "patchWithRelationships",
+        relationshipFakeMethods: [
+          { commandType: createCommandType, methodName: "createWithRelationships" },
+          { commandType: updateCommandType, methodName: "updateWithRelationships" },
+          { commandType: patchCommandType, methodName: "patchWithRelationships", callCount: "patch", recordsCommand: true },
+        ],
+        relationshipDelegationCommandType: patchCommandType,
+        updatedCommandAssertions: [
+          ...entity.attributes.map((attribute, index) => ({
+            accessorName: attribute.name,
+            expectedExpression: attribute.identifier ? patchFixtureArguments[index]! : this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression,
+          })),
+          ...relationships.flatMap((relationship) => [
+            { accessorName: relationship.identifierField.name, expectedExpression: relationship.identifierFixtureExpression },
+            { accessorName: `${relationship.identifierField.name}Provided`, expectedExpression: "true" },
+          ]),
+        ],
+      }),
       commandRequiredMessageKey: "common.command.required",
       atLeastOneFieldMessageKey: "common.patch.field.required",
       ...patchScenario,
-      ...optionally(entity.audited === true, {
+      ...optionally(optionalRelationshipScenarios.length > 0, { optionalRelationshipScenarios }),
+      ...optionally(entity.audited === true && relationships.length === 0, {
         secondaryDependencyFixtureExpression: this.auditedSecondaryDependencyFixtureExpression(),
       }),
     };
@@ -740,6 +903,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       identifierValueExpression: this.fixtureResolver.resolve(identifier.type, 0).javaExpression,
       deleteCallCountFieldName: "deleteCallCount",
       receivedIdFieldName: "receivedId",
+      ...relationshipGatewayStubs,
     };
     const restoreCommandModel: JavaRestoreCommandTemplateModel = {
       packageName: `${domainPackage}.usecase.restore`,
@@ -795,6 +959,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       identifierValueExpression: this.fixtureResolver.resolve(identifier.type, 0).javaExpression,
       restoreCallCountFieldName: "restoreCallCount",
       receivedIdFieldName: "receivedId",
+      ...relationshipGatewayStubs,
     };
     const deletedByIdUseCaseModel: JavaFindDeletedUseCaseTemplateModel = {
       packageName: `${domainPackage}.usecase.find`,
@@ -853,10 +1018,10 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           `${domainPackage}.model`,
           undefined,
           true,
-          whenAudited(entity, [
+          [...whenAudited(entity, [
             { name: "createdAt", type: "LocalDateTime", import: "java.time.LocalDateTime" },
             { name: "updatedAt", type: "LocalDateTime", import: "java.time.LocalDateTime" },
-          ]),
+          ]), ...relationships.map((relationship) => relationship.domainField)],
         ),
         outputVariables: { ...outputVariables, className: entityType },
       },
@@ -871,6 +1036,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           packageName: `${domainPackage}.gateway`,
           imports: gatewayImports.values(),
           interfaceName: gatewayType,
+          ...optionally(relationships.length > 0, { relationshipCommands: { createCommandType, updateCommandType, patchCommandType } }),
           entityType,
           tombstoneType: `${entityType}Tombstone`,
           findAllMethodName: "findAll",
@@ -1072,7 +1238,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           identifierType: identifierType.name,
           identifierParameterName: identifier.name,
           identifierValueExpression: this.fixtureResolver.resolve(identifier.type, 0).javaExpression,
-          entityConstructorArguments: appendWhenAudited(entity, entity.attributes.map((attribute, index) => this.fixtureResolver.resolve(attribute.type, index).javaExpression), this.auditedFixtureArguments()),
+          entityConstructorArguments: [...fixtureArguments, ...relationshipEntityArguments],
           executeMethodName: "execute",
           gatewayFindAllMethodName: "findAll",
           gatewayFindByFilterMethodName: "findByFilter",
@@ -1086,6 +1252,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           pageRequestParameterName: "pageRequest",
           pageResultType: "PageResult",
           requiredMessageKey: "common.identifier.required",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${byIdInteractorType}Tests` },
       },
@@ -1143,6 +1310,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           pageRequestParameterName: "pageRequest",
           pageResultType: "PageResult",
           requiredMessageKey: "common.identifier.required",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${deletedByIdInteractorType}Tests` },
       },
@@ -1203,6 +1371,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           identifierType: identifierType.name,
           identifierParameterName: identifier.name,
           gatewayFindByIdMethodName: "findById",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${byFilterInteractorType}Tests` },
       },
@@ -1272,6 +1441,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           identifierType: identifierType.name,
           identifierParameterName: identifier.name,
           gatewayFindByIdMethodName: "findById",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${byFilterPageInteractorType}Tests` },
       },
@@ -1331,6 +1501,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           identifierType: identifierType.name,
           identifierParameterName: identifier.name,
           gatewayFindByIdMethodName: "findById",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${deletedByFilterPageInteractorType}Tests` },
       },
@@ -1392,6 +1563,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
           identifierType: identifierType.name,
           identifierParameterName: identifier.name,
           gatewayFindByIdMethodName: "findById",
+          ...relationshipGatewayStubs,
         },
         outputVariables: { ...outputVariables, className: `${pageInteractorType}Tests` },
       },
@@ -1417,10 +1589,13 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     }
   }
 
-  private patchUpdatedArguments(entity: Entity, fixtures: readonly string[]): readonly string[] {
-    return entity.attributes.flatMap((attribute, index) => attribute.identifier
-      ? [fixtures[index]!]
-      : [this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression, "true"]);
+  private patchUpdatedArguments(entity: Entity, fixtures: readonly string[], relationships: readonly JavaRelationshipCoreRestModel[]): readonly string[] {
+    return [
+      ...entity.attributes.flatMap((attribute, index) => attribute.identifier
+        ? [fixtures[index]!]
+        : [this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression, "true"]),
+      ...relationships.flatMap((relationship) => [relationship.identifierFixtureExpression, "true"]),
+    ];
   }
 
   private patchUpdatedAssertions(entity: Entity, fixtures: readonly string[]) {
@@ -1430,22 +1605,52 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     }));
   }
 
-  private patchOptionalScenarioFields(entity: Entity, fixtures: readonly string[]) {
+  private patchOptionalScenarioFields(entity: Entity, fixtures: readonly string[], relationships: readonly JavaRelationshipCoreRestModel[]) {
     const optionalAttribute = entity.attributes.find((attribute) => !attribute.identifier && !attribute.required);
     const omittedAttribute = entity.attributes.find((attribute) => !attribute.identifier);
     const hasOmittedFieldScenario = entity.attributes.filter((attribute) => !attribute.identifier).length > 1;
+    const relationshipCommandArgs = relationships.flatMap((relationship) => [relationship.identifierFixtureExpression, "true"]);
     return {
       hasOptionalNullScenario: optionalAttribute !== undefined,
       optionalNullFieldName: optionalAttribute === undefined ? "Field" : toJavaTypeName(optionalAttribute.name),
       optionalNullCommandArguments: optionalAttribute === undefined
         ? []
-        : patchCommandArgumentList(entity, fixtures, optionalAttribute, ["null", "true"]),
+        : [...patchCommandArgumentList(entity, fixtures, optionalAttribute, ["null", "true"]), ...relationshipCommandArgs],
       hasOmittedFieldScenario,
       omittedFieldName: omittedAttribute === undefined ? "Field" : toJavaTypeName(omittedAttribute.name),
+      omittedValueAccessorName: omittedAttribute?.name ?? "field",
+      omittedPresenceAccessorName: omittedAttribute === undefined ? "fieldProvided" : `${omittedAttribute.name}Provided`,
       omittedExpectedExpression: omittedAttribute === undefined ? "null" : fixtures[entity.attributes.indexOf(omittedAttribute)]!,
       omittedCommandArguments: !hasOmittedFieldScenario || omittedAttribute === undefined
         ? []
-        : patchCommandArgumentList(entity, fixtures, omittedAttribute, ["null", "false"]),
+        : [...patchCommandArgumentList(entity, fixtures, omittedAttribute, ["null", "false"]), ...relationshipCommandArgs],
     };
+  }
+
+  private patchOptionalRelationshipScenarios(
+    entity: Entity,
+    fixtures: readonly string[],
+    relationships: readonly JavaRelationshipCoreRestModel[],
+  ) {
+    const baseAttributeArguments = patchCommandArgumentList(entity, fixtures);
+    return relationships.filter((relationship) => !relationship.required).flatMap((relationship) => {
+      const hasOtherProvidedField = entity.attributes.some((attribute) => !attribute.identifier)
+        || relationships.some((candidate) => candidate !== relationship);
+      const argumentsFor = (identifierExpression: string, provided: "true" | "false") => [
+        ...baseAttributeArguments,
+        ...relationships.flatMap((candidate) => candidate === relationship
+          ? [identifierExpression, provided]
+          : [candidate.identifierFixtureExpression, "true"]),
+      ];
+      return [{
+        ...(hasOtherProvidedField ? { absentCommandArguments: argumentsFor("null", "false") } : {}),
+        nullCommandArguments: argumentsFor("null", "true"),
+        suppliedCommandArguments: argumentsFor(relationship.identifierFixtureExpression, "true"),
+        testMethodSuffix: toJavaTypeName(relationship.identifierField.name),
+        accessorName: relationship.identifierField.name,
+        presenceAccessorName: `${relationship.identifierField.name}Provided`,
+        suppliedIdentifierExpression: relationship.identifierFixtureExpression,
+      }];
+    });
   }
 }

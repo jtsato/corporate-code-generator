@@ -10,7 +10,8 @@ class {{ className }} {
     private static final class {{ fakeGatewayType }} implements {{ gatewayType }} {
         private {{ entityType }} received;
         private {{ entityType }} result;
-        private int updateCallCount;
+        private int updateCallCount;{% if relationshipDelegationCommandType %}
+        private {{ relationshipDelegationCommandType }} receivedCommand;{% endif %}
 
         @Override
         public List<{{ entityType }}> findAll() { return List.of(); }
@@ -47,7 +48,8 @@ class {{ className }} {
         public void deleteById({{ identifierType }} id) { }
 
         @Override
-        public void restoreById({{ identifierType }} id) { }
+        public void restoreById({{ identifierType }} id) { }{% for relationshipMethod in relationshipFakeMethods %}
+        @Override public {{ entityType }} {{ relationshipMethod.methodName }}({{ relationshipMethod.commandType }} command) { {% if relationshipMethod.callCount %}{{ relationshipMethod.callCount }}CallCount++; {% endif %}{% if relationshipMethod.recordsCommand %}receivedCommand = command; return result;{% else %}return null;{% endif %} }{% endfor %}
     }
 
     @Test
@@ -86,9 +88,11 @@ class {{ className }} {
 
         var result = new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(command);
 
-{% for assertion in fieldAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.received.{{ assertion.accessorName }}());
+{% if relationshipDelegationCommandType %}{% for assertion in commandAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.receivedCommand.{{ assertion.accessorName }}());
 {% endfor %}
-        assertSame(gateway.result, result);
+{% else %}{% for assertion in fieldAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.received.{{ assertion.accessorName }}());
+{% endfor %}
+{% endif %}        assertSame(gateway.result, result);
         assertEquals(1, gateway.updateCallCount);
     }
 }

@@ -35,9 +35,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 @WebMvcTest(controllers = {{ controllerType }}.class)
 class {{ className }} {
 {% for field in fields %}    private static final {{ field.type }} {{ field.constantName }} = {{ field.javaExpression }};
+{% endfor %}{% for field in relationshipFields %}    private static final {{ field.type }} {{ field.constantName }} = {{ field.javaExpression }};
 {% endfor %}    private static final Instant DELETED_AT = Instant.parse("2026-01-20T08:00:00Z");
-    private static final String EXPECTED_BODY = "{{ createRequestBody }}";
-
+    private static final String EXPECTED_BODY = "{{ expectedBody }}";
+{% if hasDistinctTombstoneExpectedBody %}    private static final String TOMBSTONE_EXPECTED_BODY = "{{ tombstoneExpectedBody }}";
+{% endif %}
     @Autowired
     private MockMvc mockMvc;
 
@@ -68,7 +70,7 @@ class {{ className }} {
         when({{ useCases[0].fieldName }}.execute(command)).thenReturn({{ entityVariableName }}());
 
         mockMvc.perform(post("{{ collectionPath }}")
-                .content(EXPECTED_BODY)
+                .content({% if createRequestMatchesExpectedBody %}EXPECTED_BODY{% else %}"{{ createRequestBody }}"{% endif %})
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isCreated())
@@ -122,7 +124,55 @@ class {{ className }} {
         verify({{ useCases[2].fieldName }}, times(1)).execute(command);
         verifyNoMoreInteractions({{ useCases[2].fieldName }});
     }
+{% if hasOptionalRelationshipPatchScenarios %}{% for scenario in optionalRelationshipPatchScenarios %}{% if scenario.absentBody %}
+    @Test
+    void shouldPatchWith{{ scenario.testMethodSuffix }}Omitted() throws Exception {
+        Patch{{ entityType }}Command command = new Patch{{ entityType }}Command({{ scenario.absentCommandArguments | join(", ") }});
+        when({{ useCases[2].fieldName }}.execute(command)).thenReturn({{ entityVariableName }}());
 
+        mockMvc.perform(patch("{{ collectionPath }}/" + {{ identifierConstantName }})
+                .content("{{ scenario.absentBody }}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().json(EXPECTED_BODY));
+
+        verify({{ useCases[2].fieldName }}, times(1)).execute(command);
+        verifyNoMoreInteractions({{ useCases[2].fieldName }});
+    }
+{% endif %}
+    @Test
+    void shouldPatchWith{{ scenario.testMethodSuffix }}ExplicitNull() throws Exception {
+        Patch{{ entityType }}Command command = new Patch{{ entityType }}Command({{ scenario.nullCommandArguments | join(", ") }});
+        when({{ useCases[2].fieldName }}.execute(command)).thenReturn({{ entityVariableName }}());
+
+        mockMvc.perform(patch("{{ collectionPath }}/" + {{ identifierConstantName }})
+                .content("{{ scenario.nullBody }}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().json(EXPECTED_BODY));
+
+        verify({{ useCases[2].fieldName }}, times(1)).execute(command);
+        verifyNoMoreInteractions({{ useCases[2].fieldName }});
+    }
+
+    @Test
+    void shouldPatchWith{{ scenario.testMethodSuffix }}Supplied() throws Exception {
+        Patch{{ entityType }}Command command = new Patch{{ entityType }}Command({{ scenario.suppliedCommandArguments | join(", ") }});
+        when({{ useCases[2].fieldName }}.execute(command)).thenReturn({{ entityVariableName }}());
+
+        mockMvc.perform(patch("{{ collectionPath }}/" + {{ identifierConstantName }})
+                .content("{{ scenario.suppliedBody }}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().json(EXPECTED_BODY));
+
+        verify({{ useCases[2].fieldName }}, times(1)).execute(command);
+        verifyNoMoreInteractions({{ useCases[2].fieldName }});
+    }
+{% endfor %}{% endif %}
     @Test
     void shouldDeleteAndReturnNoContent() throws Exception {
         mockMvc.perform(delete("{{ collectionPath }}/" + {{ identifierConstantName }}))
@@ -147,7 +197,7 @@ class {{ className }} {
 
         mockMvc.perform(get("{{ collectionPath }}/deleted/" + {{ identifierConstantName }}).accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(content().json(EXPECTED_BODY))
+            .andExpect(content().json({% if hasDistinctTombstoneExpectedBody %}TOMBSTONE_EXPECTED_BODY{% else %}EXPECTED_BODY{% endif %}))
             .andExpect(jsonPath("$.deletedAt", is(DELETED_AT.toString())));
 
         verify({{ useCases[6].fieldName }}, times(1)).execute({{ identifierConstantName }});

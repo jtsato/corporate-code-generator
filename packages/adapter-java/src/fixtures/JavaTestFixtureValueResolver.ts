@@ -57,6 +57,8 @@ export class JavaTestFixtureValueResolver {
           jsonLiteral: JSON.stringify(value),
         };
       }
+      default:
+        throw new Error(`Unsupported Java test fixture primitive type '${String(type)}'.`);
     }
   }
 }

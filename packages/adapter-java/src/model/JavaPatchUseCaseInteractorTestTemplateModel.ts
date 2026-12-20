@@ -1,3 +1,13 @@
+export interface JavaPatchUseCaseInteractorTestRelationshipScenario {
+  readonly testMethodSuffix: string;
+  readonly accessorName: string;
+  readonly presenceAccessorName: string;
+  readonly suppliedIdentifierExpression: string;
+  readonly absentCommandArguments?: readonly string[];
+  readonly nullCommandArguments: readonly string[];
+  readonly suppliedCommandArguments: readonly string[];
+}
+
 export interface JavaPatchUseCaseInteractorTestTemplateModel {
   readonly packageName: string;
   readonly imports: readonly string[];
@@ -18,6 +28,17 @@ export interface JavaPatchUseCaseInteractorTestTemplateModel {
   readonly executeMethodName: string;
   readonly gatewayFindByIdMethodName: string;
   readonly gatewayUpdateMethodName: string;
+  readonly relationshipAtomicMethod?: string;
+  readonly relationshipFakeMethods?: readonly {
+    readonly commandType: string;
+    readonly methodName: string;
+    readonly callCount?: "create" | "update" | "patch";
+    readonly recordsCommand?: boolean;
+  }[];
+  readonly relationshipDelegationCommandType?: string;
+  readonly updatedCommandAssertions?: readonly { readonly accessorName: string; readonly expectedExpression: string }[];
+  readonly omittedValueAccessorName?: string;
+  readonly omittedPresenceAccessorName?: string;
   readonly commandRequiredMessageKey: string;
   readonly atLeastOneFieldMessageKey: string;
   readonly hasOptionalNullScenario: boolean;
@@ -27,5 +48,6 @@ export interface JavaPatchUseCaseInteractorTestTemplateModel {
   readonly omittedFieldName: string;
   readonly omittedExpectedExpression: string;
   readonly omittedCommandArguments: readonly string[];
+  readonly optionalRelationshipScenarios?: readonly JavaPatchUseCaseInteractorTestRelationshipScenario[];
   readonly secondaryDependencyFixtureExpression?: string;
 }

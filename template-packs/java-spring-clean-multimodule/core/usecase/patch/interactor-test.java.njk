@@ -12,7 +12,9 @@ class {{ className }} {
         private {{ entityType }} received;
         private {{ entityType }} result;
         private int findByIdCallCount;
-        private int updateCallCount;
+        private int updateCallCount;{% if relationshipAtomicMethod %}
+        private int patchCallCount;{% endif %}{% if relationshipDelegationCommandType %}
+        private {{ relationshipDelegationCommandType }} receivedCommand;{% endif %}
 
         @Override public List<{{ entityType }}> findAll() { return List.of(); }
         @Override public List<{{ entityType }}> findByFilter(FilterExpression filterExpression) { return List.of(); }
@@ -24,7 +26,8 @@ class {{ className }} {
         @Override public {{ entityType }} create({{ entityType }} entity) { return null; }
         @Override public {{ entityType }} update({{ entityType }} entity) { updateCallCount++; received = entity; return result; }
         @Override public void deleteById({{ identifierType }} id) { }
-        @Override public void restoreById({{ identifierType }} id) { }
+        @Override public void restoreById({{ identifierType }} id) { }{% for relationshipMethod in relationshipFakeMethods %}
+        @Override public {{ entityType }} {{ relationshipMethod.methodName }}({{ relationshipMethod.commandType }} command) { {% if relationshipMethod.callCount %}{{ relationshipMethod.callCount }}CallCount++; {% endif %}{% if relationshipMethod.recordsCommand %}receivedCommand = command; return result;{% else %}return null;{% endif %} }{% endfor %}
     }
 
     @Test
@@ -61,11 +64,15 @@ class {{ className }} {
 {% for argument in currentEntityArguments %}            {{ argument }}{% if not loop.last %},{% endif %}
 {% endfor %}        );
         var result = new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(new {{ commandType }}({{ updatedCommandArguments | join(", ") }}));
-{% for assertion in updatedFieldAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.received.{{ assertion.accessorName }}());
+{% if relationshipAtomicMethod %}{% for assertion in updatedCommandAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.receivedCommand.{{ assertion.accessorName }}());
+{% endfor %}        assertSame(gateway.result, result);
+        assertEquals(0, gateway.findByIdCallCount);
+        assertEquals(1, gateway.patchCallCount);
+{% else %}{% for assertion in updatedFieldAssertions %}        assertEquals({{ assertion.expectedExpression }}, gateway.received.{{ assertion.accessorName }}());
 {% endfor %}        assertSame(gateway.result, result);
         assertEquals(1, gateway.findByIdCallCount);
         assertEquals(1, gateway.updateCallCount);
-    }
+{% endif %}    }
 {% if hasOptionalNullScenario %}
     @Test
     void shouldAcceptNull{{ optionalNullFieldName }}WhenOptional() {
@@ -80,7 +87,40 @@ class {{ className }} {
 {% endfor %}        );
         gateway.result = gateway.current;
         new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(new {{ commandType }}({{ omittedCommandArguments | join(", ") }}));
-        assertEquals({{ omittedExpectedExpression }}, gateway.received.get{{ omittedFieldName }}());
+{% if relationshipAtomicMethod %}        assertEquals((Object) null, gateway.receivedCommand.{{ omittedValueAccessorName }}());
+        assertEquals(false, gateway.receivedCommand.{{ omittedPresenceAccessorName }}());
+{% else %}        assertEquals({{ omittedExpectedExpression }}, gateway.received.get{{ omittedFieldName }}());
+{% endif %}    }
+{% endif %}{% for scenario in optionalRelationshipScenarios %}
+{% if scenario.absentCommandArguments %}
+    @Test
+    void shouldPreserveAbsent{{ scenario.testMethodSuffix }}() {
+        var gateway = new {{ fakeGatewayType }}();
+        gateway.result = gateway.current;
+        new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(new {{ commandType }}({{ scenario.absentCommandArguments | join(", ") }}));
+        assertEquals((Object) null, gateway.receivedCommand.{{ scenario.accessorName }}());
+        assertEquals(false, gateway.receivedCommand.{{ scenario.presenceAccessorName }}());
+        assertEquals(1, gateway.patchCallCount);
     }
 {% endif %}
+    @Test
+    void shouldAcceptNull{{ scenario.testMethodSuffix }}WhenOptional() {
+        var gateway = new {{ fakeGatewayType }}();
+        gateway.result = gateway.current;
+        new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(new {{ commandType }}({{ scenario.nullCommandArguments | join(", ") }}));
+        assertEquals((Object) null, gateway.receivedCommand.{{ scenario.accessorName }}());
+        assertEquals(true, gateway.receivedCommand.{{ scenario.presenceAccessorName }}());
+        assertEquals(1, gateway.patchCallCount);
+    }
+
+    @Test
+    void shouldAcceptSupplied{{ scenario.testMethodSuffix }}WhenOptional() {
+        var gateway = new {{ fakeGatewayType }}();
+        gateway.result = gateway.current;
+        new {{ interactorType }}(gateway{% if secondaryDependencyFixtureExpression %}, {{ secondaryDependencyFixtureExpression }}{% endif %}).{{ executeMethodName }}(new {{ commandType }}({{ scenario.suppliedCommandArguments | join(", ") }}));
+        assertEquals({{ scenario.suppliedIdentifierExpression }}, gateway.receivedCommand.{{ scenario.accessorName }}());
+        assertEquals(true, gateway.receivedCommand.{{ scenario.presenceAccessorName }}());
+        assertEquals(1, gateway.patchCallCount);
+    }
+{% endfor %}
 }

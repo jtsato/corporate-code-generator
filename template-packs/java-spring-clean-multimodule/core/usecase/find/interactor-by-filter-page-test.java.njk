@@ -73,7 +73,8 @@ class {{ className }} {
         public void deleteById({{ identifierType }} id) { }
 
         @Override
-        public void restoreById({{ identifierType }} {{ identifierParameterName }}) { }
+        public void restoreById({{ identifierType }} {{ identifierParameterName }}) { }{% for relationshipMethod in relationshipFakeMethods %}
+        @Override public {{ entityType }} {{ relationshipMethod.methodName }}({{ relationshipMethod.commandType }} command) { return null; }{% endfor %}
     }
 
     @Test

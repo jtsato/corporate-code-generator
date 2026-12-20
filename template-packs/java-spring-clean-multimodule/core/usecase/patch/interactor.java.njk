@@ -24,6 +24,9 @@ public final class {{ className }} implements {{ interfaceName }} {
                 "{{ commandRequiredDefaultMessage }}"
             )));
         }
+{%- if relationshipAtomicMethod %}
+        return {{ gatewayFieldName }}.{{ relationshipAtomicMethod }}(command);
+{% else %}
 {%- for statement in preStatements %}
         {{ statement }}
 {%- endfor %}
@@ -33,5 +36,5 @@ public final class {{ className }} implements {{ interfaceName }} {
 {% for argument in mergedEntityArguments %}            {{ argument }}{% if not loop.last %},{% endif %}
 {% endfor %}        );
         return {{ gatewayFieldName }}.{{ gatewayUpdateMethodName }}(merged);
-    }
+{% endif %}    }
 }

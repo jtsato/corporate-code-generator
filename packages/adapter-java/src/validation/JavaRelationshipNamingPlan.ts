@@ -1,4 +1,4 @@
-import type { ApplicationModel } from "@corporate-code-generator/core";
+import { primitiveTypes, type ApplicationModel, type PrimitiveType } from "@corporate-code-generator/core";
 import { toJavaDatabaseColumnName, toJavaDatabaseTableName } from "../naming/JavaDatabaseTableName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
@@ -6,6 +6,8 @@ import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
 import { RESERVED_TABLE_NAMES } from "./SqlReservedNames.js";
 import { JAVA_RESERVED_WORDS } from "../naming/JavaReservedWords.js";
 import { toJavaDatabaseUniqueConstraintName } from "../naming/JavaDatabaseConstraintName.js";
+import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
+import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 import type { JavaModelValidationIssue } from "./JavaModelValidationError.js";
 
 export interface JavaRelationshipName {
@@ -16,6 +18,14 @@ export interface JavaRelationshipName {
   readonly column: string;
   readonly foreignKey: string;
   readonly route: string;
+  readonly targetEntityName: string;
+  readonly targetType: string;
+  readonly targetPackageSegment: string;
+  readonly identifierType: string;
+  readonly identifierPrimitiveType: PrimitiveType;
+  readonly identifierImport?: string;
+  readonly identifierName: string;
+  readonly required: boolean;
 }
 
 /** Planning only: relationship generation remains blocked by the Core capability guard. */
@@ -73,6 +83,17 @@ export function planJavaRelationshipNames(application: ApplicationModel): { read
     (entity.relationships ?? []).forEach((relationship, relationshipIndex) => {
       const path = `entities[${entityIndex}].relationships[${relationshipIndex}].name`;
       try {
+        const identifiers = relationship.target.attributes.filter((attribute) => attribute.identifier);
+        if (identifiers.length !== 1) {
+          addIssue("JAVA012", `Relationship target '${relationship.target.name}' must have exactly one identifier.`, `entities[${entityIndex}].relationships[${relationshipIndex}].target`);
+          return;
+        }
+        const identifier = identifiers[0]!;
+        if (!(primitiveTypes as readonly string[]).includes(identifier.type)) {
+          addIssue("JAVA013", `Relationship target '${relationship.target.name}' identifier '${identifier.name}' has unsupported type '${String(identifier.type)}'.`, `entities[${entityIndex}].relationships[${relationshipIndex}].target`);
+          return;
+        }
+        const identifierType = new JavaTypeResolver().resolve(identifier.type);
         const property = toJavaFieldName(relationship.name);
         const commandProperty = `${property}Id`;
         const column = `${toJavaDatabaseColumnName(relationship.name)}_id`;
@@ -90,7 +111,7 @@ export function planJavaRelationshipNames(application: ApplicationModel): { read
         reserve(members, commandProperty, path, "property");
         reserve(getters, `get${toJavaTypeName(property)}`, path, "accessor");
         reserve(routes, route, path, "route");
-        relationships.push({ entityIndex, relationshipIndex, property, commandProperty, column, foreignKey, route });
+        relationships.push({ entityIndex, relationshipIndex, property, commandProperty, column, foreignKey, route, targetEntityName: relationship.target.name, targetType: toJavaTypeName(relationship.target.name), targetPackageSegment: toJavaPackageSegment(relationship.target.name), identifierType: identifierType.name, identifierPrimitiveType: identifier.type, ...(identifierType.import === undefined ? {} : { identifierImport: identifierType.import }), identifierName: identifier.name, required: relationship.required });
       } catch { addIssue("JAVA010", "Cannot derive valid relationship names.", path); }
     });
   });

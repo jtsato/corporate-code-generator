@@ -18,4 +18,8 @@ export interface JavaRestoreUseCaseInteractorTestTemplateModel {
   readonly identifierValueExpression: string;
   readonly restoreCallCountFieldName: string;
   readonly receivedIdFieldName: string;
+  readonly relationshipFakeMethods?: readonly {
+    readonly commandType: string;
+    readonly methodName: string;
+  }[];
 }

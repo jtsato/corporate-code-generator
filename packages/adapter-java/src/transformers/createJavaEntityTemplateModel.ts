@@ -9,6 +9,7 @@ export interface JavaSyntheticFieldModel {
   readonly name: string;
   readonly type: string;
   readonly import: string;
+  readonly required?: boolean;
 }
 
 export function createJavaEntityTemplateModel(
@@ -19,7 +20,7 @@ export function createJavaEntityTemplateModel(
   extraFields: readonly JavaSyntheticFieldModel[] = [],
 ): JavaEntityTemplateModel {
   const imports = new JavaImportCollector();
-  const validationEnabled = selfValidationEnabled && entity.attributes.some((attribute) => attribute.required);
+  const validationEnabled = selfValidationEnabled && (entity.attributes.some((attribute) => attribute.required) || extraFields.some((field) => field.required));
   if (validationEnabled) {
     imports.add("jakarta.validation.constraints.NotNull");
     imports.add(packageName.replace(/\.domains?(?:\..*)?$/, ".common.validation.SelfValidating"));
@@ -31,7 +32,7 @@ export function createJavaEntityTemplateModel(
   });
   const syntheticFields: JavaFieldModel[] = extraFields.map((field) => {
     imports.add(field.import);
-    return { name: field.name, type: field.type, modifiers: ["private", "final"] };
+    return { name: field.name, type: field.type, modifiers: ["private", "final"], ...(field.required ? { validationAnnotation: "@NotNull" } : {}) };
   });
   const fields = [...attributeFields, ...syntheticFields];
   const constructorParameters = fields.map((field) => ({ name: field.name, type: field.type }));

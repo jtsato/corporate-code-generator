@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Entity, GenerationRequest, PrimitiveType } from "@corporate-code-generator/core";
 import { JavaModelValidationError, JavaSpringCleanMultimoduleCoreArtifactProducer } from "../src/index.js";
 
 function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) {
@@ -15,6 +16,48 @@ function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) 
         ],
         audited,
       }],
+    },
+    profile: {
+      id: "java-spring-clean-multimodule",
+      version: "0.1.0",
+      technology: { language: "java", languageVersion: "25", framework: "spring-boot" },
+      architecture: { style: "clean-architecture" },
+      templatePack: { id: "java-spring-clean-multimodule", version: "0.1.0" },
+      modules: [{ id: "core", requires: [] }],
+    },
+    modules: [{ id: "core", requires: [] }],
+  };
+}
+
+function buildRelationshipRequest({
+  audited = false,
+  targetIdType = "uuid",
+}: { readonly audited?: boolean; readonly targetIdType?: PrimitiveType } = {}): GenerationRequest {
+  const customer: Entity = {
+    name: "Customer",
+    attributes: [
+      { name: "id", type: targetIdType, required: true, identifier: true },
+      { name: "name", type: "string", required: true },
+    ],
+  };
+  const order: Entity = {
+    name: "Order",
+    audited,
+    attributes: [
+      { name: "id", type: "uuid", required: true, identifier: true },
+      { name: "status", type: "string", required: false },
+    ],
+    relationships: [
+      { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+      { name: "referrer", target: customer, cardinality: "many-to-one", required: false, onDelete: "restrict" },
+    ],
+  };
+  return {
+    application: {
+      schemaVersion: "1.1",
+      name: "order-service",
+      namespace: "io.github.jtsato.orderservice",
+      entities: [order, customer],
     },
     profile: {
       id: "java-spring-clean-multimodule",
@@ -508,5 +551,280 @@ describe("JavaSpringCleanMultimoduleCoreArtifactProducer", () => {
       ...request,
       application: { ...request.application, entities: [{ ...entity!, attributes: [entity!.attributes[0]!] }] },
     })).toThrow("Cannot generate PATCH use case for entity 'Wallet' without a non-identifier attribute.");
+  });
+
+  it("prepares relationship domain fields, ID commands, gateway methods and validation fixtures", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const artifacts = producer.produce(buildRelationshipRequest());
+
+    const domainEntity = artifacts.find((artifact) => artifact.templateId === "core-domain-entity" && artifact.outputVariables?.domainName === "order");
+    expect(domainEntity?.model).toMatchObject({
+      fields: [
+        expect.objectContaining({ name: "id", type: "UUID", validationAnnotation: "@NotNull" }),
+        expect.objectContaining({ name: "status", type: "String" }),
+        expect.objectContaining({ name: "customer", type: "Customer", validationAnnotation: "@NotNull" }),
+        expect.objectContaining({ name: "referrer", type: "Customer" }),
+      ],
+      constructorParameters: [
+        { name: "id", type: "UUID" },
+        { name: "status", type: "String" },
+        { name: "customer", type: "Customer" },
+        { name: "referrer", type: "Customer" },
+      ],
+    });
+    const domainFields = (domainEntity?.model as { fields: { name: string }[] }).fields;
+    expect(domainFields.map((field) => field.name)).not.toContain("customerId");
+
+    const createCommand = artifacts.find((artifact) => artifact.templateId === "core-create-command" && artifact.outputVariables?.domainName === "order");
+    expect(createCommand?.model).toMatchObject({
+      imports: expect.arrayContaining(["java.util.UUID"]),
+    });
+    expect((createCommand?.model as { imports: string[] }).imports).not.toContain("io.github.jtsato.orderservice.core.domains.customer.model.Customer");
+    expect((createCommand?.model as { fields: unknown[] }).fields).toEqual(expect.arrayContaining([
+      { name: "id", type: "UUID", requiredMessageKey: "common.identifier.required", requiredDefaultMessage: "Identifier is required." },
+      { name: "customerId", type: "UUID", requiredMessageKey: "order.customerId.required", requiredDefaultMessage: "customerId is required." },
+      { name: "referrerId", type: "UUID" },
+    ]));
+
+    const patchCommand = artifacts.find((artifact) => artifact.templateId === "core-patch-command" && artifact.outputVariables?.domainName === "order");
+    expect((patchCommand?.model as { fields: { name: string }[] }).fields.map((field) => field.name)).toEqual([
+      "id",
+      "status",
+      "statusProvided",
+      "customerId",
+      "customerIdProvided",
+      "referrerId",
+      "referrerIdProvided",
+    ]);
+    expect(patchCommand?.model).toMatchObject({
+      fields: expect.arrayContaining([
+        { name: "customerId", type: "UUID", requiredMessageKey: "order.customerId.required", requiredDefaultMessage: "customerId is required." },
+        { name: "customerIdProvided", type: "boolean" },
+        { name: "referrerIdProvided", type: "boolean" },
+      ]),
+    });
+    const patchValueFields = (patchCommand?.model as { valueFields: { name: string }[] }).valueFields;
+    expect(patchValueFields.map((field) => field.name)).not.toContain("customerIdProvided");
+
+    const gateway = artifacts.find((artifact) => artifact.templateId === "core-gateway" && artifact.outputVariables?.domainName === "order");
+    expect(gateway?.model).toMatchObject({
+      relationshipCommands: {
+        createCommandType: "CreateOrderCommand",
+        updateCommandType: "UpdateOrderCommand",
+        patchCommandType: "PatchOrderCommand",
+      },
+      imports: expect.arrayContaining([
+        "io.github.jtsato.orderservice.core.domains.order.usecase.create.CreateOrderCommand",
+        "io.github.jtsato.orderservice.core.domains.order.usecase.patch.PatchOrderCommand",
+        "io.github.jtsato.orderservice.core.domains.order.usecase.update.UpdateOrderCommand",
+      ]),
+    });
+
+    const validationTest = artifacts.find((artifact) => artifact.templateId === "core-domain-validation-test" && artifact.outputVariables?.domainName === "order");
+    expect(validationTest?.model).toMatchObject({
+      entityType: "Order",
+      nullArguments: [null, null, null, null],
+      requiredFieldNames: ["customer", "id"],
+    });
+
+    const createTest = artifacts.find((artifact) => artifact.templateId === "core-create-usecase-interactor-test" && artifact.outputVariables?.domainName === "order");
+    const createTestModel = createTest?.model as {
+      entityConstructorArguments: string[];
+      commandArguments: string[];
+      requiredFields: { fieldName: string; nullArguments: string[]; messageKey: string }[];
+    };
+    expect(createTestModel.entityConstructorArguments).toEqual([
+      'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+      '"sample-2"',
+      'new Customer(UUID.fromString("11111111-1111-1111-1111-111111111112"), "sample-2")',
+      "null",
+    ]);
+    expect(createTestModel.commandArguments).toEqual([
+      'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+      '"sample-2"',
+      'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+      "null",
+    ]);
+    expect(createTestModel.requiredFields).toEqual([
+      expect.objectContaining({
+        fieldName: "id",
+        messageKey: "common.identifier.required",
+        nullArguments: ["null", '"sample-2"', 'UUID.fromString("11111111-1111-1111-1111-111111111112")', "null"],
+      }),
+      expect.objectContaining({
+        fieldName: "customerId",
+        messageKey: "order.customerId.required",
+        nullArguments: [
+          'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+          '"sample-2"',
+          "null",
+          "null",
+        ],
+      }),
+    ]);
+
+    const updateTest = artifacts.find((artifact) => artifact.templateId === "core-update-usecase-interactor-test" && artifact.outputVariables?.domainName === "order");
+    const updateTestModel = updateTest?.model as {
+      entityConstructorArguments: string[];
+      commandArguments: string[];
+      requiredFields: { fieldName: string; nullArguments: string[]; messageKey: string }[];
+    };
+    expect(updateTestModel.entityConstructorArguments).toEqual(createTestModel.entityConstructorArguments);
+    expect(updateTestModel.commandArguments).toEqual(createTestModel.commandArguments);
+    expect(updateTestModel.requiredFields).toEqual(createTestModel.requiredFields);
+  });
+
+  it("derives type-correct relationship fixtures for non-UUID target identifiers", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const artifacts = producer.produce(buildRelationshipRequest({ targetIdType: "int64" }));
+    const createTest = artifacts.find((artifact) => artifact.templateId === "core-create-usecase-interactor-test" && artifact.outputVariables?.domainName === "order");
+    expect(createTest?.model).toMatchObject({
+      imports: expect.arrayContaining(["java.util.UUID"]),
+      commandArguments: [
+        'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+        '"sample-2"',
+        "43L",
+        "null",
+      ],
+      entityConstructorArguments: [
+        'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+        '"sample-2"',
+        'new Customer(43L, "sample-2")',
+        "null",
+      ],
+    });
+  });
+
+  it("omits the audited clock dependency when an audited entity has relationships", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const artifacts = producer.produce(buildRelationshipRequest({ audited: true }));
+
+    for (const templateId of ["core-create-usecase-interactor", "core-update-usecase-interactor", "core-patch-usecase-interactor"]) {
+      const interactor = artifacts.find((artifact) => artifact.templateId === templateId && artifact.outputVariables?.domainName === "order");
+      expect(interactor?.model, templateId).not.toHaveProperty("secondaryDependencyType");
+      expect(interactor?.model, templateId).toMatchObject({
+        relationshipAtomicMethod: templateId === "core-create-usecase-interactor"
+          ? "createWithRelationships"
+          : templateId === "core-update-usecase-interactor"
+            ? "updateWithRelationships"
+            : "patchWithRelationships",
+      });
+    }
+    for (const templateId of ["core-create-usecase-interactor-test", "core-update-usecase-interactor-test", "core-patch-usecase-interactor-test"]) {
+      const testArtifact = artifacts.find((artifact) => artifact.templateId === templateId && artifact.outputVariables?.domainName === "order");
+      expect(testArtifact?.model, templateId).not.toHaveProperty("secondaryDependencyFixtureExpression");
+    }
+
+    const createTest = artifacts.find((artifact) => artifact.templateId === "core-create-usecase-interactor-test" && artifact.outputVariables?.domainName === "order");
+    expect((createTest?.model as { entityConstructorArguments: string[] }).entityConstructorArguments).toEqual([
+      'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+      '"sample-2"',
+      'LocalDateTime.parse("2026-01-15T10:30:00")',
+      'LocalDateTime.parse("2026-01-15T10:31:00")',
+      'new Customer(UUID.fromString("11111111-1111-1111-1111-111111111112"), "sample-2")',
+      "null",
+    ]);
+
+    const validationTest = artifacts.find((artifact) => artifact.templateId === "core-domain-validation-test" && artifact.outputVariables?.domainName === "order");
+    expect(validationTest?.model).toMatchObject({
+      nullArguments: [null, null, null, null, null, null],
+      requiredFieldNames: ["customer", "id"],
+    });
+  });
+
+  it("renders a domain validation test when only a relationship is required", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const request = buildRelationshipRequest();
+    const [order, customer] = request.application.entities;
+    const optionalOrder: Entity = {
+      ...order!,
+      attributes: order!.attributes.map((attribute) => ({ ...attribute, required: false })),
+    };
+    const artifacts = producer.produce({
+      ...request,
+      application: { ...request.application, entities: [optionalOrder, customer!] },
+    });
+    const validationTest = artifacts.find((artifact) => artifact.templateId === "core-domain-validation-test" && artifact.outputVariables?.domainName === "order");
+    expect(validationTest?.model).toMatchObject({
+      nullArguments: [null, null, null, null],
+      requiredFieldNames: ["customer"],
+    });
+  });
+
+  it("covers absent, explicit null and supplied optional relationships in the PATCH interactor tests", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const artifacts = producer.produce(buildRelationshipRequest());
+    const patchTest = artifacts.find((artifact) => artifact.templateId === "core-patch-usecase-interactor-test" && artifact.outputVariables?.domainName === "order");
+    const model = patchTest?.model as {
+      relationshipAtomicMethod: string;
+      currentEntityArguments: string[];
+      requiredFields: { fieldName: string; messageKey: string; nullArguments: string[] }[];
+      optionalRelationshipScenarios: {
+        testMethodSuffix: string;
+        accessorName: string;
+        presenceAccessorName: string;
+        suppliedIdentifierExpression: string;
+        absentCommandArguments?: string[];
+        nullCommandArguments: string[];
+        suppliedCommandArguments: string[];
+      }[];
+    };
+    expect(model.relationshipAtomicMethod).toBe("patchWithRelationships");
+    expect(model.currentEntityArguments).toEqual([
+      'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+      '"sample-2"',
+      'new Customer(UUID.fromString("11111111-1111-1111-1111-111111111112"), "sample-2")',
+      "null",
+    ]);
+    expect(model.requiredFields).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        fieldName: "customerId",
+        messageKey: "order.customerId.required",
+        nullArguments: [
+          'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+          '"sample-2"',
+          "true",
+          "null",
+          "true",
+          'UUID.fromString("11111111-1111-1111-1111-111111111113")',
+          "true",
+        ],
+      }),
+    ]));
+    expect(model.optionalRelationshipScenarios).toEqual([
+      {
+        testMethodSuffix: "ReferrerId",
+        accessorName: "referrerId",
+        presenceAccessorName: "referrerIdProvided",
+        suppliedIdentifierExpression: 'UUID.fromString("11111111-1111-1111-1111-111111111113")',
+        absentCommandArguments: [
+          'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+          '"sample-2"',
+          "true",
+          'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+          "true",
+          "null",
+          "false",
+        ],
+        nullCommandArguments: [
+          'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+          '"sample-2"',
+          "true",
+          'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+          "true",
+          "null",
+          "true",
+        ],
+        suppliedCommandArguments: [
+          'UUID.fromString("11111111-1111-1111-1111-111111111111")',
+          '"sample-2"',
+          "true",
+          'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+          "true",
+          'UUID.fromString("11111111-1111-1111-1111-111111111113")',
+          "true",
+        ],
+      },
+    ]);
   });
 });

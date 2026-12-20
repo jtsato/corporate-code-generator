@@ -22,6 +22,18 @@ export interface JavaCreateUseCaseInteractorTestTemplateModel {
   }[];
   readonly executeMethodName: string;
   readonly gatewayCreateMethodName: string;
+  readonly relationshipAtomicMethod?: string;
+  readonly relationshipDelegationCommandType?: string;
+  readonly relationshipFakeMethods?: readonly {
+    readonly commandType: string;
+    readonly methodName: string;
+    readonly callCount?: "create" | "update" | "patch";
+    readonly recordsCommand?: boolean;
+  }[];
+  readonly commandAssertions?: readonly {
+    readonly accessorName: string;
+    readonly expectedExpression: string;
+  }[];
   readonly commandRequiredMessageKey: string;
   readonly secondaryDependencyFixtureExpression?: string;
 }

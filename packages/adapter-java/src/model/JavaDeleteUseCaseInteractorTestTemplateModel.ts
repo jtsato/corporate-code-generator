@@ -18,4 +18,8 @@ export interface JavaDeleteUseCaseInteractorTestTemplateModel {
   readonly identifierValueExpression: string;
   readonly deleteCallCountFieldName: string;
   readonly receivedIdFieldName: string;
+  readonly relationshipFakeMethods?: readonly {
+    readonly commandType: string;
+    readonly methodName: string;
+  }[];
 }
