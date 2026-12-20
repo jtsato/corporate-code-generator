@@ -16,6 +16,16 @@ export interface EntityDocument {
   readonly attributes: readonly AttributeDocument[];
   readonly uniqueGroups?: readonly (readonly string[])[];
   readonly audited?: boolean;
+  readonly plural?: string;
+  readonly relationships?: readonly RelationshipDocument[];
+}
+
+export interface RelationshipDocument {
+  readonly name: string;
+  readonly target: string;
+  readonly cardinality: string;
+  readonly required?: boolean;
+  readonly onDelete?: string;
 }
 
 export interface AttributeDocument {

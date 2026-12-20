@@ -1,5 +1,7 @@
 import schema10 from "./1.0/model.schema.json" with { type: "json" };
 import validator10 from "./1.0/model.schema.validator.js";
+import schema11 from "./1.1/model.schema.json" with { type: "json" };
+import validator11 from "./1.1/model.schema.validator.js";
 
 import { SchemaValidator } from "../validation/SchemaValidator.js";
 
@@ -7,10 +9,12 @@ import { UnsupportedSchemaVersionError } from "./UnsupportedSchemaVersionError.j
 
 const schemas: Readonly<Record<string, object>> = {
   "1.0": schema10,
+  "1.1": schema11,
 };
 
 const validators: Readonly<Record<string, SchemaValidator>> = {
   "1.0": new SchemaValidator(validator10),
+  "1.1": new SchemaValidator(validator11),
 };
 
 export class ModelSchemaRegistry {
@@ -43,10 +47,10 @@ export class ModelSchemaRegistry {
   }
 
   public isSupported(version: string): boolean {
-    return version === "1.0";
+    return Object.hasOwn(schemas, version);
   }
 
   public supportedVersions(): readonly string[] {
-    return ["1.0"];
+    return ["1.0", "1.1"];
   }
 }

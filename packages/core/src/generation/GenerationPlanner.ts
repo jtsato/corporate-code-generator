@@ -1,6 +1,7 @@
 import {
   FilePlan,
 } from "../file-plan/FilePlan.js";
+import { assertSupportedModelCapabilities } from "./UnsupportedModelCapabilityError.js";
 import type {
   CreateFileOperation,
 } from "../file-plan/FileOperation.js";
@@ -42,6 +43,7 @@ export class GenerationPlanner {
   public async plan(
     request: GenerationRequest,
   ): Promise<FilePlan> {
+    assertSupportedModelCapabilities(request.application);
     this.validateCompatibility(request);
 
     const invocations = this.artifactProducer.produce(request);

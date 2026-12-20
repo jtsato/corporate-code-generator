@@ -14,15 +14,9 @@ import standaloneModule from "ajv/dist/standalone/index.js";
 const Ajv2020 = Ajv2020Module.default ?? Ajv2020Module;
 const standaloneCode = standaloneModule.default ?? standaloneModule;
 
-const schemaDirectory = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "src",
-  "schema",
-  "1.0",
-);
-const schemaPath = join(schemaDirectory, "model.schema.json");
-export const validatorPath = join(schemaDirectory, "model.schema.validator.ts");
+const schemaRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "schema");
+export const versions = ["1.0", "1.1"];
+export const validatorPath = join(schemaRoot, "1.0", "model.schema.validator.ts");
 
 const BANNER = `// @ts-nocheck
 // GENERATED FILE. Do not edit.
@@ -30,8 +24,9 @@ const BANNER = `// @ts-nocheck
 // The drift test (ModelSchemaValidator.drift.test.ts) fails when this file is stale.
 `;
 
-export async function generateModelSchemaValidatorSource() {
-  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+export async function generateModelSchemaValidatorSource(version = "1.0") {
+  if (!versions.includes(version)) throw new Error(`Unsupported schema version: ${version}`);
+  const schema = JSON.parse(await readFile(join(schemaRoot, version, "model.schema.json"), "utf8"));
   // Options must match the runtime Ajv configuration the drift test compares against.
   const ajv = new Ajv2020({
     allErrors: true,
@@ -69,6 +64,9 @@ export async function generateModelSchemaValidatorSource() {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await writeFile(validatorPath, await generateModelSchemaValidatorSource(), "utf8");
-  console.log(`Wrote ${validatorPath}`);
+  for (const version of versions) {
+    const path = join(schemaRoot, version, "model.schema.validator.ts");
+    await writeFile(path, await generateModelSchemaValidatorSource(version), "utf8");
+    console.log(`Wrote ${path}`);
+  }
 }

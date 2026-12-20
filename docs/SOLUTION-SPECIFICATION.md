@@ -622,14 +622,13 @@ O mapeamento exato pertence ao Technology Adapter e poderá ser influenciado pel
 
 # 13. Relacionamentos
 
-Relacionamentos serão representados semanticamente.
+O schema 1.1 expressa relacionamentos semanticamente (ADR-125). Atualmente somente `many-to-one` é aceito; `required` omitido é `false` e `onDelete` omitido é `restrict`, o único valor aceito. Alvos inexistentes ou ambíguos, nomes em conflito, autorreferências e ciclos são rejeitados antes da resolução para o IR. A entidade pode declarar `plural` opcional. Nenhum perfil gera relacionamentos ou aplica `plural`: geração e planejamento rejeitam essas declarações, sem renderizar ou escrever. O schema 1.0 permanece inalterado.
 
-Tipos iniciais:
+Cardinalidades previstas futuramente, ainda não aceitas, além de `many-to-one`:
 
 ```text
 one-to-one
 one-to-many
-many-to-one
 many-to-many
 ```
 
@@ -637,10 +636,6 @@ Exemplo:
 
 ```yaml
 relationships:
-
-  - name: items
-    target: OrderItem
-    cardinality: one-to-many
 
   - name: customer
     target: Customer

@@ -1,6 +1,7 @@
 interface IssueLike {
   readonly code?: unknown;
   readonly message?: unknown;
+  readonly path?: unknown;
 }
 
 /**
@@ -17,11 +18,14 @@ function issueLines(error: unknown): readonly string[] {
   return issues
     .filter((issue): issue is IssueLike => typeof issue === "object" && issue !== null)
     .filter((issue) => typeof issue.message === "string")
-    .map((issue) =>
-      typeof issue.code === "string"
+    .flatMap((issue) => {
+      const message = typeof issue.code === "string"
         ? `  ${issue.code}: ${String(issue.message)}`
-        : `  ${String(issue.message)}`,
-    );
+        : `  ${String(issue.message)}`;
+      return typeof issue.path === "string" && issue.path.length > 0
+        ? [message, `  Location: ${issue.path}`]
+        : [message];
+    });
 }
 
 export function formatCliError(error: unknown): readonly string[] {

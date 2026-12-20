@@ -1,6 +1,7 @@
 export type { ApplicationModel } from "./model/ApplicationModel.js";
 export type { Attribute } from "./model/Attribute.js";
-export type { Entity } from "./model/Entity.js";
+export type { Entity, Relationship } from "./model/Entity.js";
+export { assertSupportedModelCapabilities, UnsupportedModelCapabilityError } from "./generation/UnsupportedModelCapabilityError.js";
 
 export {
   primitiveTypes,
@@ -15,6 +16,7 @@ export type {
   ApplicationDocument,
   EntityDocument,
   AttributeDocument,
+  RelationshipDocument,
 } from "./model/document/ApplicationModelDocument.js";
 
 export type { FileSystemReader } from "./io/FileSystemReader.js";

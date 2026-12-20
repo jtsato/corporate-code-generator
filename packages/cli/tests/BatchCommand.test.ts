@@ -17,6 +17,15 @@ function request(id: string, args: readonly string[]): string {
 }
 
 describe("batch generation", () => {
+  it("returns relationship validation locations in batch errors", async () => {
+    const response = await processBatchLine(request("invalid", ["generate", "packages/cli/tests/invalid-relationship.yaml", "--profile", "java-spring-clean", "--dry-run"]));
+    expect(response.ok).toBe(false);
+    if (!response.ok) {
+      expect(response.errors).toContain("  Location: entities[0].relationships[0].target");
+      expect(response.errors.join("\n")).toContain("MODEL013");
+    }
+  });
+
   it("returns ordered plan metadata without generated content", async () => {
     const response = await processBatchLine(request("domain", [...domainArgs, "--dry-run"]));
     expect(response).toEqual({

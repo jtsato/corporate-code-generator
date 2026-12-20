@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest";
+import { GenerateCommand } from "../src/commands/GenerateCommand.js";
+import { ValidateCommand } from "../src/commands/ValidateCommand.js";
+import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
+
+const profiles = ["java-spring-clean", "java-spring-clean-multimodule", "nestjs-clean-architecture", "dotnet-clean-architecture"];
+describe("unsupported model capabilities", () => {
+  it("validates a semantically supported 1.1 model", async () => {
+    const model = { schemaVersion: "1.1", application: { name: "app" }, entities: [
+      { name: "Item", plural: "Items", attributes: [{ name: "id", type: "uuid" }], relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] },
+      { name: "Owner", attributes: [{ name: "id", type: "uuid" }] },
+    ] };
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      expect((await new ValidateCommand({ readText: async () => JSON.stringify(model), exists: async () => true }).execute("model")).exitCode).toBe(0);
+    } finally { log.mockRestore(); }
+  });
+  it("prints the relationship issue path during generation", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const writer = vi.fn(async () => undefined);
+    try {
+      const exitCode = await new GenerateCommand(writer).execute({ modelPath: "packages/cli/tests/invalid-relationship.yaml", profileId: "java-spring-clean", moduleIds: [], optionAssignments: new Map(), outputDirectory: undefined, dryRun: true });
+      expect(exitCode).toBe(1);
+      expect(error.mock.calls.flat()).toContain("  Location: entities[0].relationships[0].target");
+      expect(error.mock.calls.flat().join("\n")).toContain("MODEL013");
+      expect(writer).not.toHaveBeenCalled();
+    } finally { error.mockRestore(); }
+  });
+  it.each(profiles)("generates identical 1.0 and 1.1 models for %s", async (profileId) => {
+    const actualReader = new NodeFileSystemReader();
+    const original = await actualReader.readText("examples/wallet-service/model.yaml");
+    const reader = { ...actualReader, readText: async (path: string) => path === "model" ? original.replace('schemaVersion: "1.0"', 'schemaVersion: "1.1"') : actualReader.readText(path), exists: (path: string) => actualReader.exists(path) };
+    const options = { modelPath: "examples/wallet-service/model.yaml", profileId, moduleIds: [], optionAssignments: new Map<string, string>(), outputDirectory: undefined, dryRun: true };
+    const before = await new GenerateCommand().generate(options);
+    const after = await new GenerateCommand(undefined, reader).generate({ ...options, modelPath: "model" });
+    expect(after.operations).toEqual(before.operations);
+  });
+  it.each(profiles.flatMap((profileId) => [true, false].flatMap((dryRun) => ["relationship", "plural"].map((kind) => ({ profileId, dryRun, kind })))))
+  ("rejects $kind for $profileId (dryRun=$dryRun) without writing", async ({ profileId, dryRun, kind }) => {
+    const model = { schemaVersion: "1.1", application: { name: "app", namespace: "io.example" }, entities: [
+      { name: "Item", attributes: [{ name: "id", type: "uuid" }], ...(kind === "plural" ? { plural: "Items" } : { relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] }) },
+      { name: "Owner", attributes: [{ name: "id", type: "uuid" }] },
+    ] };
+    const reader = { readText: vi.fn(async () => JSON.stringify(model)), exists: vi.fn(async () => true) };
+    const writer = vi.fn(async () => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const result = await new GenerateCommand(writer, reader).execute({ modelPath: "model", profileId, moduleIds: ["build"], optionAssignments: new Map(), outputDirectory: dryRun ? undefined : "output", dryRun });
+      expect(result).toBe(1); expect(writer).not.toHaveBeenCalled();
+      expect(error.mock.calls.flat().join(" ")).toContain("does not support");
+      expect(reader.readText).toHaveBeenCalledTimes(1);
+    } finally { error.mockRestore(); }
+  });
+});

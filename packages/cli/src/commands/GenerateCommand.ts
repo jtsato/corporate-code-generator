@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import {
   GenerationPlanner,
+  assertSupportedModelCapabilities,
   ModelLoader,
   ModelParser,
   ModelSchemaRegistry,
@@ -105,6 +106,7 @@ export class GenerateCommand {
       throw new CliUsageError("Option '--output' is required unless '--dry-run' is used.");
     }
     const application = await this.loadApplication(options.modelPath);
+    assertSupportedModelCapabilities(application);
     const profile = await new ProfileResolver(resolve(process.cwd(), "profiles"), this.fileSystemReader).resolve(options.profileId);
     const modules = options.moduleIds.length === 0
       ? new ModuleResolver().resolveAll(profile.modules)

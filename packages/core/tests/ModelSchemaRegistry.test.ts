@@ -15,6 +15,7 @@ describe("ModelSchemaRegistry", () => {
 
     expect(registry.supportedVersions()).toEqual([
       "1.0",
+      "1.1",
     ]);
   });
 
