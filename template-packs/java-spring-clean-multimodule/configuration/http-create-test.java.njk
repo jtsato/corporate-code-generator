@@ -30,7 +30,7 @@ class {{ className }} {
         assertThat(response.statusCode()).isEqualTo(201);
         assertThat(response.headers().firstValue("Location")).hasValue("{{ endpointPath }}/" + {{ identifierConstantName }});
         JsonNode body = OBJECT_MAPPER.readTree(response.body());
-{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo(String.valueOf({{ fixture.constantName }}));
+{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo({{ fixture.expectedJsonTextExpression }});
 {% endfor %}        var persisted = {{ repositoryFieldName }}.findById({{ identifierConstantName }}).orElseThrow();
 {% for fixture in fixtures %}        assertThat(persisted.{{ fixture.accessorName }}()).isEqualTo({{ fixture.constantName }});
 {% endfor %}    }
@@ -99,7 +99,7 @@ class {{ className }} {
         HttpResponse<String> found = get("{{ findByIdEndpointPath }}/" + {{ identifierConstantName }});
         assertThat(found.statusCode()).isEqualTo(200);
         JsonNode body = OBJECT_MAPPER.readTree(found.body());
-{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo(String.valueOf({{ fixture.constantName }}));
+{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo({{ fixture.expectedJsonTextExpression }});
 {% endfor %}    }
 
     private HttpResponse<String> post(String body) throws Exception {

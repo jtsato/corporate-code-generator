@@ -44,6 +44,9 @@ import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
+import { identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
+import { resolveIdentifierRejectionFixture } from "../fixtures/IdentifierRejectionFixture.js";
+import { resolveJavaJsonTextExpectation } from "../fixtures/JavaJsonTextExpectation.js";
 import { createJavaHttpFilterTestModel } from "../transformers/createJavaHttpFilterTestModel.js";
 import { createJavaPagingPersistenceTestModel } from "../transformers/createJavaPagingPersistenceTestModel.js";
 import { createJavaFilteredPagingPersistenceTestModel } from "../transformers/createJavaFilteredPagingPersistenceTestModel.js";
@@ -82,16 +85,15 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
   }
 
   // Same, but with a jsonName instead of accessorName, for sites asserting on serialized REST JSON fields.
-  // These use non-zero seconds (unlike the other audited fixtures) because the generated assertion compares
-  // `String.valueOf(LocalDateTime)` against the JSON text: java.time.LocalDateTime#toString() drops a
-  // trailing ":00" seconds component, but Jackson's LocalDateTime serialization does not — with whole-minute
-  // literals the two representations diverge ("2026-01-15T10:30" vs "2026-01-15T10:30:00") and the assertion
-  // fails even though the value round-tripped correctly.
-  private auditedDeclaredFixturesWithJsonName(entityName: string): readonly { constantName: string; type: string; javaExpression: string; jsonName: string }[] {
-    return [
-      { constantName: toJavaConstantName(`${entityName}_created_at`), type: "LocalDateTime", javaExpression: 'LocalDateTime.parse("2026-01-15T10:30:15")', jsonName: "createdAt" },
-      { constantName: toJavaConstantName(`${entityName}_updated_at`), type: "LocalDateTime", javaExpression: 'LocalDateTime.parse("2026-01-15T10:31:45")', jsonName: "updatedAt" },
+  private auditedDeclaredFixturesWithJsonName(entityName: string): readonly { constantName: string; type: string; javaExpression: string; jsonName: string; expectedJsonTextExpression: string }[] {
+    const fixtures = [
+      { constantName: toJavaConstantName(`${entityName}_created_at`), type: "LocalDateTime", javaExpression: 'LocalDateTime.parse("2026-01-15T10:30:00")', jsonName: "createdAt" },
+      { constantName: toJavaConstantName(`${entityName}_updated_at`), type: "LocalDateTime", javaExpression: 'LocalDateTime.parse("2026-01-15T10:31:00")', jsonName: "updatedAt" },
     ];
+    return fixtures.map((fixture) => ({
+      ...fixture,
+      expectedJsonTextExpression: resolveJavaJsonTextExpectation(fixture.type, fixture.constantName).comparisonExpression,
+    }));
   }
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
@@ -669,7 +671,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           useCaseType,
           useCaseFieldName: toJavaFieldName(useCaseType),
           commandType,
-          commandArguments: fixtures.map((fixture) => fixture.constantName),
+          commandArguments: identifierFirstValues(entity.attributes, fixtures.map((fixture) => fixture.constantName)),
           repositoryType: `${entityType}Repository`,
           repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
           identifierType: this.typeResolver.resolve(identifier.type).name,
@@ -677,9 +679,12 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           conflictExceptionType: "ConflictException",
           conflictMessageKey: `${domainName}.already-exists`,
           conflictDefaultMessage: `${entityType} already exists.`,
-          conflictCommandArguments: entity.attributes.map((attribute, index) => attribute.identifier
-            ? toJavaConstantName(`${entity.name}_${attribute.name}`)
-            : this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression),
+          conflictCommandArguments: identifierFirstValues(
+            entity.attributes,
+            entity.attributes.map((attribute, index) => attribute.identifier
+              ? toJavaConstantName(`${entity.name}_${attribute.name}`)
+              : this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression),
+          ),
           fixtures,
         };
         return {
@@ -693,6 +698,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
         if (identifier === undefined) throw new Error(`Cannot generate HTTP find-by-id test for entity '${entity.name}' without an identifier.`);
+        const identifierRejection = resolveIdentifierRejectionFixture(identifier.type);
         const imports = new JavaImportCollector();
         imports.add(`${namespace}.infra.database.domains.${domainName}.entity.${entityType}Entity`);
         imports.add(`${namespace}.infra.database.domains.${domainName}.repository.${entityType}Repository`);
@@ -710,16 +716,21 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         imports.add("org.springframework.test.context.ActiveProfiles");
         if (entity.audited === true) {
           imports.add("java.time.LocalDateTime");
+          imports.add("java.time.format.DateTimeFormatter");
         }
         const fixtures = [
           ...entity.attributes.map((attribute, index) => {
             const javaType = this.typeResolver.resolve(attribute.type);
+            const constantName = toJavaConstantName(`${entity.name}_${attribute.name}`);
+            const expectedJsonText = resolveJavaJsonTextExpectation(javaType.name, constantName);
             imports.add(javaType.import);
+            if (expectedJsonText.import !== undefined) imports.add(expectedJsonText.import);
             return {
-              constantName: toJavaConstantName(`${entity.name}_${attribute.name}`),
+              constantName,
               type: javaType.name,
               javaExpression: this.fixtureResolver.resolve(attribute.type, index).javaExpression,
               jsonName: attribute.name,
+              expectedJsonTextExpression: expectedJsonText.comparisonExpression,
             };
           }),
           ...(entity.audited === true ? this.auditedDeclaredFixturesWithJsonName(entity.name) : []),
@@ -736,6 +747,8 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           identifierConstantName: toJavaConstantName(`${entity.name}_${identifier.name}`),
           missingIdentifierExpression: this.fixtureResolver.resolve(identifier.type, 1).javaExpression,
           endpointPath: toRestCollectionPath(entity.name, entity.plural),
+          identifierRequiresParsing: identifierRejection.requiresParsing,
+          invalidIdentifierPathLiteral: identifierRejection.invalidPathLiteral,
         };
         return {
           templateId: "configuration-http-find-by-id-test",
@@ -930,16 +943,19 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           originalEntityConstructorArguments: entity.audited === true
             ? [...originalFixtures.map((fixture) => fixture.constantName), ...this.auditedEntityFixtureArguments()]
             : originalFixtures.map((fixture) => fixture.constantName),
-          commandArguments: updatedFixtures.map((fixture) => fixture.constantName),
+          commandArguments: identifierFirstValues(entity.attributes, updatedFixtures.map((fixture) => fixture.constantName)),
           assertionFixtures: updatedFixtures.map((fixture) => ({ constantName: fixture.constantName, accessorName: fixture.accessorName })),
           identifierExpression: identifierFixture.constantName,
           notFoundExceptionType: "NotFoundException",
           notFoundMessageKey: `${domainName}.not-found`,
           notFoundDefaultMessage: `${entityType} was not found.`,
           missingIdentifierExpression: missingIdentifierFixture.constantName,
-          missingCommandArguments: entity.attributes.map((attribute) => attribute.identifier
-            ? missingIdentifierFixture.constantName
-            : updatedFixtures.find((fixture) => fixture.attribute === attribute)!.constantName),
+          missingCommandArguments: identifierFirstValues(
+            entity.attributes,
+            entity.attributes.map((attribute) => attribute.identifier
+              ? missingIdentifierFixture.constantName
+              : updatedFixtures.find((fixture) => fixture.attribute === attribute)!.constantName),
+          ),
         };
         return {
           templateId: "configuration-update-persistence-test",

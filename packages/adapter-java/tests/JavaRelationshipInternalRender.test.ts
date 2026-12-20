@@ -67,6 +67,17 @@ function buildApplication(): ApplicationModel {
       { name: "flag", target: simpleEntity("Flag", "boolean"), cardinality: "many-to-one", required: false, onDelete: "restrict" },
     ],
   };
+  const shipment: Entity = {
+    name: "Shipment",
+    attributes: [
+      { name: "status", type: "string", required: true },
+      { ...uuidId(), name: "id" },
+      { name: "note", type: "string", required: false },
+    ],
+    relationships: [
+      { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+    ],
+  };
   const link: Entity = {
     name: "Link",
     attributes: [
@@ -83,6 +94,7 @@ function buildApplication(): ApplicationModel {
     namespace,
     entities: [
       order,
+      shipment,
       customer,
       tier,
       simpleEntity("Region", "int64"),
@@ -215,6 +227,58 @@ describe("internal Java relationship render", () => {
       expect(orderControllerTest).toContain("shouldPatchWithReferrerIdExplicitNull");
       expect(orderControllerTest).toContain("shouldPatchWithReferrerIdSupplied");
 
+      const shipmentCreateCommand = core.find((artifact) => artifact.templateId === "core-create-command" && artifact.outputVariables?.domainName === "shipment");
+      expect((shipmentCreateCommand?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+        .toEqual(["id", "status", "note", "customerId"]);
+      const shipmentUpdateCommand = core.find((artifact) => artifact.templateId === "core-update-command" && artifact.outputVariables?.domainName === "shipment");
+      expect((shipmentUpdateCommand?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+        .toEqual(["id", "status", "note", "customerId"]);
+      const shipmentPatchCommand = core.find((artifact) => artifact.templateId === "core-patch-command" && artifact.outputVariables?.domainName === "shipment");
+      expect((shipmentPatchCommand?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+        .toEqual(["id", "status", "statusProvided", "note", "noteProvided", "customerId", "customerIdProvided"]);
+      const shipmentCreateTest = core.find((artifact) => artifact.templateId === "core-create-usecase-interactor-test" && artifact.outputVariables?.domainName === "shipment");
+      expect((shipmentCreateTest?.model as { commandArguments: string[] }).commandArguments).toEqual([
+        'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+        '"sample"',
+        '"sample-3"',
+        'UUID.fromString("11111111-1111-1111-1111-111111111112")',
+      ]);
+      const shipmentCreateRequest = rest.find((artifact) => artifact.templateId === "entrypoints-rest-domain-create-request" && artifact.outputVariables?.domainName === "shipment");
+      expect(shipmentCreateRequest?.model).toMatchObject({
+        components: [
+          { name: "status", type: "String" },
+          { name: "id", type: "UUID" },
+          { name: "note", type: "String" },
+          { name: "customerId", type: "UUID" },
+        ],
+        commandArguments: ["id", "status", "note", "customerId"],
+      });
+      const shipmentUpdateRequest = rest.find((artifact) => artifact.templateId === "entrypoints-rest-domain-update-request" && artifact.outputVariables?.domainName === "shipment");
+      expect(shipmentUpdateRequest?.model).toMatchObject({
+        components: [
+          { name: "status", type: "String" },
+          { name: "note", type: "String" },
+          { name: "customerId", type: "UUID" },
+        ],
+        commandArguments: ["id", "status", "note", "customerId"],
+      });
+      const shipmentControllerTest = await engine.render(
+        "entrypoints-rest/domain/controller-test.java.njk",
+        rest.find((artifact) => artifact.templateId === "entrypoints-rest-controller-test" && artifact.outputVariables?.domainName === "shipment")!.model,
+      );
+      expect(shipmentControllerTest).toContain("new CreateShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, SHIPMENT_NOTE, SHIPMENT_CUSTOMER_ID);");
+      expect(shipmentControllerTest).toContain("new UpdateShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, SHIPMENT_NOTE, SHIPMENT_CUSTOMER_ID);");
+      expect(shipmentControllerTest).toContain("new PatchShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, true, SHIPMENT_NOTE, true, SHIPMENT_CUSTOMER_ID, true);");
+      expect(shipmentControllerTest).toContain("new Shipment(SHIPMENT_STATUS, SHIPMENT_ID, SHIPMENT_NOTE,");
+
+      const tenantControllerTest = await engine.render(
+        "entrypoints-rest/domain/controller-test.java.njk",
+        rest.find((artifact) => artifact.templateId === "entrypoints-rest-controller-test" && artifact.outputVariables?.domainName === "tenant")!.model,
+      );
+      expect(tenantControllerTest).toContain("void shouldRejectInvalidIdentifier() throws Exception");
+      expect(tenantControllerTest).toContain(".content(\"{\\\"id\\\":[],\\\"label\\\":\\\"sample-2\\\"}\")");
+      expect(tenantControllerTest).not.toContain("/not-an-identifier");
+
       const customerInteractorTest = await engine.render(
         "core/usecase/create/interactor-test.java.njk",
         core.find((artifact) => artifact.templateId === "core-create-usecase-interactor-test" && artifact.outputVariables?.domainName === "customer")!.model,
@@ -245,6 +309,10 @@ describe("internal Java relationship render", () => {
       expect(testClassNames).toEqual(expect.arrayContaining([
         `${namespace}.core.domains.order.usecase.create.CreateOrderUseCaseInteractorTests`,
         `${namespace}.core.domains.order.usecase.patch.PatchOrderUseCaseInteractorTests`,
+        `${namespace}.core.domains.shipment.usecase.create.CreateShipmentUseCaseInteractorTests`,
+        `${namespace}.core.domains.shipment.usecase.update.UpdateShipmentUseCaseInteractorTests`,
+        `${namespace}.core.domains.shipment.usecase.patch.PatchShipmentUseCaseInteractorTests`,
+        `${namespace}.core.domains.shipment.model.ShipmentValidationTests`,
         `${namespace}.core.domains.customer.usecase.patch.PatchCustomerUseCaseInteractorTests`,
         `${namespace}.core.domains.link.model.LinkValidationTests`,
         `${namespace}.core.common.filter.FilterConditionTests`,
@@ -610,6 +678,7 @@ public final class MockMvcResultMatchers {
     public ResultMatcher isOk() { return matcher(); }
     public ResultMatcher isCreated() { return matcher(); }
     public ResultMatcher isNoContent() { return matcher(); }
+    public ResultMatcher isBadRequest() { return matcher(); }
     public ResultMatcher is4xxClientError() { return matcher(); }
     private static ResultMatcher matcher() { return value -> { }; }
   }
@@ -696,6 +765,11 @@ import io.example.core.domains.order.usecase.update.UpdateOrderCommand;
 import io.example.core.domains.order.usecase.update.UpdateOrderUseCase;
 import io.example.core.domains.region.model.Region;
 import io.example.core.domains.segment.model.Segment;
+import io.example.core.domains.shipment.model.Shipment;
+import io.example.core.domains.shipment.model.ShipmentTombstone;
+import io.example.core.domains.shipment.usecase.create.CreateShipmentCommand;
+import io.example.core.domains.shipment.usecase.patch.PatchShipmentCommand;
+import io.example.core.domains.shipment.usecase.update.UpdateShipmentCommand;
 import io.example.core.domains.tier.model.Tier;
 import io.example.core.domains.tenant.model.Tenant;
 import io.example.entrypoint.rest.domains.customer.CustomerResponse;
@@ -706,6 +780,10 @@ import io.example.entrypoint.rest.domains.order.OrderTombstoneResponse;
 import io.example.entrypoint.rest.domains.order.request.CreateOrderRequest;
 import io.example.entrypoint.rest.domains.order.request.PatchOrderRequest;
 import io.example.entrypoint.rest.domains.order.request.UpdateOrderRequest;
+import io.example.entrypoint.rest.domains.shipment.ShipmentController;
+import io.example.entrypoint.rest.domains.shipment.request.CreateShipmentRequest;
+import io.example.entrypoint.rest.domains.shipment.request.PatchShipmentRequest;
+import io.example.entrypoint.rest.domains.shipment.request.UpdateShipmentRequest;
 import org.springframework.http.ResponseEntity;
 
 public class Harness {
@@ -948,6 +1026,53 @@ public class Harness {
     check(deleteCalled[0], "controller delete");
     controller.restore(orderId);
     check(restoreCalled[0], "controller restore");
+
+    UUID shipmentId = UUID.fromString("00000000-0000-0000-0000-000000000200");
+    Shipment shipment = new Shipment("ready", shipmentId, "fragile", customer);
+    CreateShipmentRequest shipmentCreateRequest = new CreateShipmentRequest("ready", shipmentId, "fragile", customer.getId());
+    CreateShipmentCommand shipmentCreateCommand = shipmentCreateRequest.toCommand();
+    check(shipmentCreateCommand.id().equals(shipmentId), "non-first identifier create command id");
+    check(shipmentCreateCommand.status().equals("ready"), "non-first identifier create command status");
+    check(shipmentCreateCommand.note().equals("fragile"), "non-first identifier create command note");
+    check(shipmentCreateCommand.customerId().equals(customer.getId()), "non-first identifier create command relationship");
+
+    UpdateShipmentRequest shipmentUpdateRequest = new UpdateShipmentRequest("closed", "updated", customer.getId());
+    UpdateShipmentCommand shipmentUpdateCommand = shipmentUpdateRequest.toCommand(shipmentId);
+    check(shipmentUpdateCommand.id().equals(shipmentId), "non-first identifier update command id");
+    check(shipmentUpdateCommand.status().equals("closed"), "non-first identifier update command status");
+    check(shipmentUpdateCommand.note().equals("updated"), "non-first identifier update command note");
+    check(shipmentUpdateCommand.customerId().equals(customer.getId()), "non-first identifier update command relationship");
+
+    PatchShipmentRequest shipmentPatchRequest = new PatchShipmentRequest();
+    shipmentPatchRequest.setStatus("patched");
+    shipmentPatchRequest.setCustomerId(customer.getId());
+    PatchShipmentCommand shipmentPatchCommand = shipmentPatchRequest.toCommand(shipmentId);
+    check(shipmentPatchCommand.id().equals(shipmentId), "non-first identifier patch command id");
+    check(shipmentPatchCommand.status().equals("patched") && shipmentPatchCommand.statusProvided(), "non-first identifier patch command status");
+    check(shipmentPatchCommand.note() == null && !shipmentPatchCommand.noteProvided(), "non-first identifier patch command omitted note");
+    check(shipmentPatchCommand.customerId().equals(customer.getId()) && shipmentPatchCommand.customerIdProvided(), "non-first identifier patch command relationship");
+
+    ShipmentTombstone shipmentTombstone = new ShipmentTombstone("ready", shipmentId, "fragile", Instant.parse("2026-02-02T08:00:00Z"));
+    CreateShipmentCommand[] receivedShipmentCreate = new CreateShipmentCommand[1];
+    UpdateShipmentCommand[] receivedShipmentUpdate = new UpdateShipmentCommand[1];
+    PatchShipmentCommand[] receivedShipmentPatch = new PatchShipmentCommand[1];
+    ShipmentController shipmentController = new ShipmentController(
+        (expression, pageRequest) -> new PageResult<>(List.of(shipment), 0, 20, 1L),
+        id -> shipment,
+        command -> { receivedShipmentCreate[0] = command; return shipment; },
+        command -> { receivedShipmentUpdate[0] = command; return shipment; },
+        command -> { receivedShipmentPatch[0] = command; return shipment; },
+        command -> { },
+        (expression, pageRequest) -> new PageResult<>(List.of(shipmentTombstone), 0, 20, 1L),
+        id -> shipmentTombstone,
+        command -> { });
+    ResponseEntity<io.example.entrypoint.rest.domains.shipment.ShipmentResponse> shipmentCreated = shipmentController.create(shipmentCreateRequest);
+    check(shipmentCreated.statusCode() == 201 && shipmentCreated.location().equals(URI.create("/shipments/" + shipmentId)), "non-first identifier controller create response");
+    check(receivedShipmentCreate[0].id().equals(shipmentId) && receivedShipmentCreate[0].status().equals("ready") && receivedShipmentCreate[0].customerId().equals(customer.getId()), "non-first identifier controller create command");
+    shipmentController.update(shipmentId, shipmentUpdateRequest);
+    check(receivedShipmentUpdate[0].id().equals(shipmentId) && receivedShipmentUpdate[0].status().equals("closed") && receivedShipmentUpdate[0].note().equals("updated"), "non-first identifier controller update command");
+    shipmentController.patch(shipmentId, shipmentPatchRequest);
+    check(receivedShipmentPatch[0].id().equals(shipmentId) && receivedShipmentPatch[0].status().equals("patched") && receivedShipmentPatch[0].customerId().equals(customer.getId()), "non-first identifier controller patch command");
   }
 }
 `;

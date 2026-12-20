@@ -1,5 +1,6 @@
 import type { Entity } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
+import { resolveIdentifierRejectionFixture } from "../fixtures/IdentifierRejectionFixture.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaHttpDeleteTestTemplateModel, JavaHttpDeleteTestFixture } from "../model/JavaHttpDeleteTestTemplateModel.js";
 import { toJavaConstantName } from "../naming/JavaConstantName.js";
@@ -20,6 +21,7 @@ export function createJavaHttpDeleteTestModel(
   const identifierIndex = entity.attributes.findIndex((attribute) => attribute.identifier);
   const identifier = entity.attributes[identifierIndex];
   if (identifier === undefined) throw new Error(`Cannot generate the HTTP delete test for entity '${entity.name}' without an identifier.`);
+  const identifierRejection = resolveIdentifierRejectionFixture(identifier.type);
 
   const imports = new JavaImportCollector();
   imports.add(`${namespace}.infra.database.domains.${domainName}.entity.${entityType}Entity`);
@@ -69,6 +71,8 @@ export function createJavaHttpDeleteTestModel(
     repositoryFieldName: toJavaFieldName(`${entityType}Repository`),
     identifierConstantName: fixtures[identifierIndex]!.constantName,
     missingIdentifierExpression: fixtureResolver.resolve(identifier.type, (occurrences.get(identifier.type) ?? 1)).javaExpression,
+    identifierRequiresParsing: identifierRejection.requiresParsing,
+    invalidIdentifierPathLiteral: identifierRejection.invalidPathLiteral,
     entityConstructorArguments,
     fixtures,
   };

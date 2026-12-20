@@ -33,7 +33,7 @@ class {{ className }} {
 
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = OBJECT_MAPPER.readTree(response.body());
-{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo(String.valueOf({% if fixture.updatedConstantName %}{{ fixture.updatedConstantName }}{% else %}{{ fixture.constantName }}{% endif %}));
+{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo({{ fixture.expectedJsonTextExpression }});
 {% endfor %}        var persisted = {{ repositoryFieldName }}.findById({{ identifierConstantName }}).orElseThrow();
 {% for fixture in updatedFixtures %}        assertThat(persisted.{{ fixture.accessorName }}()).isEqualTo({{ fixture.constantName }});
 {% endfor %}    }
@@ -48,7 +48,7 @@ class {{ className }} {
         HttpResponse<String> response = get("{{ endpointPath }}/" + {{ identifierConstantName }});
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = OBJECT_MAPPER.readTree(response.body());
-{% for fixture in updatedFixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo(String.valueOf({{ fixture.constantName }}));
+{% for fixture in updatedFixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo({{ fixture.expectedJsonTextExpression }});
 {% endfor %}    }
 
     @Test
@@ -70,12 +70,12 @@ class {{ className }} {
     void shouldRejectInvalidJson() throws Exception {
         assertThat(put("{{ endpointPath }}/" + {{ identifierConstantName }}, {{ invalidJsonPayloadExpression }}).statusCode()).isEqualTo(400);
     }
-
+{% if identifierRequiresParsing %}
     @Test
     void shouldRejectInvalidPathIdentifier() throws Exception {
-        assertThat(put("{{ endpointPath }}/not-a-uuid", {{ validUpdatePayloadExpression }}).statusCode()).isEqualTo(400);
+        assertThat(put("{{ endpointPath }}/{{ invalidIdentifierPathLiteral }}", {{ validUpdatePayloadExpression }}).statusCode()).isEqualTo(400);
     }
-
+{% endif %}
     private HttpResponse<String> put(String path, String body) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json");

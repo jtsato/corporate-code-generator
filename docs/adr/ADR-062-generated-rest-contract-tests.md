@@ -29,7 +29,12 @@ received.
 - The test covers all nine generated operations: create (201 plus `Location`),
   find by id, update, patch, delete (204), restore (204), find deleted by id,
   the paged listing with its metadata, and the paged deleted listing. It also
-  asserts that an unparseable identifier is rejected with a 4xx.
+  asserts identifier rejection appropriate to the identifier type: a non-string
+  identifier's unparseable path value is rejected with a 4xx, while a string
+  identifier, which accepts any path text, is checked by posting a create
+  request whose identifier JSON is the wrong type and expecting 400. The
+  unparseable path value comes from the controller-test model's centralized
+  `invalidPathLiteral`; the template does not hardcode the path segment.
 - Response bodies are asserted with `content().json(...)` rather than
   per-field `jsonPath` matchers. Jackson's comparison is type-correct — a
   `decimal` attribute serializes as a JSON number, which a
@@ -41,6 +46,12 @@ received.
   request-to-command mapping, which is the part of the controller most likely
   to break, and it is why the patch case can assert the interleaved
   `value, valueProvided` argument order the patch command actually declares.
+  Generated create/update/PATCH commands declare the identifier first, followed
+  by the non-identifier attributes in declared order and then relationship
+  identifiers; request records keep entity attribute order and `toCommand()`
+  reorders its arguments to match. Controller tests build expected commands
+  with the same identifier-first order, while entity and tombstone constructor
+  fixtures keep declared entity order.
 - The module generates a test-scoped `RestTestApplication` annotated
   `@SpringBootApplication`. A web slice locates a `@SpringBootConfiguration` by
   walking up from the test's own package; the runtime application lives in

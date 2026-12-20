@@ -3,6 +3,7 @@ export interface JavaHttpFindByIdTestFixture {
   readonly type: string;
   readonly javaExpression: string;
   readonly jsonName: string;
+  readonly expectedJsonTextExpression: string;
 }
 
 export interface JavaHttpFindByIdTestTemplateModel {
@@ -17,4 +18,6 @@ export interface JavaHttpFindByIdTestTemplateModel {
   readonly identifierConstantName: string;
   readonly missingIdentifierExpression: string;
   readonly endpointPath: string;
+  readonly identifierRequiresParsing: boolean;
+  readonly invalidIdentifierPathLiteral: string;
 }

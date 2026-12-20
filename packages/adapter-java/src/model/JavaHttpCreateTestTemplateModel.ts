@@ -5,6 +5,7 @@ export interface JavaHttpCreateFixtureModel {
   readonly jsonName: string;
   readonly accessorName: string;
   readonly jsonLiteral: string;
+  readonly expectedJsonTextExpression: string;
 }
 
 export interface JavaHttpCreateTestTemplateModel {

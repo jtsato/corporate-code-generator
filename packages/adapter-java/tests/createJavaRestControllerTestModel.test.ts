@@ -77,10 +77,13 @@ describe("createJavaRestControllerTestModel", () => {
       updateCommandArguments: ["WALLET_ID", "WALLET_BALANCE"],
       patchCommandArguments: ["WALLET_ID", "WALLET_BALANCE", "true"],
       createRequestMatchesExpectedBody: true,
+      identifierRequiresParsing: true,
+      invalidPathLiteral: "not-a-uuid",
       hasDistinctTombstoneExpectedBody: false,
       optionalRelationshipPatchScenarios: [],
       hasOptionalRelationshipPatchScenarios: false,
     });
+    expect(model.invalidIdentifierRequestBody).toBe(String.raw`{\"id\":\"not-a-uuid\",\"balance\":123.45}`);
     expect(model.expectedBody).toBe(model.createRequestBody);
     expect(model.updateRequestBody).toBe(model.createRequestBody);
     expect(model.expectedBody).toBe(String.raw`{\"id\":\"11111111-1111-1111-1111-111111111111\",\"balance\":123.45}`);
@@ -275,5 +278,115 @@ describe("createJavaRestControllerTestModel", () => {
     expect(customerSource).toContain('return new Customer(CUSTOMER_ID, CUSTOMER_NAME, CUSTOMER_ALIAS, LocalDateTime.parse("2026-01-15T10:30:00"), LocalDateTime.parse("2026-01-15T10:31:00"), new Tier(43L, "sample-2"));');
     expect(customerSource).toContain("return new CustomerTombstone(CUSTOMER_ID, CUSTOMER_NAME, CUSTOMER_ALIAS, LocalDateTime.parse(\"2026-01-15T10:30:00\"), LocalDateTime.parse(\"2026-01-15T10:31:00\"), DELETED_AT);");
     expect(customerSource).toContain("thenReturn(customerTombstone());");
+  });
+
+  it("orders command arguments identifier-first while keeping entity order and relationship suffix for non-first identifiers", async () => {
+    const customer: Entity = {
+      name: "Customer",
+      attributes: [
+        uuidId,
+        { name: "name", type: "string", required: true },
+      ],
+    };
+    const shipment: Entity = {
+      name: "Shipment",
+      attributes: [
+        { name: "status", type: "string", required: true },
+        uuidId,
+        { name: "note", type: "string", required: false },
+      ],
+      relationships: [
+        { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+      ],
+    };
+    const application: ApplicationModel = {
+      schemaVersion: "1.1",
+      name: "shipments",
+      namespace: "io.example",
+      entities: [shipment, customer],
+    };
+    const model = createJavaRestControllerTestModel(
+      shipment,
+      "io.example",
+      undefined,
+      undefined,
+      relationshipsFor("Shipment", application),
+    );
+
+    expect(model.identifierRequiresParsing).toBe(true);
+    expect(model.entityConstructorArguments.slice(0, 3)).toEqual(["SHIPMENT_STATUS", "SHIPMENT_ID", "SHIPMENT_NOTE"]);
+    expect(model.tombstoneConstructorArguments.slice(0, 3)).toEqual(["SHIPMENT_STATUS", "SHIPMENT_ID", "SHIPMENT_NOTE"]);
+    expect(model.createCommandArguments).toEqual(["SHIPMENT_ID", "SHIPMENT_STATUS", "SHIPMENT_NOTE", "SHIPMENT_CUSTOMER_ID"]);
+    expect(model.updateCommandArguments).toEqual(["SHIPMENT_ID", "SHIPMENT_STATUS", "SHIPMENT_NOTE", "SHIPMENT_CUSTOMER_ID"]);
+    expect(model.patchCommandArguments).toEqual([
+      "SHIPMENT_ID",
+      "SHIPMENT_STATUS",
+      "true",
+      "SHIPMENT_NOTE",
+      "true",
+      "SHIPMENT_CUSTOMER_ID",
+      "true",
+    ]);
+    expect(model.createRequestBody).toContain(String.raw`\"status\":\"sample\",\"id\":\"11111111-1111-1111-1111-111111111111\",\"note\":\"sample-2\"`);
+
+    const engine = new NunjucksTemplateEngine([templatePack]);
+    const source = await engine.render("entrypoints-rest/domain/controller-test.java.njk", model);
+    expect(source).toContain("new CreateShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, SHIPMENT_NOTE, SHIPMENT_CUSTOMER_ID);");
+    expect(source).toContain("new UpdateShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, SHIPMENT_NOTE, SHIPMENT_CUSTOMER_ID);");
+    expect(source).toContain("new PatchShipmentCommand(SHIPMENT_ID, SHIPMENT_STATUS, true, SHIPMENT_NOTE, true, SHIPMENT_CUSTOMER_ID, true);");
+    expect(source).toContain("new Shipment(SHIPMENT_STATUS, SHIPMENT_ID, SHIPMENT_NOTE,");
+  });
+
+  it("uses contract-safe identifier rejection for string identifiers and parse rejection for non-string identifiers", async () => {
+    const tenant: Entity = {
+      name: "Tenant",
+      attributes: [
+        { name: "id", type: "string", required: true, identifier: true },
+        { name: "label", type: "string", required: true },
+      ],
+    };
+    const tenantModel = createJavaRestControllerTestModel(tenant, "io.example");
+    expect(tenantModel.identifierRequiresParsing).toBe(false);
+    expect(tenantModel.invalidPathLiteral).toBe("");
+    expect(tenantModel.invalidIdentifierRequestBody).toBe(String.raw`{\"id\":[],\"label\":\"sample-2\"}`);
+
+    const engine = new NunjucksTemplateEngine([templatePack]);
+    const tenantSource = await engine.render("entrypoints-rest/domain/controller-test.java.njk", tenantModel);
+    expect(tenantSource).toContain("void shouldRejectInvalidIdentifier() throws Exception");
+    expect(tenantSource).toContain(String.raw`.content("{\"id\":[],\"label\":\"sample-2\"}")`);
+    expect(tenantSource).toContain(".andExpect(status().isBadRequest());");
+    expect(tenantSource).not.toContain("/not-an-identifier");
+
+    const wallet: Entity = {
+      name: "Wallet",
+      attributes: [
+        uuidId,
+        { name: "balance", type: "decimal", required: true, identifier: false },
+      ],
+    };
+    const walletSource = await engine.render("entrypoints-rest/domain/controller-test.java.njk", createJavaRestControllerTestModel(wallet, "io.example"));
+    expect(walletSource).toContain("void shouldRejectUnparseableIdentifier() throws Exception");
+    expect(walletSource).toContain("get(\"/wallets/not-a-uuid\")");
+    expect(walletSource).not.toContain("/not-an-identifier");
+    expect(walletSource).not.toContain("shouldRejectInvalidIdentifier");
+  });
+
+  it("renders the centralized type-specific invalid path literal for datetime identifiers", async () => {
+    const appointment: Entity = {
+      name: "Appointment",
+      attributes: [
+        { name: "id", type: "datetime", required: true, identifier: true },
+        { name: "label", type: "string", required: true },
+      ],
+    };
+    const model = createJavaRestControllerTestModel(appointment, "io.example");
+    expect(model.identifierRequiresParsing).toBe(true);
+    expect(model.invalidPathLiteral).toBe("not-a-datetime");
+
+    const engine = new NunjucksTemplateEngine([templatePack]);
+    const source = await engine.render("entrypoints-rest/domain/controller-test.java.njk", model);
+    expect(source).toContain("void shouldRejectUnparseableIdentifier() throws Exception");
+    expect(source).toContain("get(\"/appointments/not-a-datetime\")");
+    expect(source).not.toContain("/not-an-identifier");
   });
 });

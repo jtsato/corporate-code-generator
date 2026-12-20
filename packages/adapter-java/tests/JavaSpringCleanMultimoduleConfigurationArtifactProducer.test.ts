@@ -1,5 +1,10 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { primitiveTypes, type PrimitiveType } from "@corporate-code-generator/core";
+import { NunjucksTemplateEngine } from "../../template-engine-nunjucks/src/index.js";
 import { JavaSpringCleanMultimoduleConfigurationArtifactProducer } from "../src/index.js";
+
+const templatePack = join(import.meta.dirname, "..", "..", "..", "template-packs", "java-spring-clean-multimodule");
 
 function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) {
   return {
@@ -14,6 +19,32 @@ function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) 
           { name: "balance", type: "decimal" as const, required: true, identifier: false },
         ],
         audited,
+      }],
+    },
+    profile: {
+      id: "java-spring-clean-multimodule",
+      version: "0.1.0",
+      technology: { language: "java", languageVersion: "25", framework: "spring-boot" },
+      architecture: { style: "clean-architecture" },
+      templatePack: { id: "java-spring-clean-multimodule", version: "0.1.0" },
+      modules: [{ id: "configuration", requires: [] }],
+    },
+    modules: [{ id: "configuration", requires: [] }],
+  };
+}
+
+function buildNonFirstIdentifierRequest(identifierType: PrimitiveType = "uuid") {
+  return {
+    application: {
+      schemaVersion: "1.0",
+      name: "wallet-service",
+      namespace: "io.github.jtsato.walletservice",
+      entities: [{
+        name: "Wallet",
+        attributes: [
+          { name: "balance", type: "decimal" as const, required: true, identifier: false },
+          { name: "id", type: identifierType, required: true, identifier: true },
+        ],
       }],
     },
     profile: {
@@ -341,21 +372,30 @@ describe("JavaSpringCleanMultimoduleConfigurationArtifactProducer", () => {
     expect((plainFindById?.model as { fixtures: { constantName: string }[] }).fixtures.map((fixture) => fixture.constantName)).toEqual(["WALLET_ID", "WALLET_BALANCE"]);
   });
 
-  it("declares createdAt/updatedAt json-name fixtures with non-zero-second literals only when audited (configuration-http-find-by-id-test)", () => {
-    // These fixtures deliberately use non-zero seconds: the generated assertion compares
-    // String.valueOf(LocalDateTime) against Jackson's JSON text, and LocalDateTime#toString()
-    // drops a trailing ":00" that Jackson's serializer does not.
+  it("declares createdAt/updatedAt json-name fixtures with formatter-based JSON text assertions only when audited (configuration-http-find-by-id-test)", () => {
     const producer = new JavaSpringCleanMultimoduleConfigurationArtifactProducer();
 
     const audited = producer.produce(buildRequest({ audited: true }));
     const auditedHttpFindById = audited.find((artifact) => artifact.templateId === "configuration-http-find-by-id-test");
+    expect((auditedHttpFindById?.model as { imports: string[] }).imports).toContain("java.time.format.DateTimeFormatter");
     expect((auditedHttpFindById?.model as { fixtures: unknown[] }).fixtures).toEqual(expect.arrayContaining([
-      expect.objectContaining({ constantName: "WALLET_CREATED_AT", jsonName: "createdAt", javaExpression: 'LocalDateTime.parse("2026-01-15T10:30:15")' }),
-      expect.objectContaining({ constantName: "WALLET_UPDATED_AT", jsonName: "updatedAt", javaExpression: 'LocalDateTime.parse("2026-01-15T10:31:45")' }),
+      expect.objectContaining({
+        constantName: "WALLET_CREATED_AT",
+        jsonName: "createdAt",
+        javaExpression: 'LocalDateTime.parse("2026-01-15T10:30:00")',
+        expectedJsonTextExpression: "DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(WALLET_CREATED_AT)",
+      }),
+      expect.objectContaining({
+        constantName: "WALLET_UPDATED_AT",
+        jsonName: "updatedAt",
+        javaExpression: 'LocalDateTime.parse("2026-01-15T10:31:00")',
+        expectedJsonTextExpression: "DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(WALLET_UPDATED_AT)",
+      }),
     ]));
 
     const notAudited = producer.produce(buildRequest({ audited: false }));
     const plainHttpFindById = notAudited.find((artifact) => artifact.templateId === "configuration-http-find-by-id-test");
+    expect((plainHttpFindById?.model as { imports: string[] }).imports).not.toContain("java.time.format.DateTimeFormatter");
     expect((plainHttpFindById?.model as { fixtures: { jsonName: string }[] }).fixtures.map((fixture) => fixture.jsonName)).toEqual(["id", "balance"]);
   });
 
@@ -525,6 +565,139 @@ describe("JavaSpringCleanMultimoduleConfigurationArtifactProducer", () => {
     const plainRecords = (plainFilteredPaging?.model as { records: { constructorArguments: string[] }[] }).records;
     expect(plainRecords.length).toBeGreaterThan(0);
     for (const record of plainRecords) expect(record.constructorArguments).toHaveLength(2);
+  });
+
+  it("orders create and update persistence command arguments identifier-first for non-first identifiers", () => {
+    const artifacts = new JavaSpringCleanMultimoduleConfigurationArtifactProducer().produce(buildNonFirstIdentifierRequest());
+
+    expect(artifacts.find((artifact) => artifact.templateId === "configuration-create-persistence-test")?.model).toMatchObject({
+      commandArguments: ["WALLET_ID", "WALLET_BALANCE"],
+      conflictCommandArguments: ["WALLET_ID", 'new BigDecimal("124.45")'],
+      fixtures: [
+        { constantName: "WALLET_BALANCE", javaExpression: 'new BigDecimal("123.45")' },
+        { constantName: "WALLET_ID", javaExpression: 'UUID.fromString("11111111-1111-1111-1111-111111111112")' },
+      ],
+    });
+    const update = artifacts.find((artifact) => artifact.templateId === "configuration-update-persistence-test")?.model as {
+      commandArguments: string[];
+      missingCommandArguments: string[];
+      originalEntityConstructorArguments: string[];
+      assertionFixtures: { constantName: string; accessorName: string }[];
+    };
+    expect(update.commandArguments).toEqual(["WALLET_ID", "WALLET_UPDATED_BALANCE"]);
+    expect(update.missingCommandArguments).toEqual(["WALLET_MISSING_ID", "WALLET_UPDATED_BALANCE"]);
+    expect(update.originalEntityConstructorArguments).toEqual(["WALLET_BALANCE", "WALLET_ID"]);
+    expect(update.assertionFixtures).toEqual([
+      { constantName: "WALLET_UPDATED_BALANCE", accessorName: "getBalance" },
+      { constantName: "WALLET_ID", accessorName: "getId" },
+    ]);
+  });
+
+  it("propagates type-aware identifier rejection into configuration HTTP tests", async () => {
+    const expectedPaths: Record<PrimitiveType, { readonly requiresParsing: boolean; readonly pathLiteral: string; readonly invalidJsonLiteral: string }> = {
+      string: { requiresParsing: false, pathLiteral: "", invalidJsonLiteral: "[]" },
+      boolean: { requiresParsing: true, pathLiteral: "not-a-boolean", invalidJsonLiteral: '"not-a-boolean"' },
+      int32: { requiresParsing: true, pathLiteral: "not-a-number", invalidJsonLiteral: '"not-a-number"' },
+      int64: { requiresParsing: true, pathLiteral: "not-a-number", invalidJsonLiteral: '"not-a-number"' },
+      decimal: { requiresParsing: true, pathLiteral: "not-a-decimal", invalidJsonLiteral: '"not-a-decimal"' },
+      uuid: { requiresParsing: true, pathLiteral: "not-a-uuid", invalidJsonLiteral: '"not-a-uuid"' },
+      date: { requiresParsing: true, pathLiteral: "not-a-date", invalidJsonLiteral: '"not-a-date"' },
+      datetime: { requiresParsing: true, pathLiteral: "not-a-datetime", invalidJsonLiteral: '"not-a-datetime"' },
+    };
+    const producer = new JavaSpringCleanMultimoduleConfigurationArtifactProducer();
+    const engine = new NunjucksTemplateEngine([templatePack]);
+
+    for (const identifierType of primitiveTypes) {
+      const expected = expectedPaths[identifierType];
+      const artifacts = producer.produce(buildNonFirstIdentifierRequest(identifierType));
+      const find = (templateId: string) => artifacts.find((artifact) => artifact.templateId === templateId)?.model as Record<string, unknown>;
+
+      for (const templateId of [
+        "configuration-http-find-by-id-test",
+        "configuration-http-delete-test",
+        "configuration-http-update-test",
+        "configuration-http-patch-test",
+      ]) {
+        expect(find(templateId), templateId).toMatchObject({
+          identifierRequiresParsing: expected.requiresParsing,
+          invalidIdentifierPathLiteral: expected.pathLiteral,
+        });
+      }
+      expect(find("configuration-http-create-test").invalidIdentifierPayloadExpression)
+        .toBe(JSON.stringify(`{"balance":123.45,"id":${expected.invalidJsonLiteral}}`));
+    }
+
+    const stringArtifacts = producer.produce(buildNonFirstIdentifierRequest("string"));
+    for (const [templateId, template] of [
+      ["configuration-http-find-by-id-test", "configuration/http-find-by-id-test.java.njk"],
+      ["configuration-http-delete-test", "configuration/http-delete-test.java.njk"],
+      ["configuration-http-update-test", "configuration/http-update-test.java.njk"],
+      ["configuration-http-patch-test", "configuration/http-patch-test.java.njk"],
+    ] as const) {
+      const model = stringArtifacts.find((artifact) => artifact.templateId === templateId)!.model;
+      const source = await engine.render(template, model);
+      expect(source, template).not.toContain("shouldRejectInvalidPathIdentifier");
+      expect(source, template).not.toContain("shouldRejectInvalidIdentifier");
+      expect(source, template).not.toContain("not-a-uuid");
+    }
+  });
+
+  it("uses ISO formatter JSON text assertions for datetime identifiers and datetime attributes across configuration HTTP tests", async () => {
+    const request = buildNonFirstIdentifierRequest("datetime");
+    request.application.entities[0]!.attributes.push(
+      { name: "recordedAt", type: "datetime", required: true, identifier: false },
+    );
+    const artifacts = new JavaSpringCleanMultimoduleConfigurationArtifactProducer().produce(request);
+    const find = (templateId: string) => artifacts.find((artifact) => artifact.templateId === templateId)?.model as {
+      imports: string[];
+      fixtures: { constantName: string; expectedJsonTextExpression: string }[];
+      updatedFixtures?: { constantName: string; expectedJsonTextExpression: string }[];
+    };
+    const engine = new NunjucksTemplateEngine([templatePack]);
+    const templates = [
+      ["configuration-http-create-test", "configuration/http-create-test.java.njk"],
+      ["configuration-http-find-by-id-test", "configuration/http-find-by-id-test.java.njk"],
+      ["configuration-http-update-test", "configuration/http-update-test.java.njk"],
+      ["configuration-http-patch-test", "configuration/http-patch-test.java.njk"],
+    ] as const;
+
+    for (const [templateId, template] of templates) {
+      const model = find(templateId);
+      expect(model.imports, templateId).toContain("java.time.format.DateTimeFormatter");
+      expect(model.fixtures, templateId).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          constantName: "WALLET_BALANCE",
+          expectedJsonTextExpression: templateId === "configuration-http-find-by-id-test" || templateId === "configuration-http-create-test"
+            ? "String.valueOf(WALLET_BALANCE)"
+            : "String.valueOf(WALLET_UPDATED_BALANCE)",
+        }),
+        expect.objectContaining({
+          constantName: "WALLET_ID",
+          expectedJsonTextExpression: "DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(WALLET_ID)",
+        }),
+        expect.objectContaining({
+          constantName: "WALLET_RECORDED_AT",
+          expectedJsonTextExpression: templateId === "configuration-http-find-by-id-test" || templateId === "configuration-http-create-test"
+            ? "DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(WALLET_RECORDED_AT)"
+            : "DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(WALLET_UPDATED_RECORDED_AT)",
+        }),
+      ]));
+      if (model.updatedFixtures !== undefined) {
+        expect(model.updatedFixtures, templateId).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            constantName: "WALLET_UPDATED_BALANCE",
+            expectedJsonTextExpression: "String.valueOf(WALLET_UPDATED_BALANCE)",
+          }),
+          expect.objectContaining({
+            constantName: "WALLET_UPDATED_RECORDED_AT",
+            expectedJsonTextExpression: "DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(WALLET_UPDATED_RECORDED_AT)",
+          }),
+        ]));
+      }
+      const source = await engine.render(template, model);
+      expect(source, templateId).toContain('assertThat(body.path("id").asText()).isEqualTo(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(WALLET_ID));');
+      expect(source, templateId).not.toContain("String.valueOf(WALLET_ID)");
+    }
   });
 
   it("extends every seeded record's constructorArguments only when audited (createJavaQuerydslFilterPersistenceTestModel)", () => {

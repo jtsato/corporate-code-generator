@@ -282,7 +282,7 @@ class WalletControllerTests {
 
     @Test
     void shouldRejectUnparseableIdentifier() throws Exception {
-        mockMvc.perform(get("/wallets/not-an-identifier").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/wallets/not-a-uuid").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().is4xxClientError());
     }
 }

@@ -44,6 +44,9 @@ export interface JavaRestControllerTestTemplateModel {
   readonly collectionPath: string;
   readonly identifierJsonName: string;
   readonly identifierConstantName: string;
+  readonly identifierRequiresParsing: boolean;
+  readonly invalidPathLiteral: string;
+  readonly invalidIdentifierRequestBody: string;
   readonly useCases: readonly JavaRestControllerTestUseCaseTemplateModel[];
   readonly fields: readonly JavaRestControllerTestFieldTemplateModel[];
   readonly relationshipFields: readonly JavaRestControllerTestRelationshipTemplateModel[];

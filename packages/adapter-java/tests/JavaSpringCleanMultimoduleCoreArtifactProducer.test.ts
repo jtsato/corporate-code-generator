@@ -29,6 +29,44 @@ function buildRequest({ audited = false }: { readonly audited?: boolean } = {}) 
   };
 }
 
+function buildNonFirstIdentifierRequest(): GenerationRequest {
+  const customer: Entity = {
+    name: "Customer",
+    attributes: [
+      { name: "id", type: "uuid", required: true, identifier: true },
+      { name: "name", type: "string", required: true },
+    ],
+  };
+  const shipment: Entity = {
+    name: "Shipment",
+    attributes: [
+      { name: "status", type: "string", required: true },
+      { name: "id", type: "uuid", required: true, identifier: true },
+      { name: "note", type: "string", required: false },
+    ],
+    relationships: [
+      { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+    ],
+  };
+  return {
+    application: {
+      schemaVersion: "1.1",
+      name: "shipment-service",
+      namespace: "io.github.jtsato.shipmentservice",
+      entities: [shipment, customer],
+    },
+    profile: {
+      id: "java-spring-clean-multimodule",
+      version: "0.1.0",
+      technology: { language: "java", languageVersion: "25", framework: "spring-boot" },
+      architecture: { style: "clean-architecture" },
+      templatePack: { id: "java-spring-clean-multimodule", version: "0.1.0" },
+      modules: [{ id: "core", requires: [] }],
+    },
+    modules: [{ id: "core", requires: [] }],
+  };
+}
+
 function buildRelationshipRequest({
   audited = false,
   targetIdType = "uuid",
@@ -826,5 +864,80 @@ describe("JavaSpringCleanMultimoduleCoreArtifactProducer", () => {
         ],
       },
     ]);
+  });
+
+  it("orders create, update and patch commands identifier-first for non-first identifiers with relationships", () => {
+    const producer = new JavaSpringCleanMultimoduleCoreArtifactProducer();
+    const artifacts = producer.produce(buildNonFirstIdentifierRequest());
+    const find = (templateId: string) => artifacts.find((artifact) =>
+      artifact.templateId === templateId && artifact.outputVariables?.domainName === "shipment");
+
+    const shipmentId = 'UUID.fromString("11111111-1111-1111-1111-111111111112")';
+    const customerId = 'UUID.fromString("11111111-1111-1111-1111-111111111112")';
+    const customerDomain = `new Customer(${customerId}, "sample-2")`;
+
+    expect((find("core-create-command")?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+      .toEqual(["id", "status", "note", "customerId"]);
+    expect((find("core-update-command")?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+      .toEqual(["id", "status", "note", "customerId"]);
+    expect((find("core-patch-command")?.model as { fields: { name: string }[] }).fields.map((field) => field.name))
+      .toEqual(["id", "status", "statusProvided", "note", "noteProvided", "customerId", "customerIdProvided"]);
+
+    const createTest = find("core-create-usecase-interactor-test")?.model as {
+      commandArguments: string[];
+      entityConstructorArguments: string[];
+      fieldAssertions: { accessorName: string; expectedExpression: string }[];
+      requiredFields: { fieldName: string; nullArguments: string[] }[];
+    };
+    expect(createTest.commandArguments).toEqual([shipmentId, '"sample"', '"sample-3"', customerId]);
+    expect(createTest.entityConstructorArguments).toEqual(['"sample"', shipmentId, '"sample-3"', customerDomain]);
+    expect(createTest.fieldAssertions).toEqual([
+      { accessorName: "getStatus", expectedExpression: '"sample"' },
+      { accessorName: "getId", expectedExpression: shipmentId },
+      { accessorName: "getNote", expectedExpression: '"sample-3"' },
+    ]);
+    expect(createTest.requiredFields).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        fieldName: "status",
+        nullArguments: [shipmentId, "null", '"sample-3"', customerId],
+      }),
+      expect.objectContaining({
+        fieldName: "customerId",
+        nullArguments: [shipmentId, '"sample"', '"sample-3"', "null"],
+      }),
+    ]));
+
+    const updateTest = find("core-update-usecase-interactor-test")?.model as {
+      commandArguments: string[];
+      entityConstructorArguments: string[];
+    };
+    expect(updateTest.commandArguments).toEqual([shipmentId, '"sample"', '"sample-3"', customerId]);
+    expect(updateTest.entityConstructorArguments).toEqual(['"sample"', shipmentId, '"sample-3"', customerDomain]);
+
+    const patchTest = find("core-patch-usecase-interactor-test")?.model as {
+      commandArguments: string[];
+      updatedCommandArguments: string[];
+      emptyCommandArguments: string[];
+      currentEntityArguments: string[];
+      requiredFields: { fieldName: string; nullArguments: string[] }[];
+    };
+    expect(patchTest.commandArguments).toEqual([shipmentId, '"sample"', "true", '"sample-3"', "true", customerId, "true"]);
+    expect(patchTest.updatedCommandArguments).toEqual([
+      shipmentId,
+      '"sample-2"',
+      "true",
+      '"sample-4"',
+      "true",
+      customerId,
+      "true",
+    ]);
+    expect(patchTest.emptyCommandArguments).toEqual([shipmentId, "null", "false", "null", "false", "null", "false"]);
+    expect(patchTest.currentEntityArguments).toEqual(['"sample"', shipmentId, '"sample-3"', customerDomain]);
+    expect(patchTest.requiredFields).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        fieldName: "status",
+        nullArguments: [shipmentId, "null", "true", '"sample-3"', "true", customerId, "true"],
+      }),
+    ]));
   });
 });

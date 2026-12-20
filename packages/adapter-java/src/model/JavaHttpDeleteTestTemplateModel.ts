@@ -16,6 +16,8 @@ export interface JavaHttpDeleteTestTemplateModel {
   readonly repositoryFieldName: string;
   readonly identifierConstantName: string;
   readonly missingIdentifierExpression: string;
+  readonly identifierRequiresParsing: boolean;
+  readonly invalidIdentifierPathLiteral: string;
   readonly entityConstructorArguments: readonly string[];
   readonly fixtures: readonly JavaHttpDeleteTestFixture[];
 }

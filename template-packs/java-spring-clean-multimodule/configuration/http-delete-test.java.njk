@@ -68,12 +68,12 @@ class {{ className }} {
 
         assertThat(response.statusCode()).isEqualTo(404);
     }
-
+{% if identifierRequiresParsing %}
     @Test
     void shouldRejectInvalidPathIdentifier() throws Exception {
-        assertThat(delete("{{ endpointPath }}/not-a-uuid").statusCode()).isEqualTo(400);
+        assertThat(delete("{{ endpointPath }}/{{ invalidIdentifierPathLiteral }}").statusCode()).isEqualTo(400);
     }
-
+{% endif %}
     private HttpResponse<String> delete(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).DELETE().build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());

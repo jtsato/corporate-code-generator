@@ -6,6 +6,7 @@ export interface JavaHttpPatchTestFixture {
   readonly jsonName: string;
   readonly accessorName: string;
   readonly updatedConstantName: string | undefined;
+  readonly expectedJsonTextExpression: string;
 }
 
 export interface JavaHttpPatchTestTemplateModel {
@@ -20,6 +21,8 @@ export interface JavaHttpPatchTestTemplateModel {
   readonly repositoryFieldName: string;
   readonly identifierConstantName: string;
   readonly missingIdentifierExpression: string;
+  readonly identifierRequiresParsing: boolean;
+  readonly invalidIdentifierPathLiteral: string;
   readonly entityConstructorArguments: readonly string[];
   readonly validPatchPayloadExpression: string;
   readonly emptyPatchPayloadExpression: string;

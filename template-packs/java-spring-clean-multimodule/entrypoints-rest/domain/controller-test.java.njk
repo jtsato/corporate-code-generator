@@ -230,8 +230,13 @@ class {{ className }} {
     }
 
     @Test
-    void shouldRejectUnparseableIdentifier() throws Exception {
-        mockMvc.perform(get("{{ collectionPath }}/not-an-identifier").accept(MediaType.APPLICATION_JSON))
+    void {% if identifierRequiresParsing %}shouldRejectUnparseableIdentifier{% else %}shouldRejectInvalidIdentifier{% endif %}() throws Exception {
+{% if identifierRequiresParsing %}        mockMvc.perform(get("{{ collectionPath }}/{{ invalidPathLiteral }}").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().is4xxClientError());
-    }
+{% else %}        mockMvc.perform(post("{{ collectionPath }}")
+                .content("{{ invalidIdentifierRequestBody }}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest());
+{% endif %}    }
 }

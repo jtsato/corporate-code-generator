@@ -30,7 +30,7 @@ class {{ className }} {
 
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = new ObjectMapper().readTree(response.body());
-{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo(String.valueOf({{ fixture.constantName }}));
+{% for fixture in fixtures %}        assertThat(body.path("{{ fixture.jsonName }}").asText()).isEqualTo({{ fixture.expectedJsonTextExpression }});
 {% endfor %}    }
 
     @Test
@@ -41,14 +41,14 @@ class {{ className }} {
         JsonNode body = new ObjectMapper().readTree(response.body());
         assertThat(body.path("code").asInt()).isEqualTo(404);
     }
-
+{% if identifierRequiresParsing %}
     @Test
     void shouldRejectInvalidIdentifier() throws Exception {
-        HttpResponse<String> response = send("{{ endpointPath }}/not-a-uuid");
+        HttpResponse<String> response = send("{{ endpointPath }}/{{ invalidIdentifierPathLiteral }}");
 
         assertThat(response.statusCode()).isEqualTo(400);
     }
-
+{% endif %}
     private HttpResponse<String> send(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());

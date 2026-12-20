@@ -424,6 +424,114 @@ describe("JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer", () => {
     });
   });
 
+  it("orders request command arguments identifier-first for non-first identifiers with relationships", () => {
+    const customer: Entity = {
+      name: "Customer",
+      attributes: [
+        { name: "id", type: "uuid", required: true, identifier: true },
+        { name: "name", type: "string", required: true },
+      ],
+    };
+    const shipment: Entity = {
+      name: "Shipment",
+      attributes: [
+        { name: "status", type: "string", required: true },
+        { name: "id", type: "uuid", required: true, identifier: true },
+        { name: "note", type: "string", required: false },
+      ],
+      relationships: [
+        { name: "customer", target: customer, cardinality: "many-to-one", required: true, onDelete: "restrict" },
+      ],
+    };
+    const artifacts = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer().produce(buildRequest({
+      application: { schemaVersion: "1.1", name: "shipment-service", namespace: "io.github.jtsato.shipmentservice", entities: [shipment, customer] },
+    }));
+    const find = (templateId: string) => artifacts.find((artifact) =>
+      artifact.templateId === templateId && artifact.outputVariables?.domainName === "shipment");
+
+    expect(find("entrypoints-rest-domain-create-request")?.model).toMatchObject({
+      components: [
+        { name: "status", type: "String" },
+        { name: "id", type: "UUID" },
+        { name: "note", type: "String" },
+        { name: "customerId", type: "UUID" },
+      ],
+      commandArguments: ["id", "status", "note", "customerId"],
+    });
+    expect(find("entrypoints-rest-domain-update-request")?.model).toMatchObject({
+      components: [
+        { name: "status", type: "String" },
+        { name: "note", type: "String" },
+        { name: "customerId", type: "UUID" },
+      ],
+      commandArguments: ["id", "status", "note", "customerId"],
+    });
+    expect(find("entrypoints-rest-domain-patch-request")?.model).toMatchObject({
+      components: [
+        { name: "status", type: "String", accessorName: "getStatus", setterName: "setStatus" },
+        { name: "note", type: "String", accessorName: "getNote", setterName: "setNote" },
+        { name: "customerId", type: "UUID", accessorName: "getCustomerId", setterName: "setCustomerId" },
+      ],
+      commandArguments: ["id", "status", "statusProvided", "note", "noteProvided", "customerId", "customerIdProvided"],
+    });
+    expect(find("entrypoints-rest-controller-test")?.model).toMatchObject({
+      entityConstructorArguments: [
+        "SHIPMENT_STATUS",
+        "SHIPMENT_ID",
+        "SHIPMENT_NOTE",
+        'new Customer(UUID.fromString("11111111-1111-1111-1111-111111111112"), "sample-2")',
+      ],
+      createCommandArguments: ["SHIPMENT_ID", "SHIPMENT_STATUS", "SHIPMENT_NOTE", "SHIPMENT_CUSTOMER_ID"],
+      updateCommandArguments: ["SHIPMENT_ID", "SHIPMENT_STATUS", "SHIPMENT_NOTE", "SHIPMENT_CUSTOMER_ID"],
+      patchCommandArguments: [
+        "SHIPMENT_ID",
+        "SHIPMENT_STATUS",
+        "true",
+        "SHIPMENT_NOTE",
+        "true",
+        "SHIPMENT_CUSTOMER_ID",
+        "true",
+      ],
+    });
+  });
+
+  it("exposes type-aware identifier rejection metadata for string identifiers", () => {
+    const artifacts = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer().produce(buildRequest({
+      application: {
+        entities: [{
+          name: "Tenant",
+          attributes: [
+            { name: "id", type: "string", required: true, identifier: true },
+            { name: "label", type: "string", required: true },
+          ],
+        }],
+      },
+    }));
+    expect(artifacts.find((artifact) => artifact.templateId === "entrypoints-rest-controller-test")?.model).toMatchObject({
+      identifierRequiresParsing: false,
+      invalidPathLiteral: "",
+      invalidIdentifierRequestBody: String.raw`{\"id\":[],\"label\":\"sample-2\"}`,
+    });
+  });
+
+  it("exposes the centralized invalid path literal for non-string identifiers", () => {
+    const artifacts = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer().produce(buildRequest({
+      application: {
+        entities: [{
+          name: "Appointment",
+          attributes: [
+            { name: "id", type: "datetime", required: true, identifier: true },
+            { name: "label", type: "string", required: true },
+          ],
+        }],
+      },
+    }));
+    expect(artifacts.find((artifact) => artifact.templateId === "entrypoints-rest-controller-test")?.model).toMatchObject({
+      identifierRequiresParsing: true,
+      invalidPathLiteral: "not-a-datetime",
+    });
+  });
+
   it("does NOT add createdAt/updatedAt when entity is not audited", () => {
     const producer = new JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer();
     const artifacts = producer.produce(buildRequest({ application: { entities: [{ name: "Wallet", attributes: [{ name: "id", type: "uuid", identifier: true }, { name: "balance", type: "decimal", identifier: false }], audited: false }] } }));

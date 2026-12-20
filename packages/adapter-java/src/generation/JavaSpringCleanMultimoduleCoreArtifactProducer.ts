@@ -34,6 +34,7 @@ import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueRe
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
+import { identifierFirstIndexes, identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
 import { createJavaEntityTemplateModel } from "../transformers/createJavaEntityTemplateModel.js";
 import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { planJavaRelationshipNames, type JavaRelationshipName } from "../validation/JavaRelationshipNamingPlan.js";
@@ -84,7 +85,8 @@ function patchCommandArgumentList(
   nullified?: Attribute,
   nullifiedArguments: readonly string[] = [],
 ): readonly string[] {
-  return entity.attributes.flatMap((attribute, index) => {
+  return identifierFirstIndexes(entity.attributes).flatMap((index) => {
+    const attribute = entity.attributes[index]!;
     if (attribute === nullified) return nullifiedArguments;
     return attribute.identifier ? [fixtures[index]!] : [fixtures[index]!, "true"];
   });
@@ -490,7 +492,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     restoreInteractorTestImports.add("org.junit.jupiter.api.Test");
     restoreInteractorTestImports.add(identifierType.import);
     this.addAttributeImports(restoreInteractorTestImports, entity);
-    const createCommandFields = entity.attributes.map((attribute) => {
+    const orderedAttributes = identifierFirstIndexes(entity.attributes).map((index) => entity.attributes[index]!);
+    const createCommandFields = orderedAttributes.map((attribute) => {
       const required = optionally(attribute.required, identifierAwareRequiredMessages(domainName, attribute));
       return {
         name: attribute.name,
@@ -595,7 +598,10 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         messageKey: requiredMessageKey(domainName, attribute),
         testMethodSuffix: toJavaTypeName(attribute.name),
         nullArguments: [
-          ...entity.attributes.map((candidate, index) => candidate === attribute ? "null" : attributeFixtureArguments[index]!),
+          ...identifierFirstValues(
+            entity.attributes,
+            entity.attributes.map((candidate, index) => candidate === attribute ? "null" : attributeFixtureArguments[index]!),
+          ),
           ...relationshipCommandArguments,
         ],
       })),
@@ -604,7 +610,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         messageKey: `${domainName}.${relationship.identifierField.name}.required`,
         testMethodSuffix: toJavaTypeName(relationship.identifierField.name),
         nullArguments: [
-          ...attributeFixtureArguments,
+          ...identifierFirstValues(entity.attributes, attributeFixtureArguments),
           ...relationships.map((candidate) => candidate === relationship ? "null" : candidate.required ? candidate.identifierFixtureExpression : "null"),
         ],
       })),
@@ -620,7 +626,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       commandType: createCommandType,
       identifierType: identifierType.name,
       entityConstructorArguments: [...fixtureArguments, ...relationshipEntityArguments],
-      commandArguments: [...attributeFixtureArguments, ...relationshipCommandArguments],
+      commandArguments: [...identifierFirstValues(entity.attributes, attributeFixtureArguments), ...relationshipCommandArguments],
       fieldAssertions: entity.attributes.map((attribute, index) => ({
         accessorName: `get${toJavaTypeName(attribute.name)}`,
         expectedExpression: fixtureArguments[index]!,
@@ -692,7 +698,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       commandType: updateCommandType,
       identifierType: identifierType.name,
       entityConstructorArguments: [...fixtureArguments, ...relationshipEntityArguments],
-      commandArguments: [...attributeFixtureArguments, ...relationshipCommandArguments],
+      commandArguments: [...identifierFirstValues(entity.attributes, attributeFixtureArguments), ...relationshipCommandArguments],
       fieldAssertions: entity.attributes.map((attribute, index) => ({
         accessorName: `get${toJavaTypeName(attribute.name)}`,
         expectedExpression: fixtureArguments[index]!,
@@ -793,7 +799,10 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     const patchUpdatedAssertions = this.patchUpdatedAssertions(entity, patchFixtureArguments);
     const patchScenario = this.patchOptionalScenarioFields(entity, patchFixtureArguments, relationships);
     const optionalRelationshipScenarios = this.patchOptionalRelationshipScenarios(entity, patchFixtureArguments, relationships);
-    const patchEmptyCommandArguments = [...entity.attributes.flatMap((attribute, index) => attribute.identifier ? [patchFixtureArguments[index]!] : ["null", "false"]), ...relationships.flatMap(() => ["null", "false"])];
+    const patchEmptyCommandArguments = [
+      ...identifierFirstIndexes(entity.attributes).flatMap((index) => entity.attributes[index]!.identifier ? [patchFixtureArguments[index]!] : ["null", "false"]),
+      ...relationships.flatMap(() => ["null", "false"]),
+    ];
     const patchInteractorTestModel: JavaPatchUseCaseInteractorTestTemplateModel = {
       packageName: `${domainPackage}.usecase.patch`,
       imports: patchInteractorTestImports.values(),
@@ -1591,9 +1600,12 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
 
   private patchUpdatedArguments(entity: Entity, fixtures: readonly string[], relationships: readonly JavaRelationshipCoreRestModel[]): readonly string[] {
     return [
-      ...entity.attributes.flatMap((attribute, index) => attribute.identifier
-        ? [fixtures[index]!]
-        : [this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression, "true"]),
+      ...identifierFirstIndexes(entity.attributes).flatMap((index) => {
+        const attribute = entity.attributes[index]!;
+        return attribute.identifier
+          ? [fixtures[index]!]
+          : [this.fixtureResolver.resolve(attribute.type, index + 1).javaExpression, "true"];
+      }),
       ...relationships.flatMap((relationship) => [relationship.identifierFixtureExpression, "true"]),
     ];
   }

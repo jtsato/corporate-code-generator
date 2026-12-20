@@ -15,6 +15,7 @@ import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
+import { identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
 import { createJavaRestControllerTestModel } from "../transformers/createJavaRestControllerTestModel.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
@@ -394,7 +395,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
 }
 
 function createRequestModel(
-  attributes: readonly { readonly name: string; readonly type: Parameters<JavaTypeResolver["resolve"]>[0] }[],
+  attributes: readonly { readonly name: string; readonly type: Parameters<JavaTypeResolver["resolve"]>[0]; readonly identifier?: boolean }[],
   namespace: string,
   domainName: string,
   entityType: string,
@@ -420,7 +421,7 @@ function createRequestModel(
     components,
     commandType,
     commandPackageName: `${namespace}.core.domains.${domainName}.usecase.create`,
-    commandArguments: components.map((component) => component.name),
+    commandArguments: identifierFirstValues(attributes, components.map((component) => component.name)),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Entity } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
+import { resolveIdentifierRejectionFixture } from "../fixtures/IdentifierRejectionFixture.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type {
   JavaRestControllerTestFieldTemplateModel,
@@ -12,6 +13,7 @@ import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
+import { identifierFirstIndexes } from "../naming/IdentifierFirstOrder.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 import type { JavaRelationshipCoreRestModel } from "./createJavaRelationshipCoreRestModels.js";
@@ -42,6 +44,7 @@ export function createJavaRestControllerTestModel(
   if (identifier === undefined) {
     throw new Error(`Cannot generate the REST controller test for entity '${entity.name}' without an identifier.`);
   }
+  const identifierRejection = resolveIdentifierRejectionFixture(identifier.type);
 
   const imports = new JavaImportCollector();
   imports.add(`${namespace}.core.domains.${domainName}.model.${entityType}`);
@@ -133,6 +136,12 @@ export function createJavaRestControllerTestModel(
       ]
     : [];
   const createRequestBody = javaJsonBody([...attributeEntries, ...relationshipEntries]);
+  const invalidIdentifierRequestBody = javaJsonBody([
+    ...attributeEntries.map((entry, index) => index === identifierIndex
+      ? { name: entry.name, jsonLiteral: identifierRejection.invalidJsonLiteral }
+      : entry),
+    ...relationshipEntries,
+  ]);
   const updateRequestBody = javaJsonBody([...attributeEntries, ...relationshipEntries]);
   const patchAttributeEntries = attributeEntries.filter((_, index) => index !== identifierIndex);
   const patchRequestBody = javaJsonBody([...patchAttributeEntries, ...relationshipEntries]);
@@ -204,13 +213,22 @@ export function createJavaRestControllerTestModel(
     collectionPath: toRestCollectionPath(entity.name, entity.plural),
     identifierJsonName: identifier.name,
     identifierConstantName,
+    identifierRequiresParsing: identifierRejection.requiresParsing,
+    invalidPathLiteral: identifierRejection.invalidPathLiteral,
+    invalidIdentifierRequestBody,
     useCases,
     fields,
     relationshipFields,
     entityConstructorArguments,
     tombstoneConstructorArguments,
-    createCommandArguments: [...fields.map((field) => field.constantName), ...relationshipFields.map((field) => field.constantName)],
-    updateCommandArguments: [...fields.map((field) => field.constantName), ...relationshipFields.map((field) => field.constantName)],
+    createCommandArguments: [
+      ...identifierFirstIndexes(entity.attributes).map((index) => fields[index]!.constantName),
+      ...relationshipFields.map((field) => field.constantName),
+    ],
+    updateCommandArguments: [
+      ...identifierFirstIndexes(entity.attributes).map((index) => fields[index]!.constantName),
+      ...relationshipFields.map((field) => field.constantName),
+    ],
     patchCommandArguments: [
       ...patchCommandPrefix,
       ...relationshipFields.flatMap((field) => [field.constantName, "true"]),

@@ -1,5 +1,7 @@
 import type { Entity } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
+import { resolveJavaJsonTextExpectation } from "../fixtures/JavaJsonTextExpectation.js";
+import { resolveIdentifierRejectionFixture } from "../fixtures/IdentifierRejectionFixture.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaHttpCreateTestTemplateModel } from "../model/JavaHttpCreateTestTemplateModel.js";
 import { toJavaConstantName } from "../naming/JavaConstantName.js";
@@ -19,6 +21,7 @@ export function createJavaHttpCreateTestModel(
   const entityType = toJavaTypeName(entity.name);
   const identifier = entity.attributes.find((attribute) => attribute.identifier);
   if (identifier === undefined) throw new Error(`Cannot generate the HTTP create test for entity '${entity.name}' without an identifier.`);
+  const identifierRejection = resolveIdentifierRejectionFixture(identifier.type);
   const valueAttribute = entity.attributes.find((attribute) => !attribute.identifier);
   if (valueAttribute === undefined) throw new Error(`Cannot generate the HTTP create test for entity '${entity.name}' without a non-identifier attribute.`);
   const hasUniqueAttribute = entity.attributes.some((attribute) => attribute.unique === true)
@@ -46,14 +49,18 @@ export function createJavaHttpCreateTestModel(
     occurrenceCounts.set(attribute.type, occurrenceIndex + 1);
     const javaType = typeResolver.resolve(attribute.type);
     const value = fixtureResolver.resolve(attribute.type, occurrenceIndex);
+    const constantName = toJavaConstantName(`${entity.name}_${attribute.name}`);
+    const expectedJsonText = resolveJavaJsonTextExpectation(javaType.name, constantName);
     imports.add(javaType.import);
+    if (expectedJsonText.import !== undefined) imports.add(expectedJsonText.import);
     return {
-      constantName: toJavaConstantName(`${entity.name}_${attribute.name}`),
+      constantName,
       type: javaType.name,
       javaExpression: value.javaExpression,
       jsonName: attribute.name,
       accessorName: `get${toJavaTypeName(attribute.name)}`,
       jsonLiteral: value.jsonLiteral,
+      expectedJsonTextExpression: expectedJsonText.comparisonExpression,
     };
   });
 
@@ -68,7 +75,7 @@ export function createJavaHttpCreateTestModel(
   });
   const nullIdentifierValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(identifier) ? "null" : fixture.jsonLiteral);
   const nullValueValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(valueAttribute) ? "null" : fixture.jsonLiteral);
-  const invalidIdentifierValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(identifier) ? JSON.stringify("not-a-uuid") : fixture.jsonLiteral);
+  const invalidIdentifierValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(identifier) ? identifierRejection.invalidJsonLiteral : fixture.jsonLiteral);
 
   // The "reject duplicate" scenario seeds an already-persisted WalletEntity directly (not through the
   // create use case), so createdAt/updatedAt are NOT server-generated here — fixed literals are required
