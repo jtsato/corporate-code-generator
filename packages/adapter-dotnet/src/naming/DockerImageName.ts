@@ -1,7 +1,24 @@
 /** Normalizes an application name for use as a Docker image repository name. */
 export function normalizeDockerImageName(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  let normalized = "";
+  let separatorPending = false;
+
+  for (const character of value.toLowerCase()) {
+    const code = character.charCodeAt(0);
+    const alphanumeric = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+
+    if (!alphanumeric) {
+      separatorPending = normalized.length > 0;
+      continue;
+    }
+
+    if (separatorPending) {
+      normalized += "-";
+      separatorPending = false;
+    }
+
+    normalized += character;
+  }
+
+  return normalized;
 }

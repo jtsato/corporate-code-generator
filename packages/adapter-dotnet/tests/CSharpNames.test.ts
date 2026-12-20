@@ -15,6 +15,7 @@ describe("toCSharpName", () => {
     ["Wallet", "Wallet"],
     ["wallet_item", "Wallet_item"],
     ["a", "A"],
+    ["a0_9", "A0_9"],
     // Every C# keyword is lower case, so upper-casing the first character
     // always escapes it: this is why no keyword list is needed.
     ["class", "Class"],
@@ -22,13 +23,18 @@ describe("toCSharpName", () => {
     expect(toCSharpName(value)).toBe(expected);
   });
 
-  it.each(["", "1x", "_x", "wallet-item", "naïve", "wallet item", "Ünder"])(
+  it.each(["", "1x", "_x", "wallet-item", "naïve", "wallet item", "Ünder", "a١", "á", "a·b"])(
     "rejects %j",
     (value) => {
       expect(isValidCSharpName(value)).toBe(false);
       expect(() => toCSharpName(value)).toThrow(`'${value}' is not a valid C# name.`);
     },
   );
+  it("rejects identifiers with non-ASCII word characters", () => {
+    for (const suffix of ["٠", "١", "²", "９", "é", "Ω", "\\u200d"]) {
+      expect(isValidCSharpName(`a${suffix}`)).toBe(false);
+    }
+  });
 
   it("does not depend on the locale", () => {
     expect(toCSharpName("iban")).toBe("Iban");

@@ -99,21 +99,32 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
         outputVariables: {},
       }));
     const entityInvocations = (files: EntityFiles): readonly TemplateInvocation[] =>
-      application.entities.flatMap((entity) => files.map(([templateId, className]) => ({
-        templateId: persistence === "efcore" && templateId === "infra-persistence-repository"
-          ? "infra-persistence-efcore-repository"
-          : templateId,
-        model: templateId.endsWith("-test") || templateId.includes("provider-test")
-          ? entityModel(entity)
-          : persistence === "efcore" && templateId === "infra-persistence-repository"
-            ? {
+      application.entities.flatMap((entity) => files.map(([templateId, className]) => {
+        const invocationModel = (): object => {
+          if (templateId.endsWith("-test") || templateId.includes("provider-test")) {
+            return entityModel(entity);
+          }
+
+          if (persistence === "efcore" && templateId === "infra-persistence-repository") {
+            return {
               ...entity,
               efCoreDbContextNamespace: dbContextModel.namespace,
               efCoreDbContextType: dbContextModel.typeName,
-            }
-            : entity,
-        outputVariables: { featureName: entity.featureName, className: className(entity) },
-      })));
+            };
+          }
+
+          return entity;
+        };
+        const invocationTemplateId = persistence === "efcore" && templateId === "infra-persistence-repository"
+          ? "infra-persistence-efcore-repository"
+          : templateId;
+
+        return {
+          templateId: invocationTemplateId,
+          model: invocationModel(),
+          outputVariables: { featureName: entity.featureName, className: className(entity) },
+        };
+      }));
 
     const sourceEntities = request.application.entities;
     const dbContextModel = {

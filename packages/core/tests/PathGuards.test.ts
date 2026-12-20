@@ -29,7 +29,7 @@ describe("displayValue", () => {
   it("should keep a value of exactly the limit and truncate beyond it", () => {
     expect(displayValue("a".repeat(48))).toBe(`'${"a".repeat(48)}'`);
     expect(displayValue("a".repeat(49))).toBe(`'${"a".repeat(48)}...'`);
-    expect(displayValue("a".repeat(5000)).length).toBe(48 + 3 + 2);
+    expect(displayValue("a".repeat(5000))).toBe(`'${"a".repeat(48)}...'`);
   });
 
   it("should honour a custom limit", () => {

@@ -15,4 +15,20 @@ describe("normalizeDockerImageName", () => {
   it("does not leave separators at either end", () => {
     expect(normalizeDockerImageName("---Wallet---")).toBe("wallet");
   });
+
+  it.each([
+    ["", ""],
+    ["---", ""],
+    ["!!!Wallet@@@", "wallet"],
+    ["A---___B...C", "a-b-c"],
+    ["WALLET", "wallet"],
+    ["é", ""],
+    ["AéB", "a-b"],
+    ["A１２B", "a-b"],
+    ["ABC123XYZ", "abc123xyz"],
+    [`${"!".repeat(1000)}Wallet${"@".repeat(1000)}`, "wallet"],
+    [`a${"!".repeat(10000)}b`, "a-b"],
+  ])("preserves normalization for edge case %j", (value, expected) => {
+    expect(normalizeDockerImageName(value)).toBe(expected);
+  });
 });

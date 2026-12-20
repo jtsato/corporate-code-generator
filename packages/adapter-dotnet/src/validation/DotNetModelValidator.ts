@@ -313,10 +313,25 @@ export class DotNetModelValidator {
       return;
     }
 
+    this.validateEntityNameTypeCollisions(entity.name, typeName, path, all, index, rootSegments, issues);
+    this.validateEntityNameAmbiguities(entity.name, typeName, path, issues);
+    this.validateEntityNameGeneratedTypes(entity.name, typeName, path, rootSegments, issues);
+    this.validateEntityNameCaseCollision(entity.name, typeName, path, all, index, issues);
+  }
+
+  private validateEntityNameTypeCollisions(
+    entityName: string,
+    typeName: string,
+    path: string,
+    all: readonly EntityNames[],
+    index: number,
+    rootSegments: readonly string[] | undefined,
+    issues: DotNetModelValidationIssue[],
+  ): void {
     const collision = (segment: string, origin: string): DotNetModelValidationIssue => ({
       code: "DOTNET003",
       message:
-        `Entity '${entity.name}' has the C# type name '${typeName}', which is also the namespace segment '${segment}' of ${origin}; the type's simple name would resolve to the namespace.`,
+        `Entity '${entityName}' has the C# type name '${typeName}', which is also the namespace segment '${segment}' of ${origin}; the type's simple name would resolve to the namespace.`,
       path,
     });
 
@@ -333,18 +348,25 @@ export class DotNetModelValidator {
         issues.push(collision(typeName, `entity '${other.entity.name}'`));
       }
     }
+  }
 
+  private validateEntityNameAmbiguities(
+    entityName: string,
+    typeName: string,
+    path: string,
+    issues: DotNetModelValidationIssue[],
+  ): void {
     const featureName = toFeatureName(typeName);
     const featureImportedFrom = IMPLICIT_USING_TYPE_NAMES.get(featureName);
 
     if (featureImportedFrom !== undefined) {
-      issues.push(this.implicitSegmentIssue(featureName, featureImportedFrom, `entity '${entity.name}'`, path));
+      issues.push(this.implicitSegmentIssue(featureName, featureImportedFrom, `entity '${entityName}'`, path));
     }
 
     const featureReferenced = REFERENCED_BY_SIMPLE_NAME.get(featureName);
 
     if (featureReferenced !== undefined) {
-      issues.push(this.referencedSegmentIssue(featureName, featureReferenced, `entity '${entity.name}'`, path));
+      issues.push(this.referencedSegmentIssue(featureName, featureReferenced, `entity '${entityName}'`, path));
     }
 
     const importedFrom = IMPLICIT_USING_TYPE_NAMES.get(typeName);
@@ -353,7 +375,7 @@ export class DotNetModelValidator {
       issues.push({
         code: "DOTNET007",
         message:
-          `Entity '${entity.name}' has the C# type name '${typeName}', which is also imported implicitly from '${importedFrom}' (ImplicitUsings); consuming code would find '${typeName}' ambiguous.`,
+          `Entity '${entityName}' has the C# type name '${typeName}', which is also imported implicitly from '${importedFrom}' (ImplicitUsings); consuming code would find '${typeName}' ambiguous.`,
         path,
       });
     }
@@ -364,7 +386,7 @@ export class DotNetModelValidator {
       issues.push({
         code: "DOTNET015",
         message:
-          `Entity '${entity.name}' has the C# type name '${typeName}', which is also the generated type '${generatedLocation}.${typeName}'; generated code that refers to both could not compile.`,
+          `Entity '${entityName}' has the C# type name '${typeName}', which is also the generated type '${generatedLocation}.${typeName}'; generated code that refers to both could not compile.`,
         path,
       });
     }
@@ -373,17 +395,25 @@ export class DotNetModelValidator {
       issues.push({
         code: "DOTNET016",
         message:
-          `Entity '${entity.name}' has the C# type name '${typeName}', which is also the type 'Xunit.${typeName}' that every generated unit test imports; the tests would find '${typeName}' ambiguous.`,
+          `Entity '${entityName}' has the C# type name '${typeName}', which is also the type 'Xunit.${typeName}' that every generated unit test imports; the tests would find '${typeName}' ambiguous.`,
         path,
       });
     }
+  }
 
+  private validateEntityNameGeneratedTypes(
+    entityName: string,
+    typeName: string,
+    path: string,
+    rootSegments: readonly string[] | undefined,
+    issues: DotNetModelValidationIssue[],
+  ): void {
     for (const generated of generatedTypeNames(typeName)) {
       if (rootSegments?.includes(generated.name) === true) {
         issues.push({
           code: "DOTNET019",
           message:
-            `Entity '${entity.name}' generates the type '${generated.location}.${generated.name}', whose name is also the namespace segment '${generated.name}' of the root namespace '${rootSegments.join(".")}'; generated code that refers to '${generated.name}' by its simple name would resolve to the namespace.`,
+            `Entity '${entityName}' generates the type '${generated.location}.${generated.name}', whose name is also the namespace segment '${generated.name}' of the root namespace '${rootSegments.join(".")}'; generated code that refers to '${generated.name}' by its simple name would resolve to the namespace.`,
           path,
         });
       }
@@ -398,25 +428,33 @@ export class DotNetModelValidator {
           issues.push({
             code: "DOTNET020",
             message:
-              `Entity '${entity.name}' generates the type '${locationOf(typeName, name)}.${name}', which the generated ${group.label} refer to by its simple name while importing '${namespace}', which also declares '${name}'; the reference would be ambiguous.`,
+              `Entity '${entityName}' generates the type '${locationOf(typeName, name)}.${name}', which the generated ${group.label} refer to by its simple name while importing '${namespace}', which also declares '${name}'; the reference would be ambiguous.`,
             path,
           });
         }
       }
     }
+  }
 
+  private validateEntityNameCaseCollision(
+    entityName: string,
+    typeName: string,
+    path: string,
+    all: readonly EntityNames[],
+    index: number,
+    issues: DotNetModelValidationIssue[],
+  ): void {
     const earlier = all.find(
       (other) =>
         other.index < index &&
-        other.typeName !== undefined &&
-        other.typeName.toLowerCase() === typeName.toLowerCase(),
+        other.typeName?.toLowerCase() === typeName.toLowerCase(),
     );
 
     if (earlier?.typeName !== undefined) {
       issues.push({
         code: "DOTNET008",
         message:
-          `Entity '${entity.name}' has the C# type name '${typeName}', which differs only in letter case from '${earlier.typeName}' of entity '${earlier.entity.name}'; their files would collide on case-insensitive file systems.`,
+          `Entity '${entityName}' has the C# type name '${typeName}', which differs only in letter case from '${earlier.typeName}' of entity '${earlier.entity.name}'; their files would collide on case-insensitive file systems.`,
         path,
       });
     }

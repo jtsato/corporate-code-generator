@@ -264,6 +264,27 @@ describe("dotnet clean architecture artifact producers", () => {
       coreRegistrations: expect.arrayContaining([expect.objectContaining({ method: "AddScoped" })]),
     });
     expect(persistenceOf(request)).toBe("efcore");
+
+    const infraRepository = infra.find((invocation) => invocation.templateId === "infra-persistence-efcore-repository")?.model as {
+      efCoreDbContextNamespace?: string;
+      efCoreDbContextType?: string;
+    };
+    expect(infraRepository?.efCoreDbContextNamespace).toBe("Io.Github.Jtsato.Walletservice.Infra.Persistence.Database");
+    expect(infraRepository?.efCoreDbContextType).toBe("ApplicationDbContext");
+  });
+
+  it("keeps the memory repository invocation model free of EF Core context fields", () => {
+    const request = requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"]);
+    const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer().produce(request);
+
+    const repository = infra.find((invocation) => invocation.templateId === "infra-persistence-repository")?.model as {
+      efCoreDbContextNamespace?: string;
+      efCoreDbContextType?: string;
+      repositoryFactory?: string;
+    };
+    expect(repository?.efCoreDbContextNamespace).toBeUndefined();
+    expect(repository?.efCoreDbContextType).toBeUndefined();
+    expect(repository?.repositoryFactory).toBeUndefined();
   });
 
   it("rejects an unresolved persistence option instead of silently selecting a provider", () => {

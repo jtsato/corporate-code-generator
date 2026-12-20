@@ -4,7 +4,7 @@
  * make the generated file names and namespaces depend on the Unicode tables of
  * the machine running the generator.
  */
-const CSHARP_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+const CSHARP_NAME_PATTERN = /^[A-Za-z]\w*$/;
 
 export function isValidCSharpName(value: string): boolean {
   return CSHARP_NAME_PATTERN.test(value);

@@ -49,9 +49,8 @@ import type { DockerComposeTemplateModel } from "../model/DockerComposeTemplateM
 import type { DockerfileTemplateModel } from "../model/DockerfileTemplateModel.js";
 import type { DotNetBuildTemplateModel } from "../model/DotNetTemplateModels.js";
 import type { GithubActionsDotNetCiTemplateModel } from "../model/GithubActionsDotNetCiTemplateModel.js";
-import { PROJECTS_BY_MODULE } from "../transformers/DotNetSolutionTransformer.js";
+import { PROJECTS_BY_MODULE, DotNetSolutionTransformer } from "../transformers/DotNetSolutionTransformer.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
-import { DotNetSolutionTransformer } from "../transformers/DotNetSolutionTransformer.js";
 
 const BUILD_FILE_COPIES = [
   "global.json",

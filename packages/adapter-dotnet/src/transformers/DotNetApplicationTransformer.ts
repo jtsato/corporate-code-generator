@@ -22,8 +22,12 @@ import type {
   DotNetPagingTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetReadmeTemplateModel,
+  DotNetReadmeApiTemplateModel,
   DotNetReadmeContainerTemplateModel,
   DotNetReadmeCiTemplateModel,
+  DotNetReadmeEntityTemplateModel,
+  DotNetReadmeHostTemplateModel,
+  DotNetReadmeModuleTemplateModel,
   DotNetSortMessagesTemplateModel,
   DotNetUniquenessScenarioTemplateModel,
   DotNetUniquenessTemplateModel,
@@ -162,6 +166,22 @@ const README_MODULES: Readonly<Record<string, {
 
 const CORS_ALLOWED_ORIGINS_CONFIGURATION_KEY = "Cors:AllowedOrigins";
 
+function jsonAttribute(attribute: Attribute, value: string): string {
+  return `"${attribute.name}":${value}`;
+}
+
+function jsonObject(attributes: readonly ResolvedAttribute[], valueOf: (resolved: ResolvedAttribute) => string): string {
+  return `{${attributes.map((resolved) => jsonAttribute(resolved.attribute, valueOf(resolved))).join(",")}}`;
+}
+
+function jsonField(field: string, message: string): string {
+  return `{"name":"${field}","message":"${message}"}`;
+}
+
+function jsonFields(fields: readonly string[], message: string): string {
+  return `[${fields.map((field) => jsonField(field, message)).join(",")}]`;
+}
+
 /** An attribute with the facts every derived value needs, computed once. */
 interface ResolvedAttribute {
   readonly attribute: Attribute;
@@ -239,7 +259,41 @@ export class DotNetApplicationTransformer {
   ): DotNetReadmeTemplateModel {
     const model = this.transform(application, context.persistence ?? "memory");
     const selected = new Set(context.moduleIds);
-    const modules = context.moduleIds.map((id) => {
+    const modules = this.readmeModules(context.moduleIds);
+    const solutionFile = `${application.name}.slnx`;
+    const hasWebApi = selected.has("web-api");
+    const hasInfraPersistence = selected.has("infra-persistence");
+    const hasBootstrap = selected.has("bootstrap");
+    const hasProject = ["core", "infra-persistence", "web-api", "bootstrap"].some((id) => selected.has(id));
+    const endpoints = this.readmeEndpoints(model.entities);
+    const commands = this.readmeCommands(solutionFile, hasBootstrap, hasProject);
+    const persistence = this.readmePersistence(hasInfraPersistence, context.persistence);
+    const api = this.readmeApi(hasWebApi, hasInfraPersistence, context.persistence, endpoints);
+    const host = this.readmeHost(hasBootstrap);
+
+    return {
+      applicationName: application.name,
+      solutionFile,
+      sdkVersion: context.sdkVersion,
+      targetFramework: context.targetFramework,
+      languageVersion: context.languageVersion,
+      scope: hasBootstrap
+        ? "This selection includes the generated host and its complete application composition."
+        : "This README documents only the modules selected for this generation; no host is included in this selection.",
+      modules,
+      requirements: [`.NET SDK ${context.sdkVersion}`, `target framework ${context.targetFramework}`],
+      regeneration: "This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.",
+      ...(commands === undefined ? {} : { commands }),
+      ...(persistence === undefined ? {} : { persistence }),
+      ...(api === undefined ? {} : { api }),
+      ...(host === undefined ? {} : { host }),
+      ...(hasBootstrap && context.container !== undefined ? { container: context.container } : {}),
+      ...(selected.has("build") && selected.has("bootstrap") && context.ci !== undefined ? { ci: context.ci } : {}),
+    };
+  }
+
+  private readmeModules(moduleIds: readonly string[]): readonly DotNetReadmeModuleTemplateModel[] {
+    return moduleIds.map((id) => {
       const definition = README_MODULES[id];
 
       if (definition === undefined) {
@@ -248,12 +302,10 @@ export class DotNetApplicationTransformer {
 
       return { id, ...definition };
     });
-    const solutionFile = `${application.name}.slnx`;
-    const hasWebApi = selected.has("web-api");
-    const hasInfraPersistence = selected.has("infra-persistence");
-    const hasBootstrap = selected.has("bootstrap");
-    const hasProject = ["core", "infra-persistence", "web-api", "bootstrap"].some((id) => selected.has(id));
-    const endpoints = model.entities.map((entity) => {
+  }
+
+  private readmeEndpoints(entities: readonly DotNetEntityTemplateModel[]): readonly DotNetReadmeEntityTemplateModel[] {
+    return entities.map((entity) => {
       const byIdPath = getByIdPath(entity.typeName);
 
       return {
@@ -316,66 +368,89 @@ export class DotNetApplicationTransformer {
         ],
       };
     });
-    const commands = hasProject
-      ? {
-        restore: `dotnet restore ${solutionFile}`,
-        build: `dotnet build ${solutionFile}`,
-        test: `dotnet test --solution ${solutionFile} --no-build`,
-        ...(hasBootstrap
-          ? { run: "dotnet run --project src/main/Bootstrap/Bootstrap.csproj" }
-          : {}),
-      }
-      : undefined;
-    const persistence = hasInfraPersistence
-      ? context.persistence === "efcore"
-        ? "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database."
-        : "The generated persistence adapter is in memory and needs no external service."
-      : undefined;
-    const api = hasWebApi
-      ? {
-        entities: endpoints,
-        collectionContract: "Collection reads accept zero-based page and size values, repeatable filters, and repeatable sort terms in request order.",
-        errorContract: "Handled errors use {code, message, fields}; rejected values are not echoed.",
-        locales: ["en", "pt-BR"],
-        ...(hasInfraPersistence
-          ? {
-            conflictContract: context.persistence === "efcore"
-              ? "The relational adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only."
-              : "The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only.",
-          }
-          : {}),
-      }
-      : undefined;
-    const host = hasBootstrap
-      ? {
-        healthChecks: [
-          { path: HEALTH_LIVE_PATH, purpose: "Liveness" },
-          { path: HEALTH_READY_PATH, purpose: "Readiness" },
-        ],
-        openApiPath: OPEN_API_DOCUMENT_PATH,
-        openApiEnvironment: "Development",
-        corsPolicy: "CORS is closed when Cors:AllowedOrigins is empty; configured origins are exact matches and do not use credentials.",
-      }
-      : undefined;
+  }
+
+  private readmeCommands(
+    solutionFile: string,
+    hasBootstrap: boolean,
+    hasProject: boolean,
+  ): DotNetReadmeTemplateModel["commands"] {
+    if (!hasProject) return undefined;
+
+    const commands = {
+      restore: `dotnet restore ${solutionFile}`,
+      build: `dotnet build ${solutionFile}`,
+      test: `dotnet test --solution ${solutionFile} --no-build`,
+      run: undefined as string | undefined,
+    };
+
+    if (hasBootstrap) {
+      commands.run = "dotnet run --project src/main/Bootstrap/Bootstrap.csproj";
+    }
+
+    if (commands.run === undefined) {
+      return { restore: commands.restore, build: commands.build, test: commands.test };
+    }
+
+    return { restore: commands.restore, build: commands.build, test: commands.test, run: commands.run };
+  }
+
+  private readmePersistence(hasInfraPersistence: boolean, persistence?: PersistenceOption): string | undefined {
+    if (!hasInfraPersistence) return undefined;
+
+    if (persistence === "efcore") {
+      return "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database.";
+    }
+
+    return "The generated persistence adapter is in memory and needs no external service.";
+  }
+
+  private readmeApi(
+    hasWebApi: boolean,
+    hasInfraPersistence: boolean,
+    persistence: PersistenceOption | undefined,
+    endpoints: readonly DotNetReadmeEntityTemplateModel[],
+  ): DotNetReadmeApiTemplateModel | undefined {
+    if (!hasWebApi) return undefined;
+
+    const api = {
+      entities: endpoints,
+      collectionContract: "Collection reads accept zero-based page and size values, repeatable filters, and repeatable sort terms in request order.",
+      errorContract: "Handled errors use {code, message, fields}; rejected values are not echoed.",
+      locales: ["en", "pt-BR"],
+      conflictContract: undefined as string | undefined,
+    };
+
+    if (hasInfraPersistence) {
+      api.conflictContract = persistence === "efcore"
+        ? "The relational adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only."
+        : "The in-memory adapter reports identifier and uniqueness conflicts as HTTP 409 with field names only.";
+    }
+
+    if (api.conflictContract === undefined) {
+      return { entities: api.entities, collectionContract: api.collectionContract, errorContract: api.errorContract, locales: api.locales };
+    }
 
     return {
-      applicationName: application.name,
-      solutionFile,
-      sdkVersion: context.sdkVersion,
-      targetFramework: context.targetFramework,
-      languageVersion: context.languageVersion,
-      scope: hasBootstrap
-        ? "This selection includes the generated host and its complete application composition."
-        : "This README documents only the modules selected for this generation; no host is included in this selection.",
-      modules,
-      requirements: [`.NET SDK ${context.sdkVersion}`, `target framework ${context.targetFramework}`],
-      regeneration: "This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.",
-      ...(commands === undefined ? {} : { commands }),
-      ...(persistence === undefined ? {} : { persistence }),
-      ...(api === undefined ? {} : { api }),
-      ...(host === undefined ? {} : { host }),
-      ...(hasBootstrap && context.container !== undefined ? { container: context.container } : {}),
-      ...(selected.has("build") && selected.has("bootstrap") && context.ci !== undefined ? { ci: context.ci } : {}),
+      entities: api.entities,
+      collectionContract: api.collectionContract,
+      errorContract: api.errorContract,
+      locales: api.locales,
+      conflictContract: api.conflictContract,
+    };
+  }
+
+  private readmeHost(hasBootstrap: boolean): DotNetReadmeHostTemplateModel | undefined {
+    if (!hasBootstrap) return undefined;
+
+    return {
+      healthChecks: [
+        { path: HEALTH_LIVE_PATH, purpose: "Liveness" },
+        { path: HEALTH_READY_PATH, purpose: "Readiness" },
+      ],
+      openApiPath: OPEN_API_DOCUMENT_PATH,
+      openApiEnvironment: "Development",
+      corsPolicy: "CORS is closed when Cors:AllowedOrigins is empty; configured origins are exact matches and do not use credentials.",
     };
   }
 
@@ -786,12 +861,11 @@ export class DotNetApplicationTransformer {
       alreadyExistsMessage: alreadyExistsMessage(typeName),
       uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier, persistence),
       page: this.pageOf(attributes, identifier, this.uniqueAttributesOf(attributes, identifier)),
-      web: this.webOf(rootNamespace, typeName, namespaces, attributes, identifier, createViolations, mutable),
+      web: this.webOf(typeName, namespaces, attributes, identifier, createViolations, mutable),
     };
   }
 
   private webOf(
-    rootNamespace: string,
     typeName: string,
     namespaces: DotNetEntityNamespacesTemplateModel,
     attributes: readonly ResolvedAttribute[],
@@ -800,8 +874,7 @@ export class DotNetApplicationTransformer {
     mutable: readonly ResolvedAttribute[],
   ): DotNetEntityWebTemplateModel {
     const route = collectionPath(typeName);
-    const body = (valueOf: (resolved: ResolvedAttribute) => string): string =>
-      `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
+    const body = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(attributes, valueOf);
     const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
     const sampleBody = body((resolved) => resolved.jsonValue);
     const bodyWith = (replacement: ResolvedAttribute, value: string): string =>
@@ -1057,10 +1130,8 @@ export class DotNetApplicationTransformer {
     const first = conflictTests[0];
     const tag = (SUPPORTED_LOCALES.find((locale) => locale.tag !== DEFAULT_LOCALE) as { readonly tag: string }).tag;
     const localizedField = (commonMessages(tag).find(({ key }) => key === CONFLICT_FIELD_MESSAGE_KEY) as { readonly text: string }).text;
-    const fieldsJson = (fields: readonly string[], message: string): string =>
-      `[${fields.map((field) => `{"name":"${field}","message":"${message}"}`).join(",")}]`;
-    const jsonBody = (valueOf: (resolved: ResolvedAttribute) => string): string =>
-      `{${attributes.map((resolved) => `"${resolved.attribute.name}":${valueOf(resolved)}`).join(",")}}`;
+    const jsonBody = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(attributes, valueOf);
+    const fieldsJson = (fields: readonly string[], message: string): string => jsonFields(fields, message);
     const duplicateFields = fieldsOf(attributes);
     const firstEqual = [
       ...unique.map((resolved) => [resolved]),

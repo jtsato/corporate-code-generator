@@ -236,6 +236,8 @@ describe(".NET container packaging smoke", () => {
         try { logs = (await execDocker(["logs", container], { cwd: repoRoot })).stdout; } catch { /* cleanup reports the final state */ }
         throw new Error(`Container did not become ready within 60 seconds.\n${logs}`);
       }
+
+      expect(ready).toBe(true);
     } finally {
       try { await execDocker(["rm", "-f", container], { cwd: repoRoot }); } catch { /* already removed */ }
       try { await execDocker(["image", "rm", "-f", image], { cwd: repoRoot }); } catch { /* image cleanup is best effort */ }
