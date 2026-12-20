@@ -110,7 +110,7 @@ Versioned Generator
 
 O Corporate Code Generator deve funcionar como mecanismo de implementação de **Golden Paths corporativos**.
 
-Um Profile como:
+Um Profile conceitual como (nome ilustrativo, não é um perfil versionado):
 
 ```text
 company-dotnet-service@3.2.0
@@ -801,7 +801,7 @@ entities[1].relationships[0].target
 
 Um Profile representa uma composição coerente de padrões.
 
-Exemplo:
+Exemplo conceitual (os perfis versionados atuais estão em `profiles/`):
 
 ```yaml
 id: company-dotnet-service
@@ -1205,7 +1205,7 @@ Model e `OutputPathVariables` explícitas. O Generation Planner combina a
 invocation com a Template Definition, resolve o output, renderiza por meio
 da porta Template Engine e cria operações `CREATE` no File Plan.
 
-Exemplo:
+Exemplo conceitual de layout:
 
 ```text
 template-packs/
@@ -1257,7 +1257,7 @@ template-packs/
 
 # 29. Template Manifest
 
-O manifest define a participação dos Templates na geração.
+O manifest define a participação dos Templates na geração. Exemplo conceitual (os manifests atuais estão em `template-packs/`):
 
 ```yaml
 id: company-dotnet-service
@@ -1489,7 +1489,7 @@ persistência, mapper ou delegação pelo controller.
 
 A CLI será a interface inicial.
 
-No Milestone 3.8, o primeiro comando implementado é:
+A CLI implementada aceita `validate`, `generate` e `batch`:
 
 ```bash
 codegen generate <model> --profile <profile-id> [--module <module-id> ...] [--output <directory>] [--dry-run]
@@ -1498,87 +1498,62 @@ codegen generate <model> --profile <profile-id> [--module <module-id> ...] [--ou
 `--profile` é obrigatório. `--module` é opcional e repetível; quando
 omitido, todos os módulos do Profile são resolvidos. `--output` é
 obrigatório quando não há `--dry-run` e deve apontar para um diretório
-existente. A CLI não cria o output root.
+existente. A CLI não cria o output root. `validate` recebe o caminho do modelo
+como argumento posicional. `batch` lê uma requisição JSON por linha, conforme
+[ADR-124](../adr/ADR-124-generator-batch-mode.md).
 
 `--dry-run` produz somente uma listagem determinística do File Plan, sem
 conteúdo de arquivos e sem mutação do filesystem. O output root não é
 necessário nesse modo.
 
-O suporte concreto está limitado ao Profile `java-spring-clean` com os
-módulos `build`, `domain`, `application`, `bootstrap` e `api-rest`. O módulo `api-rest`
-requer `application` e gera controllers estruturais no package `.api`; o
-starter web é incluído condicionalmente quando esse módulo está resolvido. O módulo `api-rest`
-também gera response DTOs como Java records no package `.api`, derivados dos
-atributos do Application Model. Controllers permanecem sem endpoints e não
-referenciam os DTOs neste estágio. O módulo `build`
-gera um `pom.xml` Maven com materialização mínima de Spring Boot 4.1.0; o
-módulo `bootstrap` gera a classe principal `@SpringBootApplication`. A CLI compõe explicitamente um producer
-por módulo conhecido, sem registry de producers,
-plugins, `OVERWRITE`, `SKIP`, `MERGE` ou rollback. Uso inválido produz
-`CLI001`; combinação de Profile/Module não suportada pela CLI produz
-`CLI002`. Sucesso retorna exit code `0`; erros retornam `1`.
+O suporte atual cobre os quatro Profiles declarados em `profiles/`:
+`java-spring-clean`, `java-spring-clean-multimodule`, `nestjs-clean-architecture`
+e `dotnet-clean-architecture`. A lista exata de módulos, dependências e opções é
+a dos manifests; a CLI compõe explicitamente um producer por módulo conhecido,
+sem `OVERWRITE`, `SKIP`, `MERGE` ou rollback. Uso inválido produz `CLI001`;
+combinação de Profile/Module não suportada pela CLI produz `CLI002`. Sucesso
+retorna exit code `0`; erros retornam `1`.
 
 Geração completa:
 
 ```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --model payment-service.yaml
+codegen generate examples/wallet-service/model.yaml \
+  --profile java-spring-clean-multimodule
 ```
 
 Geração de módulo:
 
 ```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --module domain \
-  --model payment-service.yaml
+codegen generate examples/wallet-service/model.yaml \
+  --profile java-spring-clean-multimodule \
+  --module core
 ```
 
-Infraestrutura:
+Geração de outro Golden Path:
 
 ```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --module helm \
-  --module terraform \
-  --model payment-service.yaml
-```
-
-CI/CD:
-
-```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --module github-actions \
-  --model payment-service.yaml
+codegen generate examples/wallet-service/model.yaml \
+  --profile dotnet-clean-architecture \
+  --option persistence=efcore
 ```
 
 Preview:
 
 ```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --model payment-service.yaml \
+codegen generate examples/wallet-service/model.yaml \
+  --profile nestjs-clean-architecture \
   --dry-run
 ```
 
 Validação:
 
 ```bash
-codegen validate payment-service.yaml
+codegen validate examples/wallet-service/model.yaml
 ```
 
-Listagem:
-
-```bash
-codegen profiles
-```
-
-```bash
-codegen modules \
-  --profile company-dotnet-service
-```
+O catálogo de profiles e módulos é consultado nos manifests versionados em
+`profiles/*/profile.yaml`; `codegen profiles` e `codegen modules` não são
+comandos implementados.
 
 ---
 
@@ -1636,13 +1611,13 @@ entities:
         required: true
 ```
 
-Profile:
+Profile conceitual (o perfil atual equivalente é `dotnet-clean-architecture`):
 
 ```text
 company-dotnet-service
 ```
 
-Pipeline:
+Pipeline
 
 ```text
 payment-service.yaml
@@ -1813,10 +1788,10 @@ dotnet build
 dotnet test
 ```
 
-Spring:
+Java:
 
 ```text
-./mvnw test
+mvn test
 ```
 
 TypeScript:
@@ -2391,7 +2366,7 @@ CLI
 
 ## Fase 3 — .NET Golden Path
 
-Nota: o esboço `company-dotnet-service` abaixo foi substituído pelo [ADR-101](adr/ADR-101-dotnet-as-third-golden-path.md), pelo [ADR-102](adr/ADR-102-dotnet-solution-skeleton.md) e pelo perfil `dotnet-clean-architecture`.
+Nota histórica: o esboço `company-dotnet-service` abaixo foi substituído pelo [ADR-101](adr/ADR-101-dotnet-as-third-golden-path.md), pelo [ADR-102](adr/ADR-102-dotnet-solution-skeleton.md) e pelo perfil `dotnet-clean-architecture`. As fases seguintes permanecem como plano conceitual.
 
 Implementar:
 
@@ -2588,12 +2563,11 @@ Observability
 Documentation
 ```
 
-Assim:
+Assim, usando o perfil `.NET` atual como exemplo (o nome abaixo é conceitual):
 
 ```bash
-codegen generate \
-  --profile company-dotnet-service \
-  --model payment-service.yaml
+codegen generate examples/wallet-service/model.yaml \
+  --profile dotnet-clean-architecture
 ```
 
 deverá ser capaz de transformar uma intenção declarativa em um serviço aderente aos padrões corporativos.

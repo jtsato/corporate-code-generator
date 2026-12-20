@@ -187,7 +187,7 @@ Relevant decision: [ADR-032](../adr/ADR-032-generated-java-ci-pipeline.md).
 
 ## Limitations
 
-- Bulk/cascade delete, idempotent delete, optimistic locking, audit fields, ETags, conditional requests, authentication, authorization, and security-provider integration are future capabilities.
+- Bulk/cascade delete, idempotent delete, optimistic locking, ETags, conditional requests, authentication, authorization, and security-provider integration are future capabilities. Opt-in auditing (`createdAt`/`updatedAt`) is implemented in Java multi-module and .NET as of Release 3.
 - Relationship modeling is not part of the current Application Model baseline.
 - Advanced persistence options such as additional databases, entity graphs, Testcontainers, MapStruct, and P6Spy require explicit future decisions.
 - Partial module selections may not produce independently runnable applications unless a specific quality gate validates that selection.

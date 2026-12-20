@@ -4,10 +4,10 @@ This document analyzes the hand-written ASP.NET Core reference projects that wil
 Golden Path, the same way [NestJS Reference Architecture](NESTJS-REFERENCE-ARCHITECTURE.md) analyzed
 the NestJS reference and [Extended Reference Architecture](EXTENDED-REFERENCE-ARCHITECTURE.md)
 analyzed the Java Wallet Service. It is a source-project analysis, not the architecture of the
-generator or of generated output, and it is not a claim that a .NET Golden Path exists. Decisions
-derived from it are recorded in [ADR-101](../adr/ADR-101-dotnet-as-third-golden-path.md), which
-schedules the .NET Golden Path. Every "proposed" item below remains a recommendation unless ADR-101 or
-a later milestone ADR adopts it; where they differ, the ADR governs.
+generator or of generated output, and it documents decisions that informed the .NET Golden Path.
+Decisions derived from it are recorded in [ADR-101](../adr/ADR-101-dotnet-as-third-golden-path.md),
+which guided milestones 8.2 through 8.21. Every "proposed" item below remains a recommendation unless
+ADR-101 or a later milestone ADR adopts it; where they differ, the ADR governs.
 
 ## Scope
 

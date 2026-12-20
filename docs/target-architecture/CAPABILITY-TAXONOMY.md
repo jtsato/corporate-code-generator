@@ -64,7 +64,9 @@ Conceptually, baseline capabilities include:
 - update runtime and REST integration;
 - partial update (PATCH) runtime and REST integration;
 - delete runtime and REST integration with soft-delete persistence.
-- attribute-level active uniqueness.
+- attribute-level and composite active uniqueness.
+- deleted-only queries and restore routes.
+- opt-in auditing (`createdAt`/`updatedAt`).
 
 ## Explicit opt-in or future capabilities
 
@@ -83,7 +85,6 @@ The following require explicit future profile selection, environment configurati
 - MapStruct;
 - P6Spy;
 - optimistic locking;
-- auditing;
 - ETags and conditional requests;
 - relationship-driven generation;
 - deployment and infrastructure scaffolding.
@@ -254,13 +255,13 @@ Future schema work must validate incompatible combinations, such as a provider o
 | NestJS HTTP response envelopes | Supported in NestJS Golden Path | Web controllers return a transport-level `HttpResponse<T>`; a global interceptor applies status and headers while preserving the response body shape. |
 | NestJS pagination and filters | Supported in NestJS Golden Path | Collection endpoints expose bounded zero-based paging and `eq`/`ne` filter expressions; Core owns semantic page/filter models and the web layer parses query syntax. |
 | NestJS health checks | Supported in NestJS Golden Path | Generated liveness and readiness endpoints return a stable `UP` status through the response transport. |
-| NestJS package-backed i18n | Supported in NestJS Golden Path | Generated `nestjs-i18n` 10.6.0 JSON catalogs use `AcceptLanguageResolver`, English fallback, and Portuguese selection for language tags beginning with `pt`; Core retains only a framework-free i18n contract. |
+| NestJS package-backed i18n | Supported in NestJS Golden Path | Generated `nestjs-i18n` 10.6.0 JSON catalogs use the explicit `negotiateLanguage()` policy plus `SupportedLanguageResolver`, English fallback, Portuguese selection, quality weights, allowlist and tag collapse; Core retains only a framework-free i18n contract. |
 | NestJS generated e2e tests | Supported in NestJS Golden Path | Generated Jest/Supertest tests boot the application and cover the generated HTTP contracts. |
-| NestJS CRUD | Supported in NestJS Golden Path | Generated Core, in-memory persistence, web-api, and bootstrap artifacts provide create, read, full replacement PUT, presence-based PATCH, and physical DELETE. The authorized command `$env:CODEGEN_REQUIRE_NPM_SMOKE='true'; npm run smoke:generated-project:nestjs` passed with 1 file and 3 tests, including generated dependencies installed and generated build/Jest/e2e/HTTP CRUD checks. |
+| NestJS CRUD | Supported in NestJS Golden Path | Generated Core, persistence, web-api, and bootstrap artifacts provide create, read, full replacement PUT, presence-based PATCH, and soft DELETE. Deleted-only queries and restore are supported under both persistence options. |
 | NestJS sorting | Supported at current generated-profile level; final gates passed | Collection endpoints accept repeatable `sort=<property>:<direction>` values with exact lowercase `asc`/`desc`, generated property allowlists, stable deterministic ordering, and the existing structured HTTP 400 contract for invalid values. This milestone does not add database/ORM ordering, nested or joined fields, computed fields, configurable null ordering, case-insensitive ordering, a default sort, a schema/profile option, or Java changes. |
-| NestJS soft delete and restore | Planned/future | Current DELETE physically removes the in-memory record; tombstone and restore semantics are not generated. |
-| NestJS ORM/database persistence | Planned/future | The current persistence adapter is in memory. |
-| NestJS uniqueness | Supported in NestJS Golden Path | In-memory persistence rejects duplicate identifiers, `unique: true` values, and complete non-null `uniqueGroups` tuples with HTTP 409; update/PATCH ignores the current record. Soft-delete reuse is not implied because NestJS DELETE remains physical. |
+| NestJS soft delete and restore | Supported in NestJS Golden Path | `DELETE` retains tombstones; active rows exclude tombstones; `GET /{entities}/deleted`, `GET /{entities}/deleted/{id}` and `POST /{entities}/{id}/restore` are generated. Identifiers remain reserved while active business unique values are reusable. |
+| NestJS ORM/database persistence | Supported in NestJS Golden Path | `memory` is the default; `typeorm` targets PostgreSQL as the configured runtime. Generated persistence assertions use SQLite; live PostgreSQL verification is environment-gated and was not connected by the NestJS gate. |
+| NestJS uniqueness | Supported in NestJS Golden Path | In-memory persistence rejects duplicate identifiers, `unique: true` values, and complete non-null `uniqueGroups` tuples with HTTP 409; update/PATCH ignores the current record. Active business unique values are reusable after soft delete; identifiers remain reserved. |
 | .NET solution skeleton and Core records | Supported in .NET Golden Path (8.1) | The `dotnet-clean-architecture` profile generates `global.json`, `Directory.Build.props`, `Directory.Packages.props`, a solution file and `Core.csproj` with one framework-free `sealed record` per entity; model names that C# or `ImplicitUsings` cannot use are rejected with `DOTNET` codes. Later milestones render `unique`, `uniqueGroups` and opt-in `audited` behavior. |
 | .NET Core use cases, validation and unit tests (8.2) | Supported in .NET Golden Path (8.2) | Per entity, typed commands and queries, framework-free validation, gateway ports and `UnitTest.Core` tests on xunit.v3 and the Microsoft Testing Platform. Update, partial update, delete, paging, filtering, sorting, uniqueness, soft delete/restore and auditing are supported by the completed Phase 8 capabilities. |
 | .NET persistence (8.3, 8.17, 8.18, 8.19) | Supported in .NET Golden Path | The default in-memory adapter and the `persistence=efcore` PostgreSQL runtime variant implement create, read, page/filter/sort, update, patch, soft delete, deleted-only queries and restore behind the Core ports. Active identifier and business uniqueness conflicts answer 409, audited entities receive server-managed read-only timestamps, and generated tests use SQLite for deterministic relational assertions while Compose/CI verifies PostgreSQL runtime behavior. |

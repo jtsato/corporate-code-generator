@@ -2,18 +2,18 @@
 
 ## Purpose
 
-This document compares the current generated output of the
+This document historically compared the generated output of the
 `java-spring-clean-multimodule` Golden Path (`generated/`, produced from
 [examples/wallet-service/model.yaml](../../examples/wallet-service/model.yaml))
-against the hand-written reference project `C:\Dev\77-challenge\wallet-service-java`,
-and proposes an action plan focused on the artifacts the generator does not
-produce yet.
+against the hand-written reference project. It proposed an action plan focused on
+artifacts the generator did not produce at the time, based on the milestone state
+then-current. All milestones referenced have since been completed and committed:
 
-It is an analysis and a proposal. It does not approve implementation, change the
-Application Model or Profile schema, or modify either Java Golden Path. Each
-milestone proposed here still requires its own ADR, Golden coverage and quality
-gates per [ADR-010](../adr/ADR-010-golden-tests.md) and
-[Quality Gates](QUALITY-GATES.md).
+- Release 3 audit (`ad44dff`), .NET Golden Path milestones 8.1–8.21.
+- Safe cleanup merge (`477d3c5`), removendo artefatos obsoletos (8 interfaces Java, 3 templates NestJS, bloco de teste comentado).
+
+This record is kept for reference; see `docs/project/CURRENT-STATE.md` and the
+referenced commit logs for final artifact states.
 
 Labels reused from [Extended Reference Architecture](../target-architecture/EXTENDED-REFERENCE-ARCHITECTURE.md):
 **REFERENCE FACT**, **GENERATOR DECISION**, **NOT ADOPTED**, **OPTIONAL CAPABILITY**,

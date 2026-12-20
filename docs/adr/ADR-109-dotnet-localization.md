@@ -4,7 +4,7 @@
 
 Accepted — Milestone 8.9. Closes gap X3, decision XD4 and [ADR-101](ADR-101-dotnet-as-third-golden-path.md) open
 decision 10 of the [.NET Parity Gap Plan](../project/DOTNET-PARITY-GAP-PLAN.md). Amends the default-message boundary
-of [ADR-105](ADR-105-dotnet-core-validation-and-error-contract.md) (a client now sees the catalog text for the
+of [ADR-105](ADR-105-dotnet-web-api-entrypoint-and-error-contract.md) (a client now sees the catalog text for the
 negotiated locale, not only the default text) and cites ADR-101 D7 (the rejected process-wide culture). Release 3 stays
 open (see D9).
 
