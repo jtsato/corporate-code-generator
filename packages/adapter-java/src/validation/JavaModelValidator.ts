@@ -4,6 +4,7 @@ import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
 import { toJavaDatabaseTableName } from "../naming/JavaDatabaseTableName.js";
 import { RESERVED_TABLE_NAMES } from "./SqlReservedNames.js";
+import { planJavaRelationshipNames } from "./JavaRelationshipNamingPlan.js";
 import { JAVA_RESERVED_WORDS } from "../naming/JavaReservedWords.js";
 import {
   JavaModelValidationError,
@@ -34,6 +35,9 @@ export class JavaModelValidator {
     this.validateNamespace(application.namespace, issues);
     this.validateName(application.name, issues);
     this.validatePluralNames(application, issues, persistence);
+    if (persistence && application.schemaVersion === "1.1") {
+      issues.push(...planJavaRelationshipNames(application).issues);
+    }
 
     if (issues.length > 0) {
       throw new JavaModelValidationError(issues);

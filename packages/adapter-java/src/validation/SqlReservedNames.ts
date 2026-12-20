@@ -1,4 +1,4 @@
-/** PostgreSQL 17 reserved table identifiers and H2 2.x keywords, including
+/** PostgreSQL 17 reserved identifiers and H2 2.x keywords, including
  * context- and mode-sensitive words conservatively. Sources:
  * https://www.postgresql.org/docs/17/sql-keywords-appendix.html
  * https://h2database.com/html/advanced.html#keywords

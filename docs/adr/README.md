@@ -124,3 +124,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [124](ADR-124-generator-batch-mode.md) | Generator Batch Mode | Accepted - generator performance follow-up to ADR-098; no new milestone | Not a milestone | Not recorded | Not recorded |
 | [125](ADR-125-relationship-model-foundation.md) | Relationship model foundation | Accepted | Not recorded | Not recorded | Not recorded |
 | [126](ADR-126-shared-plural-naming.md) | Shared plural naming | Accepted | Not recorded | 125 (plural generation) | Not recorded |
+| [127](ADR-127-java-relationship-naming-plan.md) | Java relationship naming plan | Accepted - planning only | Not recorded | 125 (planning) | Not recorded |

@@ -11,6 +11,34 @@ function reader(content: string) {
 }
 const options = (profileId: string, ef = false) => ({ modelPath: "test-model", profileId, moduleIds: [] as string[], optionAssignments: new Map(ef ? [["persistence", "efcore"]] : []), outputDirectory: undefined, dryRun: true });
 describe("transversal plurals", () => {
+  it.each([
+    ["first-name", "JAVA010", "Invalid Java property"],
+    ["Class", "JAVA011", "getClass"],
+  ])("rejects emitted invalid Java attribute %s before partial rendering", async (name, code, message) => {
+    const content = model().replace('"name":"label"', `"name":"${name}"`);
+    const writer = vi.fn(async () => undefined);
+    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
+    try {
+      await expect(new GenerateCommand(writer, reader(content)).generate({ ...options("java-spring-clean-multimodule"), moduleIds: ["build"], dryRun: false, outputDirectory: "unused" })).rejects.toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ code, path: "entities[0].attributes[1].name", message: expect.stringContaining(message) })]) });
+      expect(render).not.toHaveBeenCalled();
+      expect(writer).not.toHaveBeenCalled();
+    } finally { render.mockRestore(); }
+  });
+  it("does not add the attribute restriction to schema 1.0", async () => {
+    const content = model().replace('"schemaVersion":"1.1"', '"schemaVersion":"1.0"').replace('"name":"label"', '"name":"first-name"');
+    const plan = await new GenerateCommand(undefined, reader(content)).generate({ ...options("java-spring-clean-multimodule"), moduleIds: ["build"] });
+    expect(plan.operations.length).toBeGreaterThan(0);
+  });
+  it("rejects a schema 1.1 reserved SQL attribute before a partial Java build renders or writes", async () => {
+    const content = model().replace('"name":"label"', '"name":"select"');
+    const writer = vi.fn(async () => undefined);
+    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
+    try {
+      await expect(new GenerateCommand(writer, reader(content)).generate({ ...options("java-spring-clean-multimodule"), moduleIds: ["build"], dryRun: false, outputDirectory: "unused" })).rejects.toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ code: "JAVA010", path: "entities[0].attributes[1].name" })]) });
+      expect(render).not.toHaveBeenCalled();
+      expect(writer).not.toHaveBeenCalled();
+    } finally { render.mockRestore(); }
+  });
   it("accepts underscore in .NET entity and explicit plural", async () => {
     const content = model("Team_Members").replace('"Person"', '"Team_Member"');
     const plan = await new GenerateCommand(undefined, reader(content)).generate(options("dotnet-clean-architecture", true));

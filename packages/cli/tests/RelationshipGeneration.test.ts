@@ -2,9 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { GenerateCommand } from "../src/commands/GenerateCommand.js";
 import { ValidateCommand } from "../src/commands/ValidateCommand.js";
 import { NodeFileSystemReader } from "@corporate-code-generator/file-writer-node";
+import { NunjucksTemplateEngine } from "@corporate-code-generator/template-engine-nunjucks";
 
 const profiles = ["java-spring-clean", "java-spring-clean-multimodule", "nestjs-clean-architecture", "dotnet-clean-architecture"];
 describe("unsupported model capabilities", () => {
+  it("keeps the multiple-relationship fixture blocked before rendering a partial Java build", async () => {
+    const writer = vi.fn(async () => undefined);
+    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
+    try {
+      await expect(new GenerateCommand(writer).generate({ modelPath: "tests/fixtures/java-relationship-names.json", profileId: "java-spring-clean-multimodule", moduleIds: ["build"], optionAssignments: new Map(), outputDirectory: "unused", dryRun: false })).rejects.toMatchObject({ code: "GEN001" });
+      expect(render).not.toHaveBeenCalled();
+      expect(writer).not.toHaveBeenCalled();
+    } finally { render.mockRestore(); }
+  });
   it("validates a semantically supported 1.1 model", async () => {
     const model = { schemaVersion: "1.1", application: { name: "app" }, entities: [
       { name: "Item", plural: "Items", attributes: [{ name: "id", type: "uuid" }], relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] },
@@ -44,11 +54,13 @@ describe("unsupported model capabilities", () => {
     const reader = { readText: vi.fn(async () => JSON.stringify(model)), exists: vi.fn(async () => true) };
     const writer = vi.fn(async () => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
     try {
       const result = await new GenerateCommand(writer, reader).execute({ modelPath: "model", profileId, moduleIds: ["build"], optionAssignments: new Map(), outputDirectory: dryRun ? undefined : "output", dryRun });
       expect(result).toBe(1); expect(writer).not.toHaveBeenCalled();
+      expect(render).not.toHaveBeenCalled();
       expect(error.mock.calls.flat().join(" ")).toContain("does not support");
       expect(reader.readText).toHaveBeenCalledTimes(1);
-    } finally { error.mockRestore(); }
+    } finally { error.mockRestore(); render.mockRestore(); }
   });
 });

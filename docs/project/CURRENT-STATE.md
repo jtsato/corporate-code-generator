@@ -25,7 +25,7 @@ npm run build
 
 ### Model schema versions
 
-The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals. Generation rejects relationships (ADR-125) and supports shared plural naming for schema 1.0 and 1.1 (ADR-126). Schema 1.0 itself remains unchanged.
+The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals. Generation rejects relationships (ADR-125) and supports shared plural naming for schema 1.0 and 1.1 (ADR-126). Java multimodule has an internal relationship naming plan and schema 1.1 SQL column checks (ADR-127); the global guard still blocks relationship generation before the adapter plan is invoked. Schema 1.0 itself remains unchanged.
 
 ### Profiles, versions, and modules
 
