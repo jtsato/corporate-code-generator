@@ -813,6 +813,13 @@ describe("dotnet clean architecture smoke test", () => {
 
     for (const example of examples) {
       const dryRun = await runCli(["generate", example, "--profile", profileId, "--dry-run"]);
+      // Relationships are supported only by the Java multi-module Golden Path; every other profile
+      // must keep rejecting them (GEN001) instead of generating a partial application.
+      if ((await readFile(join(repoRoot, example), "utf8")).includes("relationships:")) {
+        expect(dryRun.code, `${example}: ${dryRun.stdout}`).not.toBe(0);
+        expect(`${dryRun.stdout}${dryRun.stderr}`, example).toContain("GEN001");
+        continue;
+      }
       expect(dryRun.code, `${example}: ${dryRun.stderr}`).toBe(0);
     }
   }, 120_000);

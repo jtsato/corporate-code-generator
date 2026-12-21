@@ -1,0 +1,50 @@
+package {{ packageName }};
+
+{% for import in imports %}import {{ import }};
+{% endfor %}
+/**
+ * Lists the {{ entityType }} records of one {{ parentType }}. The parent is resolved first, so a
+ * missing or deleted {{ parentType }} is reported as not found instead of as an empty page. The
+ * parent condition is combined with the caller's filter, so it cannot be widened by it.
+ */
+public final class {{ className }} implements {{ interfaceName }} {
+    private final {{ parentUseCaseType }} findParent;
+    private final {{ childUseCaseType }} findChildren;
+
+    public {{ className }}({{ parentUseCaseType }} findParent, {{ childUseCaseType }} findChildren) {
+        this.findParent = findParent;
+        this.findChildren = findChildren;
+    }
+
+    @Override
+    public PageResult<{{ entityType }}> execute({{ parentIdentifierType }} {{ parentIdentifierParameterName }}, FilterExpression filterExpression, PageRequest pageRequest) {
+        if ({{ parentIdentifierParameterName }} == null) {
+            throw new ValidationException(List.of(new FieldViolation(
+                "{{ parentIdentifierParameterName }}",
+                "common.identifier.required",
+                "Identifier is required."
+            )));
+        }
+        if (filterExpression == null) {
+            throw new ValidationException(List.of(new FieldViolation(
+                "filterExpression",
+                "common.filter.expression.required",
+                "Filter expression is required."
+            )));
+        }
+        if (pageRequest == null) {
+            throw new ValidationException(List.of(new FieldViolation(
+                "pageRequest",
+                "common.paging.page-request.required",
+                "Page request is required."
+            )));
+        }
+
+        findParent.execute({{ parentIdentifierParameterName }});
+
+        FilterCondition ofParent = FilterCondition.of("{{ filterField }}", FilterOperator.EQUALS, String.valueOf({{ parentIdentifierParameterName }}));
+        List<FilterGroup> callerGroups = filterExpression.root().map(List::of).orElse(List.of());
+        FilterGroup combined = FilterGroup.of(FilterGroupOperator.AND, List.of(ofParent), callerGroups);
+        return findChildren.execute(FilterExpression.of(combined), pageRequest);
+    }
+}

@@ -1,0 +1,84 @@
+package {{ packageName }};
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+
+/**
+ * Contract test for {@link {{ controllerType }}}: routing, parameter binding and the page
+ * contract, with the use case replaced by a mock.
+ */
+@Import({{ '{' }}{{ className }}.TestConfig.class})
+@AutoConfigureMockMvc(addFilters = false)
+@WebMvcTest(controllers = {{ controllerType }}.class)
+class {{ className }} {
+    private static final {{ parentIdentifierType }} PARENT_ID = {{ parentIdentifierExpression }};
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private {{ useCaseType }} {{ useCaseFieldName }};
+
+    @TestConfiguration
+    static class TestConfig {
+        @Bean
+        @Primary
+        {{ useCaseType }} {{ useCaseFieldName }}() {
+            return mock({{ useCaseType }}.class);
+        }
+    }
+
+    @BeforeEach
+    void resetMocks() {
+        reset({{ useCaseFieldName }});
+    }
+
+    @Test
+    void shouldListTheRecordsOfOneParentWithDefaultPaging() throws Exception {
+        when({{ useCaseFieldName }}.execute(eq(PARENT_ID), any(FilterExpression.class), any(PageRequest.class)))
+            .thenReturn(new PageResult<>(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("{{ collectionPath }}".replace("{id}", String.valueOf(PARENT_ID))).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items", hasSize(0)))
+            .andExpect(jsonPath("$.page", is(0)))
+            .andExpect(jsonPath("$.size", is(20)));
+
+        ArgumentCaptor<PageRequest> pageRequest = ArgumentCaptor.forClass(PageRequest.class);
+        ArgumentCaptor<FilterExpression> filter = ArgumentCaptor.forClass(FilterExpression.class);
+        verify({{ useCaseFieldName }}).execute(eq(PARENT_ID), filter.capture(), pageRequest.capture());
+        assertThat(filter.getValue().hasFilters()).isFalse();
+        assertThat(pageRequest.getValue().page()).isEqualTo(PageRequest.DEFAULT_PAGE);
+        assertThat(pageRequest.getValue().size()).isEqualTo(PageRequest.DEFAULT_SIZE);
+    }
+
+    @Test
+    void shouldPassPageAndSizeToTheUseCase() throws Exception {
+        when({{ useCaseFieldName }}.execute(eq(PARENT_ID), any(FilterExpression.class), any(PageRequest.class)))
+            .thenReturn(new PageResult<>(List.of(), 2, 5, 0));
+
+        mockMvc.perform(get("{{ collectionPath }}".replace("{id}", String.valueOf(PARENT_ID))).param("page", "2").param("size", "5").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.page", is(2)))
+            .andExpect(jsonPath("$.size", is(5)));
+
+        ArgumentCaptor<PageRequest> pageRequest = ArgumentCaptor.forClass(PageRequest.class);
+        verify({{ useCaseFieldName }}).execute(eq(PARENT_ID), any(FilterExpression.class), pageRequest.capture());
+        assertThat(pageRequest.getValue().page()).isEqualTo(2);
+        assertThat(pageRequest.getValue().size()).isEqualTo(5);
+    }
+}

@@ -1,0 +1,126 @@
+package {{ packageName }};
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}
+/**
+ * End-to-end scenarios for the relationships of {{ entityType }}: every parent is created through
+ * its own endpoint, then the {{ entityType }} is created, listed under its parent, and the
+ * delete and restore rules are exercised over HTTP against the embedded database.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("{{ activeProfile }}")
+class {{ className }} {
+    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final String CHILD_ID = "{{ childId }}";
+
+    @LocalServerPort
+    private int port;
+{% for repository in repositories %}
+    @Autowired
+    private {{ repository.type }} {{ repository.fieldName }};
+{% endfor %}
+    @AfterEach
+    void cleanUp() {
+{% for repository in repositories %}        {{ repository.fieldName }}.deleteAll();
+{% endfor %}    }
+
+    @Test
+    void shouldCreateWithItsParentsAndReturnTheirIdentifiers() throws Exception {
+        createParents();
+
+        HttpResponse<String> response = post("{{ endpointPath }}", {{ childBodyLiteral }});
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        JsonNode body = OBJECT_MAPPER.readTree(response.body());
+{% for relationship in relationships %}        assertThat(body.path("{{ relationship.jsonName }}").asText()).isEqualTo("{{ relationship.parentId }}");
+{% endfor %}        JsonNode found = OBJECT_MAPPER.readTree(get("{{ endpointPath }}/" + CHILD_ID).body());
+{% for relationship in relationships %}        assertThat(found.path("{{ relationship.jsonName }}").asText()).isEqualTo("{{ relationship.parentId }}");
+{% endfor %}    }
+
+    @Test
+    void shouldReportAMissingParentAsNotFound() throws Exception {
+        HttpResponse<String> response = post("{{ endpointPath }}", {{ childBodyLiteral }});
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat({{ repositories[0].fieldName }}.count()).isZero();
+    }
+
+    @Test
+    void shouldTreatADeletedParentAsMissing() throws Exception {
+        createParents();
+        assertThat(delete("{{ parentPath }}/{{ parentId }}").statusCode()).isEqualTo(204);
+
+        HttpResponse<String> response = post("{{ endpointPath }}", {{ childBodyLiteral }});
+
+        assertThat(response.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void shouldListTheRecordsOfOneParent() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> response = get("{{ subResourcePath }}");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode items = OBJECT_MAPPER.readTree(response.body()).path("items");
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0).path("id").asText()).isEqualTo(CHILD_ID);
+    }
+
+    @Test
+    void shouldAnswerNotFoundWhenListingTheRecordsOfAMissingParent() throws Exception {
+        assertThat(get("{{ missingSubResourcePath }}").statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void shouldRefuseToDeleteAParentThatStillHasActiveRecords() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> blocked = delete("{{ parentPath }}/{{ parentId }}");
+
+        assertThat(blocked.statusCode()).isEqualTo(409);
+        assertThat(delete("{{ endpointPath }}/" + CHILD_ID).statusCode()).isEqualTo(204);
+        assertThat(delete("{{ parentPath }}/{{ parentId }}").statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void shouldRefuseToRestoreARecordWhoseParentIsDeleted() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+        assertThat(delete("{{ endpointPath }}/" + CHILD_ID).statusCode()).isEqualTo(204);
+        assertThat(delete("{{ parentPath }}/{{ parentId }}").statusCode()).isEqualTo(204);
+
+        assertThat(post("{{ endpointPath }}/" + CHILD_ID + "/restore", "").statusCode()).isEqualTo(409);
+
+        assertThat(post("{{ parentPath }}/{{ parentId }}/restore", "").statusCode()).isEqualTo(204);
+        assertThat(post("{{ endpointPath }}/" + CHILD_ID + "/restore", "").statusCode()).isEqualTo(204);
+        assertThat(get("{{ endpointPath }}/" + CHILD_ID).statusCode()).isEqualTo(200);
+    }
+
+    private void createParents() throws Exception {
+{% for step in parentSteps %}        assertThat(post("{{ step.path }}", {{ step.bodyLiteral }}).statusCode()).isEqualTo(201);
+{% endfor %}    }
+
+    private HttpResponse<String> post(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> delete(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).DELETE().build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+}

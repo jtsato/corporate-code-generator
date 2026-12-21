@@ -12,7 +12,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const cliEntryPoint = join(repoRoot, "packages", "cli", "dist", "index.js");
 
 describe("Java multi-module Maven reactor smoke test", () => {
-  for (const model of ["examples/wallet-service/model.yaml", "examples/audited-wallet-service/model.yaml", "tests/fixtures/java-acronym-string-model.json"]) {
+  for (const model of ["examples/wallet-service/model.yaml", "examples/audited-wallet-service/model.yaml", "examples/customer-order-service/model.yaml", "tests/fixtures/java-relationships-chain-model.yaml", "tests/fixtures/java-acronym-string-model.json"]) {
   it(`runs the complete Maven reactor for ${model} when Maven is available`, async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
     const maven = await detectMaven(repoRoot);

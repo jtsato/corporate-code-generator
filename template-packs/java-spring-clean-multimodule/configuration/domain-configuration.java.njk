@@ -5,8 +5,8 @@ package {{ packageName }};
 @Configuration
 public class {{ className }} {
     @Bean
-    public {{ gatewayType }} {{ gatewayBeanMethodName }}({{ repositoryType }} {{ repositoryParameterName }}) {
-        return new {{ gatewayImplementationType }}({{ repositoryParameterName }});
+    public {{ gatewayType }} {{ gatewayBeanMethodName }}({{ repositoryType }} {{ repositoryParameterName }}{% for dependency in gatewayDependencies %}, {{ dependency.type }} {{ dependency.parameterName }}{% endfor %}) {
+        return new {{ gatewayImplementationType }}({{ repositoryParameterName }}{% for dependency in gatewayDependencies %}, {{ dependency.parameterName }}{% endfor %});
     }
 
     @Bean
@@ -68,4 +68,9 @@ public class {{ className }} {
     public {{ restoreUseCaseType }} {{ restoreUseCaseBeanMethodName }}({{ gatewayType }} {{ gatewayParameterName }}) {
         return new {{ restoreUseCaseImplementationType }}({{ gatewayParameterName }});
     }
-}
+{% for subResource in subResources %}
+    @Bean
+    public {{ subResource.useCaseType }} {{ subResource.beanMethodName }}({{ subResource.parentUseCaseType }} {{ subResource.parentUseCaseParameterName }}, {{ subResource.childUseCaseType }} {{ subResource.childUseCaseParameterName }}) {
+        return new {{ subResource.implementationType }}({{ subResource.parentUseCaseParameterName }}, {{ subResource.childUseCaseParameterName }});
+    }
+{% endfor %}}

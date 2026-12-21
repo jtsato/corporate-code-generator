@@ -122,7 +122,7 @@ The full generated Java reactor gate is:
 npm run smoke:maven-reactor:java-multimodule
 ```
 
-It generates the multi-module Golden Path and runs an unfiltered Maven test command against the generated reactor.
+It generates the multi-module Golden Path for the wallet, audited wallet, customer-order (relationships), relationship chain and acronym models and runs an unfiltered Maven test command against each generated reactor.
 
 ## NestJS Golden Path smokes
 

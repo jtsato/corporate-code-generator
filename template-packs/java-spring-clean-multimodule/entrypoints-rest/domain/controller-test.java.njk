@@ -56,7 +56,12 @@ class {{ className }} {
         }
 {% endfor %}    }
 
-    private static {{ entityType }} {{ entityVariableName }}() {
+{% if hasOptionalRelationshipPatchScenarios %}    @org.junit.jupiter.api.BeforeEach
+    void resetUseCaseMocks() {
+{% for useCase in useCases %}        org.mockito.Mockito.reset({{ useCase.fieldName }});
+{% endfor %}    }
+
+{% endif %}    private static {{ entityType }} {{ entityVariableName }}() {
         return new {{ entityType }}({% for argument in entityConstructorArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 

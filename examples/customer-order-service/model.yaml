@@ -1,0 +1,44 @@
+schemaVersion: "1.1"
+
+application:
+  name: customer-order-service
+  namespace: io.github.jtsato.customerorderservice
+
+entities:
+  - name: Customer
+
+    attributes:
+      - name: id
+        type: uuid
+        identifier: true
+        required: true
+
+      - name: name
+        type: string
+        required: true
+
+      - name: email
+        type: string
+        required: true
+
+  - name: Order
+
+    attributes:
+      - name: id
+        type: uuid
+        identifier: true
+        required: true
+
+      - name: total
+        type: decimal
+        required: true
+
+      - name: status
+        type: string
+        required: true
+
+    relationships:
+      - name: customer
+        target: Customer
+        cardinality: many-to-one
+        required: true

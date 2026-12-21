@@ -1,0 +1,8 @@
+package {{ packageName }};
+
+{% for import in imports %}import {{ import }};
+{% endfor %}
+/** Lists the {{ entityType }} records that belong to one {{ parentType }}. */
+public interface {{ interfaceName }} {
+    PageResult<{{ entityType }}> execute({{ parentIdentifierType }} {{ parentIdentifierParameterName }}, FilterExpression filterExpression, PageRequest pageRequest);
+}

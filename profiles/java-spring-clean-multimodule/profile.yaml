@@ -30,3 +30,11 @@ modules:
       - core
       - entrypoints-rest
       - infra-database
+
+capabilities:
+  - id: relationships.many-to-one
+    modules:
+      - core
+      - entrypoints-rest
+      - infra-database
+      - configuration

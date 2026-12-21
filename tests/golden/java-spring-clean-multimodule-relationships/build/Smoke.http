@@ -1,0 +1,128 @@
+### customer-order-service smoke requests
+###
+### An executable tour of the generated HTTP surface, in the order a reviewer
+### would exercise it. Run the application first: `sh run.sh app`.
+###
+### Supported by the REST Client extension in VS Code and by the HTTP client in
+### IntelliJ IDEA. Requests are separated by `###`; send them one at a time.
+
+@baseUrl = http://localhost:8080
+
+### Liveness - should report status UP
+GET {{baseUrl}}/actuator/health
+Accept: application/json
+
+### OpenAPI specification - the contract the requests below follow
+GET {{baseUrl}}/v3/api-docs
+Accept: application/json
+
+### ----------------------------------------------------------------------
+### Customer
+### ----------------------------------------------------------------------
+
+### Create a Customer
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "id": "11111111-1111-1111-1111-111111111112",
+  "name": "sample-2",
+  "email": "sample-2"
+}
+
+### List active Customer records, paged and sorted
+GET {{baseUrl}}/customers?page=0&size=20
+Accept: application/json
+
+### Read one active Customer
+GET {{baseUrl}}/customers/11111111-1111-1111-1111-111111111112
+Accept: application/json
+
+### Replace a Customer
+PUT {{baseUrl}}/customers/11111111-1111-1111-1111-111111111112
+Content-Type: application/json
+
+{
+  "id": "11111111-1111-1111-1111-111111111113",
+  "name": "sample-3",
+  "email": "sample-3"
+}
+
+### Partially update a Customer - omitted fields are left untouched
+PATCH {{baseUrl}}/customers/11111111-1111-1111-1111-111111111112
+Content-Type: application/json
+
+{
+  "name": "sample-3",
+  "email": "sample-3"
+}
+
+### Soft delete a Customer - the row survives as a tombstone
+DELETE {{baseUrl}}/customers/11111111-1111-1111-1111-111111111112
+
+### List soft-deleted Customer records
+GET {{baseUrl}}/customers/deleted
+Accept: application/json
+
+### Read one soft-deleted Customer
+GET {{baseUrl}}/customers/deleted/11111111-1111-1111-1111-111111111112
+Accept: application/json
+
+### Restore a soft-deleted Customer
+POST {{baseUrl}}/customers/11111111-1111-1111-1111-111111111112/restore
+
+### ----------------------------------------------------------------------
+### Order
+### ----------------------------------------------------------------------
+
+### Create a Order
+POST {{baseUrl}}/orders
+Content-Type: application/json
+
+{
+  "id": "11111111-1111-1111-1111-111111111112",
+  "total": 124.45,
+  "status": "sample-2"
+}
+
+### List active Order records, paged and sorted
+GET {{baseUrl}}/orders?page=0&size=20
+Accept: application/json
+
+### Read one active Order
+GET {{baseUrl}}/orders/11111111-1111-1111-1111-111111111112
+Accept: application/json
+
+### Replace a Order
+PUT {{baseUrl}}/orders/11111111-1111-1111-1111-111111111112
+Content-Type: application/json
+
+{
+  "id": "11111111-1111-1111-1111-111111111113",
+  "total": 125.45,
+  "status": "sample-3"
+}
+
+### Partially update a Order - omitted fields are left untouched
+PATCH {{baseUrl}}/orders/11111111-1111-1111-1111-111111111112
+Content-Type: application/json
+
+{
+  "total": 125.45,
+  "status": "sample-3"
+}
+
+### Soft delete a Order - the row survives as a tombstone
+DELETE {{baseUrl}}/orders/11111111-1111-1111-1111-111111111112
+
+### List soft-deleted Order records
+GET {{baseUrl}}/orders/deleted
+Accept: application/json
+
+### Read one soft-deleted Order
+GET {{baseUrl}}/orders/deleted/11111111-1111-1111-1111-111111111112
+Accept: application/json
+
+### Restore a soft-deleted Order
+POST {{baseUrl}}/orders/11111111-1111-1111-1111-111111111112/restore
+

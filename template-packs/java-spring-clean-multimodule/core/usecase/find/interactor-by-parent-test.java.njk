@@ -1,0 +1,97 @@
+package {{ packageName }};
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}
+class {{ className }} {
+    private static final {{ parentIdentifierType }} {{ parentConstantName }} = {{ parentIdentifierExpression }};
+
+    private static final class Recorder {
+        private final List<{{ parentIdentifierType }}> parentLookups = new ArrayList<>();
+        private final List<FilterExpression> childFilters = new ArrayList<>();
+        private final PageResult<{{ entityType }}> page = new PageResult<>(List.of(), 0, 20, 0);
+        private boolean parentMissing;
+
+        {{ parentUseCaseType }} parentUseCase() {
+            return id -> {
+                parentLookups.add(id);
+                if (parentMissing) {
+                    throw new NotFoundException("{{ parentPackageSegment }}.not-found", "{{ parentType }} was not found.");
+                }
+                return null;
+            };
+        }
+
+        {{ childUseCaseType }} childUseCase() {
+            return (filterExpression, pageRequest) -> {
+                childFilters.add(filterExpression);
+                return page;
+            };
+        }
+
+        {{ interactorType }} interactor() {
+            return new {{ interactorType }}(parentUseCase(), childUseCase());
+        }
+    }
+
+    @Test
+    void shouldResolveTheParentThenListItsRecords() {
+        var recorder = new Recorder();
+
+        var result = recorder.interactor().execute({{ parentConstantName }}, FilterExpression.empty(), PageRequest.of(0, 20));
+
+        assertSame(recorder.page, result);
+        assertEquals(List.of({{ parentConstantName }}), recorder.parentLookups);
+        assertEquals(1, recorder.childFilters.size());
+        var root = recorder.childFilters.getFirst().root().orElseThrow();
+        assertEquals(FilterGroupOperator.AND, root.operator());
+        assertEquals(List.of(FilterCondition.of("{{ filterField }}", FilterOperator.EQUALS, String.valueOf({{ parentConstantName }}))), root.conditions());
+        assertTrue(root.groups().isEmpty());
+    }
+
+    @Test
+    void shouldCombineTheParentConditionWithTheCallersFilter() {
+        var recorder = new Recorder();
+        var callerGroup = FilterGroup.or(List.of(FilterCondition.isNotNull("{{ sampleFilterField }}")));
+
+        recorder.interactor().execute({{ parentConstantName }}, FilterExpression.of(callerGroup), PageRequest.of(0, 20));
+
+        var root = recorder.childFilters.getFirst().root().orElseThrow();
+        assertEquals(FilterGroupOperator.AND, root.operator());
+        assertEquals("{{ filterField }}", root.conditions().getFirst().field());
+        assertEquals(List.of(callerGroup), root.groups());
+    }
+
+    @Test
+    void shouldReportAMissingParentWithoutListingRecords() {
+        var recorder = new Recorder();
+        recorder.parentMissing = true;
+
+        var exception = assertThrows(
+            NotFoundException.class,
+            () -> recorder.interactor().execute({{ parentConstantName }}, FilterExpression.empty(), PageRequest.of(0, 20))
+        );
+
+        assertEquals("{{ parentPackageSegment }}.not-found", exception.getMessageKey());
+        assertTrue(recorder.childFilters.isEmpty());
+    }
+
+    @Test
+    void shouldRejectNullArgumentsWithoutLookingAnythingUp() {
+        var recorder = new Recorder();
+
+        var noIdentifier = assertThrows(ValidationException.class, () -> recorder.interactor().execute(null, FilterExpression.empty(), PageRequest.of(0, 20)));
+        var noFilter = assertThrows(ValidationException.class, () -> recorder.interactor().execute({{ parentConstantName }}, null, PageRequest.of(0, 20)));
+        var noPage = assertThrows(ValidationException.class, () -> recorder.interactor().execute({{ parentConstantName }}, FilterExpression.empty(), null));
+
+        assertEquals("common.identifier.required", noIdentifier.getFields().getFirst().messageKey());
+        assertEquals("common.filter.expression.required", noFilter.getFields().getFirst().messageKey());
+        assertEquals("common.paging.page-request.required", noPage.getFields().getFirst().messageKey());
+        assertTrue(recorder.parentLookups.isEmpty());
+        assertTrue(recorder.childFilters.isEmpty());
+    }
+}

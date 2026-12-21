@@ -1,0 +1,55 @@
+package {{ packageName }};
+
+{% for import in imports %}import {{ import }};
+{% endfor %}
+/**
+ * Read-only sub-resource: the {{ childPlural }} that belong to one {{ parentType }}.
+ *
+ * <p>The parent is resolved by the use case, so a missing or deleted {{ parentType }} answers 404
+ * instead of an empty page. The caller's filter, page and sort are applied inside that parent.</p>
+ */
+@RestController
+@RequestMapping("{{ route }}")
+@Tag(name = "{{ tagName }}", description = "{{ tagDescription }}")
+public class {{ className }} {
+    private final {{ useCaseType }} {{ useCaseFieldName }};
+
+    public {{ className }}({{ useCaseType }} {{ useCaseFieldName }}) {
+        this.{{ useCaseFieldName }} = {{ useCaseFieldName }};
+    }
+
+    @GetMapping
+    @Operation(summary = "{{ operationSummary }}", description = "{{ operationDescription }}")
+    @Parameter(name = "id", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string"))
+    @Parameter(name = "filter", description = "Filter expression as <field>:<operator>[:<value>]. Repeat to combine with AND.", array = @ArraySchema(schema = @Schema(type = "string")))
+    @Parameter(name = "page", description = "Zero-based page index. Defaults to 0.", schema = @Schema(type = "integer", defaultValue = "0", minimum = "0"))
+    @Parameter(name = "size", description = "Number of items per page. Defaults to 20.", schema = @Schema(type = "integer", defaultValue = "20", minimum = "1"))
+    @Parameter(name = "sort", description = "{{ sortParameterDescription }}", array = @ArraySchema(schema = @Schema(type = "string")))
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "{{ childPlural }} found", content = @Content(schema = @Schema(implementation = {{ pageResponseClassName }}.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid filter or identifier", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
+        @ApiResponse(responseCode = "404", description = "{{ parentType }} not found", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(schema = @Schema(implementation = ResponseStatus.class)))
+    })
+    public {{ pageResponseClassName }} {{ methodName }}(
+        @PathVariable("id") {{ parentIdentifierType }} {{ pathVariableName }},
+        @RequestParam(name = "filter", required = false) List<String> filter,
+        @RequestParam(name = "page", required = false) Integer page,
+        @RequestParam(name = "size", required = false) Integer size,
+        @RequestParam(name = "sort", required = false) List<String> sort
+    ) {
+        FilterExpression expression = RestFilterParser.parse(filter, {{ filterDefinitionType }}.create());
+        List<SortOrder> sortOrders = RestSortParser.parse(sort, {{ sortDefinitionType }}.create());
+        PageRequest pageRequest = PageRequest.of(
+            page == null ? PageRequest.DEFAULT_PAGE : page,
+            size == null ? PageRequest.DEFAULT_SIZE : size,
+            sortOrders
+        );
+        PageResult<{{ childType }}> result = {{ useCaseFieldName }}.execute({{ pathVariableName }}, expression, pageRequest);
+        List<{{ responseClassName }}> items = result.items()
+            .stream()
+            .map({{ responseClassName }}::from)
+            .toList();
+        return new {{ pageResponseClassName }}(items, result.page(), result.size(), result.totalItems(), result.totalPages());
+    }
+}

@@ -133,6 +133,56 @@ class {{ className }} {
 {% endfor %}    }
 {% endif %}
     @Test
+    void shouldFailToFindUnknownIdentifier() {
+        assertThatThrownBy(() -> {{ providerFieldName }}.findById({{ createdIdentifierConstantName }}))
+            .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> {{ providerFieldName }}.findDeletedById({{ createdIdentifierConstantName }}))
+            .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> {{ providerFieldName }}.deleteById({{ createdIdentifierConstantName }}))
+            .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> {{ providerFieldName }}.restoreById({{ createdIdentifierConstantName }}))
+            .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void shouldRejectCreatingAnExistingIdentifierThroughThePlainGatewayMethod() {
+        {{ entityType }} existing = {{ providerFieldName }}.findById({{ seededIdentifierConstantName }});
+
+        assertThatThrownBy(() -> {{ providerFieldName }}.create(existing))
+            .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldUpdateThroughThePlainGatewayMethod() {
+        {{ entityType }} existing = {{ providerFieldName }}.findById({{ seededIdentifierConstantName }});
+
+        assertThat({{ providerFieldName }}.update(existing)).isNotNull();
+    }
+
+    @Test
+    void shouldReturnOnlyActiveRecordsFromTheListQueries() {
+        assertThat({{ providerFieldName }}.findAll()).hasSize(1);
+        assertThat({{ providerFieldName }}.findByFilter(FilterExpression.empty())).hasSize(1);
+        PageResult<{{ entityType }}> page = {{ providerFieldName }}.findPage(PageRequest.of(0, 20, List.of()));
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.totalItems()).isEqualTo(1L);
+
+        {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+
+        assertThat({{ providerFieldName }}.findAll()).isEmpty();
+        assertThat({{ providerFieldName }}.findByFilter(FilterExpression.empty())).isEmpty();
+        assertThat({{ providerFieldName }}.findPage(PageRequest.of(0, 20, List.of())).items()).isEmpty();
+    }
+
+    @Test
+    void shouldExposeSoftDeletedRecordsAsTombstones() {
+        {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+
+        assertThat({{ providerFieldName }}.findDeletedById({{ seededIdentifierConstantName }})).isNotNull();
+        assertThat({{ providerFieldName }}.findDeletedByFilterPage(FilterExpression.empty(), PageRequest.of(0, 20, List.of())).items()).hasSize(1);
+    }
+
+    @Test
     void shouldRestoreSoftDeletedRecordWhileParentsAreActive() {
         {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
         {{ providerFieldName }}.restoreById({{ seededIdentifierConstantName }});

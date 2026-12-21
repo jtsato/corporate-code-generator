@@ -23,6 +23,11 @@ import type { JavaFindByIdPersistenceTestTemplateModel } from "../model/JavaFind
 import type { JavaCreatePersistenceTestTemplateModel } from "../model/JavaCreatePersistenceTestTemplateModel.js";
 import type { JavaUpdatePersistenceTestTemplateModel } from "../model/JavaUpdatePersistenceTestTemplateModel.js";
 import type { JavaDeletePersistenceTestTemplateModel } from "../model/JavaDeletePersistenceTestTemplateModel.js";
+import { planJavaRelationshipMessages, type JavaMessageEntry } from "../rules/JavaRelationshipMessagePlan.js";
+import { planJavaSubResources } from "../rules/JavaRelationshipSubResourcePlan.js";
+import { createJavaRelationshipPersistenceModels } from "../transformers/createJavaRelationshipPersistenceModels.js";
+import { createJavaRelationshipHttpTestModel } from "../transformers/createJavaRelationshipHttpTestModel.js";
+import { createJavaRelationshipProviderModel } from "../transformers/createJavaRelationshipProviderModel.js";
 import type { JavaDeletedQueryPersistenceTestTemplateModel } from "../model/JavaDeletedQueryPersistenceTestTemplateModel.js";
 import type { JavaRestorePersistenceTestTemplateModel } from "../model/JavaRestorePersistenceTestTemplateModel.js";
 import type { JavaHttpDeletedQueryTestTemplateModel } from "../model/JavaHttpDeletedQueryTestTemplateModel.js";
@@ -178,6 +183,12 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
       basePackage: namespace,
     };
     const exceptionPackage = `${namespace}.configuration.exception`;
+    // The per-entity persistence and HTTP tests seed rows without parents; entities with parents get
+    // the relationship tests below, which seed and call through the parent first.
+    const standardEntities = request.application.entities.filter((entity) => (entity.relationships?.length ?? 0) === 0);
+    const relationshipMessages = planJavaRelationshipMessages(request.application);
+    const relationshipPersistence = createJavaRelationshipPersistenceModels(request.application);
+    const subResources = planJavaSubResources(request.application);
     const messages = [
       { key: "common.error.invalid-request", value: "Invalid request." },
       { key: "common.error.not-found", value: "Resource not found." },
@@ -187,6 +198,15 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
       { key: "wallet.balance.required", value: "Balance is required." },
       { key: "wallet.not-found", value: "Wallet was not found." },
       { key: "wallet.already-exists", value: "Wallet already exists." },
+    ];
+    const withDerived = (
+      base: readonly { readonly key: string; readonly value: string }[],
+      pick: (entry: JavaMessageEntry) => string,
+    ) => [
+      ...base,
+      ...relationshipMessages
+        .filter((entry) => !base.some((existing) => existing.key === entry.key))
+        .map((entry) => ({ key: entry.key, value: pick(entry) })),
     ];
     const portugueseMessages = [
       { key: "common.command.required", value: "Comando é obrigatório." },
@@ -254,6 +274,20 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         if (entity.audited === true) {
           imports.add(`${namespace}.core.common.time.GetLocalDateTime`);
         }
+        const entityIndex = request.application.entities.indexOf(entity);
+        const providerImports = new JavaImportCollector();
+        const providerModel = createJavaRelationshipProviderModel(request.application, entityIndex, relationshipPersistence, namespace, providerImports);
+        const gatewayDependencies = (providerModel?.dependencies ?? []).map((dependency) => ({ type: dependency.type, parameterName: dependency.fieldName }));
+        for (const dependency of gatewayDependencies) {
+          const dependencyImport = providerImports.values().find((candidate) => candidate.endsWith(`.${dependency.type}`));
+          if (dependencyImport !== undefined) imports.add(dependencyImport);
+        }
+        const entitySubResources = subResources.filter((plan) => plan.childIndex === entityIndex);
+        for (const plan of entitySubResources) {
+          imports.add(`${namespace}.core.domains.${plan.childPackageSegment}.usecase.find.${plan.useCaseType}`);
+          imports.add(`${namespace}.core.domains.${plan.childPackageSegment}.usecase.find.${plan.interactorType}`);
+          imports.add(`${namespace}.core.domains.${plan.parentPackageSegment}.usecase.find.${plan.parentUseCaseType}`);
+        }
         const domainModel: JavaDomainConfigurationTemplateModel = {
           packageName: `${namespace}.configuration.domains.${domainName}`,
           imports: imports.values(),
@@ -300,7 +334,21 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           restoreUseCaseBeanMethodName: `restore${entityType}UseCase`,
           restoreUseCaseType,
           restoreUseCaseImplementationType: `${restoreUseCaseType}Interactor`,
-          audited: entity.audited === true,
+          // Entities with parents stamp createdAt/updatedAt inside the gateway provider, in the same
+          // transaction as the parent locks, so their use cases take no time provider.
+          audited: entity.audited === true && (entity.relationships?.length ?? 0) === 0,
+          ...(gatewayDependencies.length === 0 ? {} : { gatewayDependencies }),
+          ...(entitySubResources.length === 0 ? {} : {
+            subResources: entitySubResources.map((plan) => ({
+              beanMethodName: plan.beanMethodName,
+              useCaseType: plan.useCaseType,
+              implementationType: plan.interactorType,
+              parentUseCaseType: plan.parentUseCaseType,
+              parentUseCaseParameterName: toJavaFieldName(plan.parentUseCaseType),
+              childUseCaseType: plan.childUseCaseType,
+              childUseCaseParameterName: toJavaFieldName(plan.childUseCaseType),
+            })),
+          }),
           ...(entity.audited === true ? {
             timeProviderType: "GetLocalDateTime",
             timeProviderParameterName: "getLocalDateTime",
@@ -330,8 +378,8 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
       { templateId: "configuration-application-local-yaml", model: {}, outputVariables: {} },
       { templateId: "configuration-application-test-yaml", model: {}, outputVariables: {} },
       { templateId: "configuration-application-prod-yaml", model: {}, outputVariables: {} },
-      { templateId: "configuration-messages", model: { messages }, outputVariables: {} },
-      { templateId: "configuration-messages-pt-br", model: { messages: portugueseMessages }, outputVariables: {} },
+      { templateId: "configuration-messages", model: { messages: withDerived(messages, (entry) => entry.en) }, outputVariables: {} },
+      { templateId: "configuration-messages-pt-br", model: { messages: withDerived(portugueseMessages, (entry) => entry.ptBR) }, outputVariables: {} },
       {
         templateId: "configuration-application-test",
         model: applicationTest,
@@ -484,7 +532,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           },
         };
       })(),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const persistenceEntityType = `${entityType}Entity`;
@@ -581,7 +629,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
@@ -636,7 +684,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: persistenceModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
@@ -693,7 +741,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: persistenceModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
@@ -756,7 +804,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: httpModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const httpCreateModel = createJavaHttpCreateTestModel(
           entity,
           namespace,
@@ -769,7 +817,12 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: httpCreateModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...request.application.entities.flatMap((entity, entityIndex) => {
+        if ((entity.relationships?.length ?? 0) === 0) return [];
+        const model = createJavaRelationshipHttpTestModel(request.application, entityIndex, namespace, this.fixtureResolver);
+        return [{ templateId: "configuration-http-relationship-test", model, outputVariables: { ...outputVariables, className: model.className } }];
+      }),
+      ...standardEntities.map((entity) => {
         const httpUpdateModel = createJavaHttpUpdateTestModel(
           entity,
           namespace,
@@ -782,7 +835,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: httpUpdateModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const httpPatchModel = createJavaHttpPatchTestModel(
           entity,
           namespace,
@@ -795,7 +848,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: httpPatchModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const httpDeleteModel = createJavaHttpDeleteTestModel(
           entity,
           namespace,
@@ -808,7 +861,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: httpDeleteModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const filterPersistenceModel = createJavaQuerydslFilterPersistenceTestModel(
           entity,
           namespace,
@@ -825,7 +878,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const httpFilterModel = createJavaHttpFilterTestModel(
           entity,
           namespace,
@@ -842,7 +895,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const pagingPersistenceModel = createJavaPagingPersistenceTestModel(
           entity,
           namespace,
@@ -859,7 +912,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const filteredPagingPersistenceModel = createJavaFilteredPagingPersistenceTestModel(
           entity,
           namespace,
@@ -872,7 +925,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: filteredPagingPersistenceModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
@@ -963,7 +1016,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: persistenceModel.className },
         };
       }),
-      ...request.application.entities.map((entity) => {
+      ...standardEntities.map((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);
@@ -1023,7 +1076,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           outputVariables: { ...outputVariables, className: persistenceModel.className },
         };
       }),
-      ...request.application.entities.flatMap((entity) => {
+      ...standardEntities.flatMap((entity) => {
         const domainName = toJavaPackageSegment(entity.name);
         const entityType = toJavaTypeName(entity.name);
         const identifier = entity.attributes.find((attribute) => attribute.identifier);

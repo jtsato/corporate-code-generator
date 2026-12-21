@@ -4,6 +4,7 @@ import type {
   Entity,
   GenerationArtifactProducer,
   GenerationRequest,
+  PrimitiveType,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
@@ -37,6 +38,7 @@ import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { identifierFirstIndexes, identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
 import { createJavaEntityTemplateModel } from "../transformers/createJavaEntityTemplateModel.js";
 import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
+import { planJavaSubResources } from "../rules/JavaRelationshipSubResourcePlan.js";
 import { planJavaRelationshipNames, type JavaRelationshipName } from "../validation/JavaRelationshipNamingPlan.js";
 import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
@@ -146,7 +148,8 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
     const pagingVariables = { packagePath: namespace.replaceAll(".", "/") };
     const anyEntityAudited = request.application.entities.some((entity) => entity.audited === true);
     const timePackageName = `${namespace}.core.common.time`;
-    return [...entityArtifacts,
+    const subResourceArtifacts = this.subResourceArtifacts(request.application, namespace);
+    return [...entityArtifacts, ...subResourceArtifacts,
       { templateId: "core-application-exception", model: { packageName, className: "ApplicationException" }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), className: "ApplicationException" } },
       { templateId: "core-field-violation", model: { packageName, className: "FieldViolation" }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), className: "FieldViolation" } },
       { templateId: "core-validation-exception", model: { packageName, className: "ValidationException", parentClassName: "ApplicationException", fieldViolationClassName: "FieldViolation" }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), className: "ValidationException" } },
@@ -186,6 +189,83 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       ...["FilterOperator", "FilterCondition", "FilterGroupOperator", "FilterGroup", "FilterExpression"].map((className) => ({ templateId: `core-${className.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}`, model: { packageName: filterPackageName, exceptionPackage: packageName, className }, outputVariables: { ...pagingVariables, className } })),
       ...["FilterCondition", "FilterGroup", "FilterExpression"].map((typeName) => ({ templateId: `core-${typeName.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}-test`, model: { packageName: filterPackageName, exceptionPackage: packageName, className: `${typeName}Tests`, typeName }, outputVariables: { ...pagingVariables, className: `${typeName}Tests` } })),
     ];
+  }
+
+  private subResourceArtifacts(application: ApplicationModel, namespace: string): readonly TemplateInvocation[] {
+    return planJavaSubResources(application).flatMap((plan) => {
+      const child = application.entities[plan.childIndex]!;
+      const childIdentifier = child.attributes.find((attribute) => attribute.identifier)!;
+      const domainPackage = `${namespace}.core.domains.${plan.childPackageSegment}`;
+      const parentPackage = `${namespace}.core.domains.${plan.parentPackageSegment}`;
+      const parameterName = plan.filterField;
+      const common = {
+        packageName: `${domainPackage}.usecase.find`,
+        entityType: plan.childType,
+        parentType: plan.parentType,
+        parentIdentifierType: plan.parentIdentifierType,
+        parentIdentifierParameterName: parameterName,
+        filterField: plan.filterField,
+      };
+      const baseImports = (): JavaImportCollector => {
+        const imports = new JavaImportCollector();
+        imports.add(`${namespace}.core.common.filter.FilterExpression`);
+        imports.add(`${namespace}.core.common.paging.PageRequest`);
+        imports.add(`${namespace}.core.common.paging.PageResult`);
+        imports.add(`${domainPackage}.model.${plan.childType}`);
+        if (plan.parentIdentifierImport !== undefined) imports.add(plan.parentIdentifierImport);
+        return imports;
+      };
+      const outputVariables = { packagePath: namespace.replaceAll(".", "/"), domainName: plan.childPackageSegment };
+      const useCaseImports = baseImports();
+      const interactorImports = baseImports();
+      for (const type of ["exception.FieldViolation", "exception.ValidationException", "filter.FilterCondition", "filter.FilterGroup", "filter.FilterGroupOperator", "filter.FilterOperator"]) {
+        interactorImports.add(`${namespace}.core.common.${type}`);
+      }
+      interactorImports.add("java.util.List");
+      interactorImports.add(`${parentPackage}.usecase.find.${plan.parentUseCaseType}`);
+      interactorImports.add(`${domainPackage}.usecase.find.${plan.childUseCaseType}`);
+      const testImports = baseImports();
+      for (const type of ["exception.NotFoundException", "exception.ValidationException", "filter.FilterCondition", "filter.FilterGroup", "filter.FilterGroupOperator", "filter.FilterOperator"]) {
+        testImports.add(`${namespace}.core.common.${type}`);
+      }
+      for (const type of ["java.util.ArrayList", "java.util.List", "org.junit.jupiter.api.Test"]) testImports.add(type);
+      testImports.add(`${parentPackage}.usecase.find.${plan.parentUseCaseType}`);
+      return [
+        {
+          templateId: "core-find-usecase-by-parent",
+          model: { ...common, imports: useCaseImports.values(), interfaceName: plan.useCaseType },
+          outputVariables: { ...outputVariables, className: plan.useCaseType },
+        },
+        {
+          templateId: "core-find-usecase-by-parent-interactor",
+          model: {
+            ...common,
+            imports: interactorImports.values(),
+            className: plan.interactorType,
+            interfaceName: plan.useCaseType,
+            parentUseCaseType: plan.parentUseCaseType,
+            childUseCaseType: plan.childUseCaseType,
+          },
+          outputVariables: { ...outputVariables, className: plan.interactorType },
+        },
+        {
+          templateId: "core-find-usecase-by-parent-interactor-test",
+          model: {
+            ...common,
+            imports: testImports.values(),
+            className: `${plan.interactorType}Tests`,
+            interactorType: plan.interactorType,
+            parentUseCaseType: plan.parentUseCaseType,
+            childUseCaseType: plan.childUseCaseType,
+            parentPackageSegment: plan.parentPackageSegment,
+            parentConstantName: "PARENT_ID",
+            parentIdentifierExpression: this.fixtureResolver.resolve(plan.parentIdentifierPrimitiveType as PrimitiveType, 1).javaExpression,
+            sampleFilterField: childIdentifier.name,
+          },
+          outputVariables: { ...outputVariables, className: `${plan.interactorType}Tests` },
+        },
+      ];
+    });
   }
 
   private entityArtifacts(

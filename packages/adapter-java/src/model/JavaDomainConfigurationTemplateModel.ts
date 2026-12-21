@@ -1,3 +1,18 @@
+export interface JavaGatewayDependencyTemplateModel {
+  readonly type: string;
+  readonly parameterName: string;
+}
+
+export interface JavaSubResourceConfigurationTemplateModel {
+  readonly beanMethodName: string;
+  readonly useCaseType: string;
+  readonly implementationType: string;
+  readonly parentUseCaseType: string;
+  readonly parentUseCaseParameterName: string;
+  readonly childUseCaseType: string;
+  readonly childUseCaseParameterName: string;
+}
+
 export interface JavaDomainConfigurationTemplateModel {
   readonly packageName: string;
   readonly imports: readonly string[];
@@ -45,6 +60,10 @@ export interface JavaDomainConfigurationTemplateModel {
   readonly restoreUseCaseType: string;
   readonly restoreUseCaseImplementationType: string;
   readonly audited: boolean;
+  /** Extra constructor arguments of a relationship-aware gateway provider (parent repositories, time provider). */
+  readonly gatewayDependencies?: readonly JavaGatewayDependencyTemplateModel[];
+  /** Sub-resource queries that list this entity's records under one of its parents. */
+  readonly subResources?: readonly JavaSubResourceConfigurationTemplateModel[];
   readonly timeProviderType?: string;
   readonly timeProviderParameterName?: string;
 }

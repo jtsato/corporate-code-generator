@@ -206,6 +206,18 @@ templates:
     module: core
     template: core/usecase/find/interactor-by-filter-page-test.java.njk
     output: core/src/test/java/{{ packagePath }}/core/domains/{{ domainName }}/usecase/find/{{ className }}.java
+  - id: core-find-usecase-by-parent
+    module: core
+    template: core/usecase/find/usecase-by-parent.java.njk
+    output: core/src/main/java/{{ packagePath }}/core/domains/{{ domainName }}/usecase/find/{{ className }}.java
+  - id: core-find-usecase-by-parent-interactor
+    module: core
+    template: core/usecase/find/interactor-by-parent.java.njk
+    output: core/src/main/java/{{ packagePath }}/core/domains/{{ domainName }}/usecase/find/{{ className }}.java
+  - id: core-find-usecase-by-parent-interactor-test
+    module: core
+    template: core/usecase/find/interactor-by-parent-test.java.njk
+    output: core/src/test/java/{{ packagePath }}/core/domains/{{ domainName }}/usecase/find/{{ className }}.java
   - id: core-find-deleted-usecase-by-filter-page
     module: core
     template: core/usecase/find/usecase-by-filter-page.java.njk
@@ -341,6 +353,14 @@ templates:
   - id: entrypoints-rest-controller-test
     module: entrypoints-rest
     template: entrypoints-rest/domain/controller-test.java.njk
+    output: entrypoints/rest/src/test/java/{{ packagePath }}/entrypoint/rest/domains/{{ domainName }}/{{ className }}.java
+  - id: entrypoints-rest-sub-resource-controller
+    module: entrypoints-rest
+    template: entrypoints-rest/domain/sub-resource-controller.java.njk
+    output: entrypoints/rest/src/main/java/{{ packagePath }}/entrypoint/rest/domains/{{ domainName }}/{{ className }}.java
+  - id: entrypoints-rest-sub-resource-controller-test
+    module: entrypoints-rest
+    template: entrypoints-rest/domain/sub-resource-controller-test.java.njk
     output: entrypoints/rest/src/test/java/{{ packagePath }}/entrypoint/rest/domains/{{ domainName }}/{{ className }}.java
   - id: entrypoints-rest-test-application
     module: entrypoints-rest
@@ -649,6 +669,10 @@ templates:
   - id: configuration-http-create-test
     module: configuration
     template: configuration/http-create-test.java.njk
+    output: configuration/src/test/java/{{ packagePath }}/http/{{ className }}.java
+  - id: configuration-http-relationship-test
+    module: configuration
+    template: configuration/http-relationship-test.java.njk
     output: configuration/src/test/java/{{ packagePath }}/http/{{ className }}.java
   - id: configuration-http-update-test
     module: configuration

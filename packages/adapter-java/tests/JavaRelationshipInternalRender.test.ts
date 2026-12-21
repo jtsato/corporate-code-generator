@@ -183,6 +183,9 @@ describe("internal Java relationship render", () => {
     async function renderArtifacts(artifacts: readonly TemplateInvocation[]): Promise<Map<string, string>> {
       const rendered = new Map<string, string>();
       for (const invocation of artifacts) {
+        // The sub-resource controller needs the real Spring MVC and OpenAPI APIs, which this stubbed harness does not
+        // model. Its sources are compiled and run by the Maven reactor smoke and by the render tests instead.
+        if (invocation.templateId.startsWith("entrypoints-rest-sub-resource")) continue;
         const entry = manifest.get(invocation.templateId);
         if (entry === undefined) throw new Error(`No manifest entry for '${invocation.templateId}'.`);
         const source = await engine.render(entry.template, invocation.model);
@@ -420,6 +423,15 @@ public final class Validation {
 }
 
 async function writeExternalRestStubs(write: (path: string, content: string) => Promise<void>): Promise<void> {
+  await write("org/junit/jupiter/api/BeforeEach.java", `package org.junit.jupiter.api;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface BeforeEach { }
+`);
   await write("org/junit/jupiter/api/Test.java", `package org.junit.jupiter.api;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -716,6 +728,7 @@ public final class Mockito {
   public static VerificationMode times(int count) { return new VerificationMode() { }; }
   public static <T> T verify(T mock, VerificationMode mode) { return mock; }
   public static void verifyNoMoreInteractions(Object... mocks) { }
+  public static void reset(Object... mocks) { }
 }
 `);
 }

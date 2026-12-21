@@ -1,6 +1,8 @@
 import type {
+  ApplicationModel,
   GenerationArtifactProducer,
   GenerationRequest,
+  PrimitiveType,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
@@ -19,6 +21,7 @@ import { identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
 import { createJavaRestControllerTestModel } from "../transformers/createJavaRestControllerTestModel.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
+import { planJavaSubResources } from "../rules/JavaRelationshipSubResourcePlan.js";
 import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
 import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
@@ -46,6 +49,93 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
     private readonly typeResolver: JavaTypeResolver = new JavaTypeResolver(),
     private readonly fixtureResolver: JavaTestFixtureValueResolver = new JavaTestFixtureValueResolver(),
   ) {}
+
+  private subResourceArtifacts(application: ApplicationModel, namespace: string): readonly TemplateInvocation[] {
+    return planJavaSubResources(application).flatMap((plan) => {
+      const child = application.entities[plan.childIndex]!;
+      const childPlural = toJavaPluralTypeName(child.name, child.plural);
+      const useCaseFieldName = toJavaFieldName(plan.useCaseType);
+      const packageName = `${namespace}.entrypoint.rest.domains.${plan.childPackageSegment}`;
+      const restDomain = `${namespace}.entrypoint.rest.domains.${plan.childPackageSegment}`;
+      const parentExpression = this.fixtureResolver.resolve(plan.parentIdentifierPrimitiveType as PrimitiveType, 1).javaExpression;
+      const controllerImports = new JavaImportCollector();
+      const testImports = new JavaImportCollector();
+      for (const imports of [controllerImports, testImports]) {
+        imports.add(`${namespace}.core.domains.${plan.childPackageSegment}.usecase.find.${plan.useCaseType}`);
+        imports.add(`${namespace}.core.common.filter.FilterExpression`);
+        imports.add(`${namespace}.core.common.paging.PageRequest`);
+        imports.add(`${namespace}.core.common.paging.PageResult`);
+        imports.add("java.util.List");
+        if (plan.parentIdentifierImport !== undefined) imports.add(plan.parentIdentifierImport);
+      }
+      controllerImports.add(`${namespace}.core.common.paging.SortOrder`);
+      controllerImports.add(`${namespace}.core.domains.${plan.childPackageSegment}.model.${plan.childType}`);
+      controllerImports.add(`${namespace}.entrypoint.rest.common.${plan.childType}PageResponse`);
+      controllerImports.add(`${namespace}.entrypoint.rest.common.ResponseStatus`);
+      controllerImports.add(`${namespace}.entrypoint.rest.common.filter.RestFilterParser`);
+      controllerImports.add(`${namespace}.entrypoint.rest.common.sort.RestSortParser`);
+      controllerImports.add(`${restDomain}.filter.${plan.childType}RestFilterDefinition`);
+      controllerImports.add(`${restDomain}.sort.${plan.childType}RestSortDefinition`);
+      for (const type of [
+        "io.swagger.v3.oas.annotations.Operation", "io.swagger.v3.oas.annotations.Parameter", "io.swagger.v3.oas.annotations.enums.ParameterIn",
+        "io.swagger.v3.oas.annotations.media.ArraySchema", "io.swagger.v3.oas.annotations.media.Content", "io.swagger.v3.oas.annotations.media.Schema",
+        "io.swagger.v3.oas.annotations.responses.ApiResponse", "io.swagger.v3.oas.annotations.responses.ApiResponses", "io.swagger.v3.oas.annotations.tags.Tag",
+        "org.springframework.web.bind.annotation.GetMapping", "org.springframework.web.bind.annotation.PathVariable", "org.springframework.web.bind.annotation.RequestMapping",
+        "org.springframework.web.bind.annotation.RequestParam", "org.springframework.web.bind.annotation.RestController",
+      ]) controllerImports.add(type);
+      for (const type of [
+        "org.junit.jupiter.api.BeforeEach", "org.junit.jupiter.api.Test", "org.mockito.ArgumentCaptor", "org.springframework.beans.factory.annotation.Autowired",
+        "org.springframework.boot.test.context.TestConfiguration", "org.springframework.context.annotation.Bean", "org.springframework.context.annotation.Import",
+        "org.springframework.context.annotation.Primary", "org.springframework.http.MediaType", "org.springframework.test.web.servlet.MockMvc",
+      ]) testImports.add(type);
+      const variables = { packagePath: namespace.replaceAll(".", "/"), domainName: plan.childPackageSegment };
+      const sortFields = child.attributes.map((attribute) => attribute.name).join(", ");
+      return [
+        {
+          templateId: "entrypoints-rest-sub-resource-controller",
+          model: {
+            packageName,
+            imports: controllerImports.values(),
+            className: plan.controllerType,
+            route: plan.route,
+            childPlural,
+            childType: plan.childType,
+            parentType: plan.parentType,
+            parentIdentifierType: plan.parentIdentifierType,
+            pathVariableName: plan.filterField,
+            useCaseType: plan.useCaseType,
+            useCaseFieldName,
+            methodName: toJavaFieldName(`find${childPlural}By${toJavaTypeName(plan.relationshipName)}`),
+            responseClassName: `${plan.childType}Response`,
+            pageResponseClassName: `${plan.childType}PageResponse`,
+            filterDefinitionType: `${plan.childType}RestFilterDefinition`,
+            sortDefinitionType: `${plan.childType}RestSortDefinition`,
+            tagName: childPlural,
+            tagDescription: `${plan.childType} operations`,
+            operationSummary: `Find ${childPlural.toLowerCase()} of one ${plan.parentType.toLowerCase()}`,
+            operationDescription: `Returns the ${childPlural.toLowerCase()} that belong to a ${plan.parentType.toLowerCase()}.`,
+            sortParameterDescription: `Sort expression as <field>:<direction>. Repeat to apply multiple orders in order. Fields: ${sortFields}. Directions: asc, desc.`,
+          },
+          outputVariables: { ...variables, className: plan.controllerType },
+        },
+        {
+          templateId: "entrypoints-rest-sub-resource-controller-test",
+          model: {
+            packageName,
+            imports: testImports.values(),
+            className: `${plan.controllerType}Tests`,
+            controllerType: plan.controllerType,
+            collectionPath: plan.route,
+            parentIdentifierType: plan.parentIdentifierType,
+            parentIdentifierExpression: parentExpression,
+            useCaseType: plan.useCaseType,
+            useCaseFieldName,
+          },
+          outputVariables: { ...variables, className: `${plan.controllerType}Tests` },
+        },
+      ];
+    });
+  }
 
   public produce(request: GenerationRequest): readonly TemplateInvocation[] {
     validateJavaApplication(request.application, true);
@@ -376,7 +466,8 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         ];
       }),
     ];
-    return [...entityArtifacts, ...filterArtifacts, ...entityFilterArtifacts, ...sortArtifacts,
+    const subResourceArtifacts = this.subResourceArtifacts(request.application, namespace);
+    return [...entityArtifacts, ...subResourceArtifacts, ...filterArtifacts, ...entityFilterArtifacts, ...sortArtifacts,
       { templateId: "entrypoints-rest-response-status", model: { packageName: `${namespace}.entrypoint.rest.common`, className: "ResponseStatus" }, outputVariables: { packagePath, className: "ResponseStatus" } },
       ...request.application.entities.map((entity) => {
         const entityType = toJavaTypeName(entity.name);
