@@ -69,6 +69,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --project unit",
     "mutation": "stryker run",
+    "mutation:shard": "node scripts/mutation-shard.mjs",
     "bench": "node scripts/bench-generate.mjs",
     "generate:schema-validator": "node packages/core/scripts/generate-schema-validator.mjs"
   },

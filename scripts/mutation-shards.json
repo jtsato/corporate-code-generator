@@ -1,0 +1,33 @@
+{
+  "$comment": "Mutation shards by generator layer (ADR-133). Every packages/*/src/**/*.ts file mutated by stryker.config.json belongs to exactly one shard; tests/integration/MutationShards.integration.test.ts enforces it. Only '<dir>/**/*<suffix>' globs, optionally negated, are supported.",
+  "shards": [
+    {
+      "id": "core",
+      "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/schema/**/*.validator.ts"]
+    },
+    {
+      "id": "java-generation",
+      "mutate": ["packages/adapter-java/src/generation/**/*.ts"]
+    },
+    {
+      "id": "java-model",
+      "mutate": ["packages/adapter-java/src/**/*.ts", "!packages/adapter-java/src/generation/**/*.ts"]
+    },
+    {
+      "id": "dotnet",
+      "mutate": ["packages/adapter-dotnet/src/**/*.ts"]
+    },
+    {
+      "id": "nestjs",
+      "mutate": ["packages/adapter-nestjs/src/**/*.ts"]
+    },
+    {
+      "id": "platform",
+      "mutate": [
+        "packages/cli/src/**/*.ts",
+        "packages/template-engine-nunjucks/src/**/*.ts",
+        "packages/file-writer-node/src/**/*.ts"
+      ]
+    }
+  ]
+}
