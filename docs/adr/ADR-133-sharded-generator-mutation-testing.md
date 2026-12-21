@@ -14,7 +14,7 @@ Raising the timeout would only delay the same failure, slow the feedback and lea
 
 - Mutation testing runs as one matrix job per generator layer, in parallel, each bounded by the same 120 minutes. The shards are declared once, in `scripts/mutation-shards.json`:
   - `core`: `packages/core/src`, without the generated schema validator;
-  - `java-generation`: the Java adapter producers, `packages/adapter-java/src/generation`;
+  - `java-generation-core`, `java-generation-configuration` and `java-generation-other`: the Java adapter producers in `packages/adapter-java/src/generation`, split into the multimodule Core producer, the multimodule Configuration producer and the other producers;
   - `java-model`: the rest of the Java adapter (model, rules, transformers, validation, naming, types);
   - `dotnet`: `packages/adapter-dotnet/src`;
   - `nestjs`: `packages/adapter-nestjs/src`;
@@ -26,4 +26,4 @@ Raising the timeout would only delay the same failure, slow the feedback and lea
 
 ## Consequences
 
-The workflow fits in its time bound again and finishes in roughly the time of its largest shard. Each layer must reach `break` on its own, which is stricter than the overall score: a layer that was carried by the others now fails visibly and becomes mutation debt to pay, not a reason to lower a threshold. Every job repeats the dependency install and Stryker's initial test run, which is cheap next to the mutants. When a shard approaches the bound, it is split further in `scripts/mutation-shards.json`; the partition test keeps the split complete.
+The workflow fits in its time bound again and finishes in roughly the time of its largest shard. Each layer must reach `break` on its own, which is stricter than the overall score: a layer that was carried by the others now fails visibly and becomes mutation debt to pay, not a reason to lower a threshold. Every job repeats the dependency install and Stryker's initial test run, which is cheap next to the mutants. When a shard approaches the bound, it is split further in `scripts/mutation-shards.json`; the partition test keeps the split complete. The first sharded run (50829102015, 2026-12-21) did exactly that: the single `java-generation` shard (4,300 mutants) was cancelled by the 120-minute bound at 90%, so it was split into the three producer shards above, while the other shards finished in 5 to 112 minutes.

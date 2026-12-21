@@ -3,23 +3,49 @@
   "shards": [
     {
       "id": "core",
-      "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/schema/**/*.validator.ts"]
+      "mutate": [
+        "packages/core/src/**/*.ts",
+        "!packages/core/src/schema/**/*.validator.ts"
+      ]
     },
     {
-      "id": "java-generation",
-      "mutate": ["packages/adapter-java/src/generation/**/*.ts"]
+      "id": "java-generation-core",
+      "mutate": [
+        "packages/adapter-java/src/generation/**/*JavaSpringCleanMultimoduleCoreArtifactProducer.ts"
+      ]
+    },
+    {
+      "id": "java-generation-configuration",
+      "mutate": [
+        "packages/adapter-java/src/generation/**/*JavaSpringCleanMultimoduleConfigurationArtifactProducer.ts"
+      ]
+    },
+    {
+      "id": "java-generation-other",
+      "mutate": [
+        "packages/adapter-java/src/generation/**/*.ts",
+        "!packages/adapter-java/src/generation/**/*JavaSpringCleanMultimoduleCoreArtifactProducer.ts",
+        "!packages/adapter-java/src/generation/**/*JavaSpringCleanMultimoduleConfigurationArtifactProducer.ts"
+      ]
     },
     {
       "id": "java-model",
-      "mutate": ["packages/adapter-java/src/**/*.ts", "!packages/adapter-java/src/generation/**/*.ts"]
+      "mutate": [
+        "packages/adapter-java/src/**/*.ts",
+        "!packages/adapter-java/src/generation/**/*.ts"
+      ]
     },
     {
       "id": "dotnet",
-      "mutate": ["packages/adapter-dotnet/src/**/*.ts"]
+      "mutate": [
+        "packages/adapter-dotnet/src/**/*.ts"
+      ]
     },
     {
       "id": "nestjs",
-      "mutate": ["packages/adapter-nestjs/src/**/*.ts"]
+      "mutate": [
+        "packages/adapter-nestjs/src/**/*.ts"
+      ]
     },
     {
       "id": "platform",

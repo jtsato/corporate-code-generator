@@ -33,7 +33,16 @@ function mutatedSources(): string[] {
 describe("mutation shards", () => {
   it("declares unique shard ids", () => {
     const ids = shards.map((shard) => shard.id);
-    expect(ids).toEqual(["core", "java-generation", "java-model", "dotnet", "nestjs", "platform"]);
+    expect(ids).toEqual([
+      "core",
+      "java-generation-core",
+      "java-generation-configuration",
+      "java-generation-other",
+      "java-model",
+      "dotnet",
+      "nestjs",
+      "platform",
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -52,7 +61,15 @@ describe("mutation shards", () => {
 
   it("splits the Java adapter between producers and the rest", () => {
     const owner = (file: string) => shards.filter((shard) => shardOwns(shard, file)).map((shard) => shard.id);
-    expect(owner("packages/adapter-java/src/generation/JavaSpringCleanApiRestArtifactProducer.ts")).toEqual(["java-generation"]);
+    expect(owner("packages/adapter-java/src/generation/JavaSpringCleanMultimoduleCoreArtifactProducer.ts")).toEqual([
+      "java-generation-core",
+    ]);
+    expect(owner("packages/adapter-java/src/generation/JavaSpringCleanMultimoduleConfigurationArtifactProducer.ts")).toEqual([
+      "java-generation-configuration",
+    ]);
+    expect(owner("packages/adapter-java/src/generation/JavaSpringCleanApiRestArtifactProducer.ts")).toEqual([
+      "java-generation-other",
+    ]);
     expect(owner("packages/adapter-java/src/rules/compareText.ts")).toEqual(["java-model"]);
   });
 
