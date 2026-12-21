@@ -12,3 +12,5 @@ generated/
 Thumbs.db
 *.log
 .worktrees/
+# Written temporarily by NunjucksTemplateEngine.mutation.test.ts; never committed.
+packages/template-engine-nunjucks/src/precompiled/
