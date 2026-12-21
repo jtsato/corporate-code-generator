@@ -68,7 +68,7 @@ class {{ className }} {
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode items = OBJECT_MAPPER.readTree(response.body()).path("items");
         assertThat(items).hasSize(1);
-        assertThat(items.get(0).path("id").asText()).isEqualTo(CHILD_ID);
+        assertThat(items.get(0).path("{{ childIdentifierJsonName }}").asText()).isEqualTo(CHILD_ID);
         assertThat(OBJECT_MAPPER.readTree(response.body()).path("totalItems").asLong()).isEqualTo(1L);
 
         JsonNode secondPage = OBJECT_MAPPER.readTree(get("{{ subResourcePath }}?page=1&size=1").body());

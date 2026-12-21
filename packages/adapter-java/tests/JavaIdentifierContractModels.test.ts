@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entity, GenerationRequest, TemplateInvocation } from "@corporate-code-generator/core";
+import { JavaSpringCleanMultimoduleBuildArtifactProducer } from "../src/generation/JavaSpringCleanMultimoduleBuildArtifactProducer.js";
+import { createJavaRelationshipHttpTestModel } from "../src/transformers/createJavaRelationshipHttpTestModel.js";
 import { JavaSpringCleanMultimoduleConfigurationArtifactProducer } from "../src/generation/JavaSpringCleanMultimoduleConfigurationArtifactProducer.js";
 import { JavaSpringCleanMultimoduleCoreArtifactProducer } from "../src/generation/JavaSpringCleanMultimoduleCoreArtifactProducer.js";
 import { JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer } from "../src/generation/JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer.js";
@@ -82,5 +84,30 @@ describe("identifier contract in the generated models", () => {
     expect(model(rest, "entrypoints-rest-sub-resource-controller")).toMatchObject({
       parentIdentifierSchemaAttributes: 'type = "integer", format = "int32"',
     });
+  });
+
+  it("documents each README route with the identifier of its entity", () => {
+    const request = requestFor(tag);
+    const build = new JavaSpringCleanMultimoduleBuildArtifactProducer().produce({
+      ...request,
+      application: { ...request.application, entities: [tag, wallet] },
+    });
+    const readme = build.find((artifact) => artifact.templateId.endsWith("readme"))?.model as { resources: readonly Record<string, unknown>[] };
+
+    expect(readme.resources).toMatchObject([
+      { entityName: "Tag", identifierPathVariable: "{slug}" },
+      { entityName: "Wallet", identifierPathVariable: "{id}" },
+    ]);
+  });
+
+  it("reads the child identifier of the relationship test from its own JSON name", () => {
+    const shelf: Entity = {
+      name: "Shelf",
+      attributes: [{ name: "code", type: "string", required: true, identifier: true }],
+      relationships: [{ name: "region", target: region, cardinality: "many-to-one", required: true, onDelete: "restrict" }],
+    };
+    const application = { schemaVersion: "1.1", name: "shop", namespace: "io.example", entities: [shelf, region] };
+
+    expect(createJavaRelationshipHttpTestModel(application, 0, "io.example").childIdentifierJsonName).toBe("code");
   });
 });

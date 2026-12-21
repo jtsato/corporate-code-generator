@@ -159,7 +159,7 @@ describe("JavaSpringCleanMultimoduleBuildArtifactProducer", () => {
           applicationName: "wallet-service", groupId: "io.github.jtsato", artifactId: "wallet-service",
           version: "0.1.0-SNAPSHOT", javaVersion: "25", springBootVersion: "4.1.0",
           modules: ["core", "entrypoints/rest", "infra/database", "configuration"],
-          resources: [{ entityName: "Wallet", collectionPath: "/wallets" }],
+          resources: [{ entityName: "Wallet", collectionPath: "/wallets", identifierPathVariable: "{id}" }],
           containerImageReference: "wallet-service:0.1.0-SNAPSHOT",
           containerServerPort: 8080,
           containerHealthPath: "/actuator/health",

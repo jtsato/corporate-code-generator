@@ -1,6 +1,8 @@
 export interface JavaProjectReadmeResourceTemplateModel {
   readonly entityName: string;
   readonly collectionPath: string;
+  /** URI template variable of the identifier, for example `{slug}`. */
+  readonly identifierPathVariable: string;
 }
 
 export interface JavaProjectReadmeTemplateModel {

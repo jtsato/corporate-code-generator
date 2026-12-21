@@ -104,14 +104,14 @@ once the application is actually serving traffic.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `{{ resource.collectionPath }}` | List, filter, sort and page active records |
-| `GET` | `{{ resource.collectionPath }}/{id}` | Read one active record |
+| `GET` | `{{ resource.collectionPath }}/{{ resource.identifierPathVariable }}` | Read one active record |
 | `POST` | `{{ resource.collectionPath }}` | Create a record |
-| `PUT` | `{{ resource.collectionPath }}/{id}` | Replace a record |
-| `PATCH` | `{{ resource.collectionPath }}/{id}` | Partially update a record |
-| `DELETE` | `{{ resource.collectionPath }}/{id}` | Soft delete a record |
-| `POST` | `{{ resource.collectionPath }}/{id}/restore` | Restore a soft-deleted record |
+| `PUT` | `{{ resource.collectionPath }}/{{ resource.identifierPathVariable }}` | Replace a record |
+| `PATCH` | `{{ resource.collectionPath }}/{{ resource.identifierPathVariable }}` | Partially update a record |
+| `DELETE` | `{{ resource.collectionPath }}/{{ resource.identifierPathVariable }}` | Soft delete a record |
+| `POST` | `{{ resource.collectionPath }}/{{ resource.identifierPathVariable }}/restore` | Restore a soft-deleted record |
 | `GET` | `{{ resource.collectionPath }}/deleted` | List soft-deleted records |
-| `GET` | `{{ resource.collectionPath }}/deleted/{id}` | Read one soft-deleted record |
+| `GET` | `{{ resource.collectionPath }}/deleted/{{ resource.identifierPathVariable }}` | Read one soft-deleted record |
 
 {% endfor %}Errors use a single contract: a numeric `code`, a localized `message`, and a
 `fields` array that is always present and lists every invalid field.

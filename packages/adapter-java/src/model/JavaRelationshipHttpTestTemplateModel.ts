@@ -16,6 +16,8 @@ export interface JavaRelationshipHttpTestTemplateModel {
   readonly parentSteps: readonly JavaRelationshipHttpParentStepModel[];
   readonly childBodyLiteral: string;
   readonly childId: string;
+  /** JSON name of the child identifier in a response item. */
+  readonly childIdentifierJsonName: string;
   readonly relationships: readonly { readonly jsonName: string; readonly parentId: string }[];
   readonly parentPath: string;
   readonly parentId: string;

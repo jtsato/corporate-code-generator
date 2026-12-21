@@ -90,6 +90,7 @@ export function createJavaRelationshipHttpTestModel(
     })),
     childBodyLiteral: javaStringLiteral(bodyOf(entity, childId, own)),
     childId: textOf(childId),
+    childIdentifierJsonName: identifierOf(entity).name,
     relationships: own.map((relationship) => ({
       jsonName: relationship.commandProperty,
       parentId: textOf(parentIdLiteral(application.entities.find((candidate) => candidate.name === relationship.targetEntityName)!)),

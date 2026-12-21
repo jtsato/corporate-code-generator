@@ -266,6 +266,7 @@ export class JavaSpringCleanMultimoduleBuildArtifactProducer
       resources: request.application.entities.map((entity) => ({
         entityName: toJavaTypeName(entity.name),
         collectionPath: toRestCollectionPath(entity.name, entity.plural),
+        identifierPathVariable: `{${entity.attributes.find((attribute) => attribute.identifier)!.name}}`,
       })),
       containerImageReference: `${dockerCompose.imageName}:${dockerCompose.imageTag}`,
       containerServerPort: springApplicationPort,
