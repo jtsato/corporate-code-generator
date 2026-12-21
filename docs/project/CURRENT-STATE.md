@@ -154,7 +154,7 @@ Current documented NestJS REST surface, measured from the generated controllers 
 
 ### Scripts, tests, and smokes
 
-The root `package.json` declares 55 scripts:
+The root `package.json` declares 57 scripts:
 
 - `typecheck`;
 - `build`;
@@ -164,9 +164,10 @@ The root `package.json` declares 55 scripts:
 - `test:coverage` (`unit` project with V8 coverage and ratchet thresholds);
 - `test:watch`;
 - `mutation` (Stryker with a break threshold of 85, see [Quality Gates](QUALITY-GATES.md#mutation-testing));
+- `mutation:shard` (Stryker on one generator layer from `scripts/mutation-shards.json`, [ADR-133](../adr/ADR-133-sharded-generator-mutation-testing.md));
 - `bench` (informational benchmark: `validate`, `--help` and four `generate --dry-run` profiles; `--batch` compares the real batch protocol with cold Java multi-module CLI runs);
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
-- 45 smoke scripts.
+- 46 smoke scripts.
 
 `npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 473 templates in 4 packs, including 169 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
 
@@ -199,7 +200,7 @@ Measured/documented CI state:
 - `java-golden-paths.yml` has two jobs on Node.js 22 and Java 25: `java-spring-clean` (single-module smoke and Maven smoke) and `java-spring-clean-multimodule` (multi-module smoke and 29 Maven smoke families with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`, the Maven reactor smoke among them). The Testcontainers smoke runs last with `TESTCONTAINERS_RYUK_DISABLED=true`: the runner is discarded after the job, and the reaper image was an extra anonymous Docker Hub pull that hit the pull limit on 2026-12-16. Its `postgres:18-alpine` pull then also hit the anonymous limit (`429 Too Many Requests`, run 49905740021), so the step is now preceded by `docker/login-action` (`v4.8.0`, `8aa5831fb8d48d8f76594c7ddde61ae58019f550`), which authenticates Docker Hub pulls with the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a read-only access token). The first run after the split (2026-12-16, commit `dd52914`) passed all four pipelines, the Testcontainers smoke included, before the login was added.
 - `nestjs-golden-path.yml` runs the NestJS golden smoke and the in-memory and TypeORM generated-project smokes with `CODEGEN_REQUIRE_NPM_SMOKE=true` on Node.js 22.
 - `dotnet-golden-path.yml` runs the .NET golden, persistence and auditing smokes, the container smoke, the .NET solution build smoke and the .NET generated project smoke (the native-toolchain smokes with `CODEGEN_REQUIRE_DOTNET_SMOKE=true`) on Node.js 22, with the .NET SDK installed by SHA-pinned `actions/setup-dotnet` (`v6.1.0`, `0f4a354dd5547a28c70b7853dbd95d5b67886e73`) from `tests/golden/dotnet-clean-architecture/build/global.json`.
-- `mutation-testing.yml` runs scheduled or manual mutation testing.
+- `mutation-testing.yml` runs scheduled or manual mutation testing as six parallel shard jobs, one per generator layer (`core`, `java-generation`, `java-model`, `dotnet`, `nestjs`, `platform`), each bounded by 120 minutes and each failing below `break` 85, plus a summary job that writes the per-shard and total scores to the workflow summary ([ADR-133](../adr/ADR-133-sharded-generator-mutation-testing.md)). The single-job run 50802011595 (`513a599`, 2026-12-21) was cancelled by its 120-minute timeout after 7,503 of 13,249 mutants (48%; 453 survived, 40 timed out; no report), which is what led to the split. Measured locally on 2026-12-21 before the first sharded CI run: the `platform` shard has 633 mutants and scored 80.09% (493 killed, 14 timed out, 73 survived, 53 without coverage; 77.88% with timeouts undetected) in 1 min 38 s, below `break`, mainly `NodeFileWriter.ts` (57.66%), `GenerateCommand.ts` (76.67%) and `NunjucksTemplateEngine.ts` (72.41%). This is pre-existing mutation debt that the overall score used to hide.
 - The generated Java CI (`.github/workflows/java-ci.yml`) uses Java 25,
   SHA-pinned `actions/checkout` (`v6.1.0`) and `actions/setup-java`
   (`v5.0.0`) with `fetch-depth: 0` and `cache: maven`, a `workflow_dispatch`
@@ -911,4 +912,4 @@ Delivered by the relationship milestones M8 (Sonar cleanup), M3a to M3c, M4, M5,
 - Known limitations (ROADMAP): self-reference and cycles; other cardinalities and Golden Paths; the FK filter is not exposed in REST; standard filter/paging/persistence configuration tests are replaced for entities with parents; no optimistic locking; standard HTTP filter tests fail for an entity with a `unique` string attribute; the standard `Api` template hard-codes `format: uuid`; entities with only optional non-identifier attributes fail the standard null-value tests; `int32`-identifier targets lack full-reactor coverage.
 - CI: all four workflows (Continuous Integration, Java Golden Paths, NestJS Golden Path, .NET Golden Path) passed on `0df6044` (2026-12-21). In Java Golden Paths run 50798963807 the Testcontainers smoke ran the relationship case against PostgreSQL ("verifies the generated relationships and their concurrency against PostgreSQL", 67.6 s; the smoke requires the `OrderGatewayProviderIT` and `OrderGatewayProviderConcurrencyIT` Failsafe reports to show tests run with zero skipped, failed or errored), and the HTTP relationship smoke passed for the example and the chain fixture.
 - Sonar: the analysis of `0df6044` failed the quality gate (new reliability rating 4 from three `sort()` calls without a comparator, plus six maintainability issues); `0bc0c7b` fixed all nine with byte-identical output. The analysis of `0bc0c7b` passes the quality gate with 0 open issues and 0 hotspots to review (new coverage 96.3%, new duplication 0.5%), and all four workflows passed on `0bc0c7b`.
-- Mutation: the full Stryker run (workflow `mutation-testing.yml`, run 50802011595 on `513a599`) was dispatched but not awaited; mutation follow-ups are tracked as separate technical debt. Scoped Stryker runs on the new relationship rules and transformers scored 93-100% during development.
+- Mutation: the full Stryker run (workflow `mutation-testing.yml`, run 50802011595 on `513a599`) was cancelled by the 120-minute job timeout at 48% (7,503 of 13,249 mutants, 453 survived, 40 timed out), so the workflow is now sharded by layer ([ADR-133](../adr/ADR-133-sharded-generator-mutation-testing.md)); mutation follow-ups are tracked as separate technical debt. Scoped Stryker runs on the new relationship rules and transformers scored 93-100% during development.

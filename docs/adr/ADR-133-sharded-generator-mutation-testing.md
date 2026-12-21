@@ -1,0 +1,29 @@
+# ADR-133: Generator mutation testing sharded by layer
+
+## Status
+
+Accepted.
+
+## Context
+
+The weekly `mutation-testing.yml` workflow ran Stryker over every `packages/*/src/**/*.ts` file in one job bounded by `timeout-minutes: 120`. The mutant count grew from 7,256 to 13,249 as the Golden Paths grew, and run 50802011595 (commit `513a599`, 2026-12-21) was cancelled by the job timeout after testing 7,503 of 13,249 mutants (48%), with no report. A single job no longer fits, and every new capability adds mutants.
+
+Raising the timeout would only delay the same failure, slow the feedback and leave one long, fragile job. A single overall score also hides weak packages: `file-writer-node` and `template-engine-nunjucks` were below the break threshold on their own while the overall score passed.
+
+## Decision
+
+- Mutation testing runs as one matrix job per generator layer, in parallel, each bounded by the same 120 minutes. The shards are declared once, in `scripts/mutation-shards.json`:
+  - `core`: `packages/core/src`, without the generated schema validator;
+  - `java-generation`: the Java adapter producers, `packages/adapter-java/src/generation`;
+  - `java-model`: the rest of the Java adapter (model, rules, transformers, validation, naming, types);
+  - `dotnet`: `packages/adapter-dotnet/src`;
+  - `nestjs`: `packages/adapter-nestjs/src`;
+  - `platform`: the CLI, the Nunjucks template engine and the Node file writer.
+- `npm run mutation:shard -- <id>` (`scripts/mutation-shard.mjs`) runs Stryker with the shard's `mutate` globs and everything else from `stryker.config.json`, so every shard enforces the same thresholds, `break` 85 included. A shard below `break` fails its own job; `fail-fast` is off, so the other shards still report.
+- A test checks that every mutated source file belongs to exactly one shard, so a new package or folder cannot silently drop out of mutation testing.
+- A final job collects each shard's `mutation.json` and writes a per-shard and total table to the workflow summary (`scripts/mutation-summary.mjs`), with timeouts counted both as detected and as undetected. The total is information; the gate is each shard's `break`.
+- `npm run mutation` still runs every shard in one local process.
+
+## Consequences
+
+The workflow fits in its time bound again and finishes in roughly the time of its largest shard. Each layer must reach `break` on its own, which is stricter than the overall score: a layer that was carried by the others now fails visibly and becomes mutation debt to pay, not a reason to lower a threshold. Every job repeats the dependency install and Stryker's initial test run, which is cheap next to the mutants. When a shard approaches the bound, it is split further in `scripts/mutation-shards.json`; the partition test keeps the split complete.
