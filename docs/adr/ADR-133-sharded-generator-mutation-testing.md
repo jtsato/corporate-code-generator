@@ -20,6 +20,7 @@ Raising the timeout would only delay the same failure, slow the feedback and lea
   - `nestjs`: `packages/adapter-nestjs/src`;
   - `platform`: the CLI, the Nunjucks template engine and the Node file writer.
 - `npm run mutation:shard -- <id>` (`scripts/mutation-shard.mjs`) runs Stryker with the shard's `mutate` globs and everything else from `stryker.config.json`, so every shard enforces the same thresholds, `break` 85 included. A shard below `break` fails its own job; `fail-fast` is off, so the other shards still report.
+- `break` stays at 85 for every shard (decision of 2026-12-21). The former ratchet, raising `break` to the overall score with timeouts counted as undetected, does not apply to shards; raising `break` is a separate decision, and lowering it to make a change pass is never allowed.
 - A test checks that every mutated source file belongs to exactly one shard, so a new package or folder cannot silently drop out of mutation testing.
 - A final job collects each shard's `mutation.json` and writes a per-shard and total table to the workflow summary (`scripts/mutation-summary.mjs`), with timeouts counted both as detected and as undetected. The total is information; the gate is each shard's `break`.
 - `npm run mutation` still runs every shard in one local process.
