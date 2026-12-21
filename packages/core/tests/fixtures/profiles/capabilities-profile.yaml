@@ -1,0 +1,26 @@
+id: capable-profile
+version: 1.0.0
+
+technology:
+  language: java
+  languageVersion: "25"
+
+architecture:
+  style: clean-architecture
+
+templatePack:
+  id: java-spring-clean
+  version: 0.1.0
+
+modules:
+  - id: domain
+    requires: []
+  - id: api
+    requires:
+      - domain
+
+capabilities:
+  - id: relationships.many-to-one
+    modules:
+      - domain
+      - api

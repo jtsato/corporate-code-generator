@@ -2,7 +2,7 @@ export type { ApplicationModel } from "./model/ApplicationModel.js";
 export type { Attribute } from "./model/Attribute.js";
 export { pluralize } from "./model/Pluralize.js";
 export type { Entity, Relationship } from "./model/Entity.js";
-export { assertSupportedModelCapabilities, UnsupportedModelCapabilityError } from "./generation/UnsupportedModelCapabilityError.js";
+export { assertSupportedModelCapabilities, MANY_TO_ONE_RELATIONSHIPS_CAPABILITY, UnsupportedModelCapabilityError } from "./generation/UnsupportedModelCapabilityError.js";
 
 export {
   primitiveTypes,
@@ -88,6 +88,7 @@ export type {
 export type {
   Profile,
   ProfileArchitecture,
+  ProfileCapability,
   ProfileTechnology,
   ProfileTemplatePackReference,
 } from "./profiles/Profile.js";

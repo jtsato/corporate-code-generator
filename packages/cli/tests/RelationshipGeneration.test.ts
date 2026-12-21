@@ -51,7 +51,8 @@ describe("unsupported model capabilities", () => {
       { name: "Item", attributes: [{ name: "id", type: "uuid" }], ...(kind === "plural" ? { plural: "Items" } : { relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] }) },
       { name: "Owner", attributes: [{ name: "id", type: "uuid" }] },
     ] };
-    const reader = { readText: vi.fn(async () => JSON.stringify(model)), exists: vi.fn(async () => true) };
+    const actual = new NodeFileSystemReader();
+    const reader = { readText: vi.fn(async (path: string) => path === "model" ? JSON.stringify(model) : actual.readText(path)), exists: vi.fn((path: string) => actual.exists(path)) };
     const writer = vi.fn(async () => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
@@ -60,7 +61,7 @@ describe("unsupported model capabilities", () => {
       expect(result).toBe(1); expect(writer).not.toHaveBeenCalled();
       expect(render).not.toHaveBeenCalled();
       expect(error.mock.calls.flat().join(" ")).toContain("does not support");
-      expect(reader.readText).toHaveBeenCalledTimes(1);
+      expect(reader.readText).toHaveBeenCalledWith("model");
     } finally { error.mockRestore(); render.mockRestore(); }
   });
 });

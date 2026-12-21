@@ -89,6 +89,30 @@ describe("ProfileLoader", () => {
       ]);
     }
   });
+
+  it("loads declared capabilities and omits the key when none are declared", async () => {
+    const loader = new ProfileLoader(reader);
+    expect((await loader.load(fixturePath("capabilities-profile.yaml"))).capabilities).toEqual([
+      { id: "relationships.many-to-one", modules: ["domain", "api"] },
+    ]);
+    expect(await loader.load(fixturePath("valid-profile.yaml"))).not.toHaveProperty("capabilities");
+  });
+
+  it("reports malformed capabilities with their paths", async () => {
+    const loader = new ProfileLoader(reader);
+    const issuesOf = async (name: string) => {
+      try { await loader.load(fixturePath(name)); } catch (error) { return (error as ProfileValidationError).issues; }
+      throw new Error("expected failure");
+    };
+    expect(await issuesOf("invalid-capabilities-profile.yaml")).toEqual([
+      { path: "capabilities[0].modules[0]", message: "references unknown module 'missing'." },
+      { path: "capabilities[1].id", message: "must be a non-empty string." },
+      { path: "capabilities[2].modules", message: "must be an array." },
+    ]);
+    expect(await issuesOf("modules-invalid-capabilities-profile.yaml")).toEqual([{ path: "modules", message: "must be an array." }]);
+    expect(await loader.load(fixturePath("empty-capabilities-profile.yaml"))).not.toHaveProperty("capabilities");
+    expect(await issuesOf("non-array-capabilities-profile.yaml")).toEqual([{ path: "capabilities", message: "must be an array." }]);
+  });
 });
 
 function fixturePath(fileName: string): string {

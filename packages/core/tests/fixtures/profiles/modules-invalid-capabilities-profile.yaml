@@ -1,0 +1,20 @@
+id: bad-profile
+version: 1.0.0
+
+technology:
+  language: java
+  languageVersion: "25"
+
+architecture:
+  style: clean-architecture
+
+templatePack:
+  id: java-spring-clean
+  version: 0.1.0
+
+modules: nope
+
+capabilities:
+  - id: relationships.many-to-one
+    modules:
+      - domain

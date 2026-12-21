@@ -43,7 +43,7 @@ export class GenerationPlanner {
   public async plan(
     request: GenerationRequest,
   ): Promise<FilePlan> {
-    assertSupportedModelCapabilities(request.application);
+    assertSupportedModelCapabilities(request.application, request);
     this.validateCompatibility(request);
 
     const invocations = this.artifactProducer.produce(request);

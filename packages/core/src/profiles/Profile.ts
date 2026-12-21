@@ -16,6 +16,16 @@ export interface ProfileTemplatePackReference {
   readonly version: string;
 }
 
+/**
+ * A semantic capability a profile provides, with the modules that must all be
+ * selected for the capability to be complete. Generation of a model that needs
+ * the capability fails closed when any of those modules is not selected.
+ */
+export interface ProfileCapability {
+  readonly id: string;
+  readonly modules: readonly string[];
+}
+
 export interface Profile {
   readonly id: string;
   readonly version: string;
@@ -24,4 +34,6 @@ export interface Profile {
   readonly modules: readonly Module[];
   readonly options: readonly ProfileOption[];
   readonly templatePack: ProfileTemplatePackReference;
+  /** Absent in profiles that declare no optional model capabilities. */
+  readonly capabilities?: readonly ProfileCapability[];
 }

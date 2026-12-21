@@ -11,6 +11,7 @@ import type {
   ProfileTemplatePackReference,
 } from "./Profile.js";
 import type { ProfileOption } from "./ProfileOption.js";
+import type { ProfileCapability } from "./Profile.js";
 import {
   ProfileValidationError,
   type ProfileValidationIssue,
@@ -37,6 +38,7 @@ function parseProfile(document: unknown): Profile {
   const modules = parseModules(profile, issues);
   const options = parseOptions(profile, issues);
   const templatePack = parseTemplatePack(profile, issues);
+  const capabilities = parseCapabilities(profile, modules, issues);
 
   if (issues.length > 0) {
     throw new ProfileValidationError(issues);
@@ -50,6 +52,7 @@ function parseProfile(document: unknown): Profile {
     modules: modules as readonly Module[],
     options: options as readonly ProfileOption[],
     templatePack: templatePack as ProfileTemplatePackReference,
+    ...(capabilities === undefined || capabilities.length === 0 ? {} : { capabilities }),
   };
 }
 
@@ -155,6 +158,49 @@ function parseModules(
   });
 
   return modules;
+}
+
+/**
+ * `capabilities` is optional. Each entry names a capability and the declared
+ * modules that must all be selected for it to be complete.
+ */
+function parseCapabilities(
+  profile: Record<string, unknown> | undefined,
+  modules: readonly Module[] | undefined,
+  issues: ProfileValidationIssue[],
+): readonly ProfileCapability[] | undefined {
+  const value = profile?.capabilities;
+
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (!Array.isArray(value)) {
+    issues.push({ path: "capabilities", message: "must be an array." });
+    return undefined;
+  }
+
+  const declared = new Set(modules?.map((module) => module.id));
+  const capabilities: ProfileCapability[] = [];
+
+  value.forEach((entry, index) => {
+    const path = `capabilities[${index}]`;
+    const capability = recordAt(entry, path, issues);
+    const id = stringAt(capability, "id", `${path}.id`, issues);
+    const moduleIds = stringArrayAt(capability, "modules", `${path}.modules`, issues);
+
+    moduleIds?.forEach((moduleId, moduleIndex) => {
+      if (modules !== undefined && !declared.has(moduleId)) {
+        issues.push({ path: `${path}.modules[${moduleIndex}]`, message: `references unknown module '${moduleId}'.` });
+      }
+    });
+
+    if (id !== undefined && moduleIds !== undefined) {
+      capabilities.push({ id, modules: moduleIds });
+    }
+  });
+
+  return capabilities;
 }
 
 /**
