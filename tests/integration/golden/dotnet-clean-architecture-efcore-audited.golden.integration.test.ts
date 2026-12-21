@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createGoldenTreeFixture } from "../../support/GoldenGeneration.js";
 
 const golden = createGoldenTreeFixture({
@@ -9,18 +9,14 @@ const golden = createGoldenTreeFixture({
 });
 
 describe("golden delta dotnet-clean-architecture-efcore-audited", () => {
-  beforeAll(async () => { await golden.generate(); }, 120_000);
-
-  it("has the approved auditing delta", () => {
+  // Generation runs inside the test rather than in beforeAll: Stryker then
+  // attributes the generator's coverage to this test instead of treating every
+  // mutant it reaches as static and rerunning the whole suite for it (ADR-133).
+  it("matches every audited EF Core golden file of every module", async () => {
+    await golden.generate();
     expect(golden.goldenFileCount).toBe(159);
-  });
-
-  it.each(golden.modules)("matches every audited EF Core golden file of module %s", (module) => {
-    golden.expectModuleMatches(module);
-  });
-
-  it("leaves no audited golden file unmatched or duplicated", () => {
+    for (const module of golden.modules) golden.expectModuleMatches(module);
     expect(golden.unmatchedGoldenFiles()).toEqual([]);
     expect(golden.duplicateTargets()).toEqual([]);
-  });
+  }, 120_000);
 });

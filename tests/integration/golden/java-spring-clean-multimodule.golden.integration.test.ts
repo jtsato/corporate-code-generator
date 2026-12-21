@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createGoldenTreeFixture } from "../../support/GoldenGeneration.js";
 
 const golden = createGoldenTreeFixture({
@@ -8,18 +8,14 @@ const golden = createGoldenTreeFixture({
 });
 
 describe("golden tree java-spring-clean-multimodule", () => {
-  beforeAll(async () => { await golden.generate(); }, 120_000);
-
-  it("has golden files to compare", () => {
+  // Generation runs inside the test rather than in beforeAll: Stryker then
+  // attributes the generator's coverage to this test instead of treating every
+  // mutant it reaches as static and rerunning the whole suite for it (ADR-133).
+  it("matches every golden file of every module", async () => {
+    await golden.generate();
     expect(golden.goldenFileCount).toBeGreaterThan(0);
-  });
-
-  it.each(golden.modules)("matches every golden file of module %s", (module) => {
-    golden.expectModuleMatches(module);
-  });
-
-  it("leaves no golden file unmatched", () => {
+    for (const module of golden.modules) golden.expectModuleMatches(module);
     expect(golden.unmatchedGoldenFiles()).toEqual([]);
     expect(golden.duplicateTargets()).toEqual([]);
-  });
+  }, 120_000);
 });

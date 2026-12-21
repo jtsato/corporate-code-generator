@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   DOTNET_SDK_ALLOW_PRERELEASE,
   DOTNET_SDK_ROLL_FORWARD,
@@ -19,20 +19,16 @@ const golden = createGoldenTreeFixture({
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 describe("golden tree dotnet-clean-architecture", () => {
-  beforeAll(async () => { await golden.generate(); }, 120_000);
-
-  it("has golden files to compare", () => {
+  // Generation runs inside the test rather than in beforeAll: Stryker then
+  // attributes the generator's coverage to this test instead of treating every
+  // mutant it reaches as static and rerunning the whole suite for it (ADR-133).
+  it("matches every golden file of every module", async () => {
+    await golden.generate();
     expect(golden.goldenFileCount).toBeGreaterThan(0);
-  });
-
-  it.each(golden.modules)("matches every golden file of module %s", (module) => {
-    golden.expectModuleMatches(module);
-  });
-
-  it("leaves no golden file unmatched", () => {
+    for (const module of golden.modules) golden.expectModuleMatches(module);
     expect(golden.unmatchedGoldenFiles()).toEqual([]);
     expect(golden.duplicateTargets()).toEqual([]);
-  });
+  }, 120_000);
 
   // The repository's CI installs the SDK from this golden file (setup-dotnet's
   // global-json-file input), so it must say what the adapter pins.
