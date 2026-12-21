@@ -20,6 +20,7 @@ import { toRestCollectionPath } from "../naming/RestCollectionPath.js";
 import { identifierFirstValues } from "../naming/IdentifierFirstOrder.js";
 import { createJavaRestControllerTestModel } from "../transformers/createJavaRestControllerTestModel.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
+import { openApiIdentifierSchemaAttributes } from "../rules/JavaOpenApiIdentifierSchemaRule.js";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { planJavaSubResources } from "../rules/JavaRelationshipSubResourcePlan.js";
 import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
@@ -57,7 +58,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
       const useCaseFieldName = toJavaFieldName(plan.useCaseType);
       const packageName = `${namespace}.entrypoint.rest.domains.${plan.childPackageSegment}`;
       const restDomain = `${namespace}.entrypoint.rest.domains.${plan.childPackageSegment}`;
-      const parentExpression = this.fixtureResolver.resolve(plan.parentIdentifierPrimitiveType as PrimitiveType, 1).javaExpression;
+      const parentExpression = this.fixtureResolver.resolve(plan.parentIdentifierPrimitiveType, 1).javaExpression;
       const controllerImports = new JavaImportCollector();
       const testImports = new JavaImportCollector();
       for (const imports of [controllerImports, testImports]) {
@@ -102,6 +103,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
             childType: plan.childType,
             parentType: plan.parentType,
             parentIdentifierType: plan.parentIdentifierType,
+            parentIdentifierSchemaAttributes: openApiIdentifierSchemaAttributes(plan.parentIdentifierPrimitiveType),
             pathVariableName: plan.filterField,
             useCaseType: plan.useCaseType,
             useCaseFieldName,
@@ -262,6 +264,8 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
         byIdUseCaseFieldName: toJavaFieldName(byIdUseCaseType),
         identifierType: identifierType.name,
         identifierParameterName: identifier.name,
+        identifierSchemaAttributes: openApiIdentifierSchemaAttributes(identifier.type),
+        identifierPathVariable: `{${identifier.name}}`,
         identifierAccessorName: `get${toJavaTypeName(identifier.name)}`,
         findByIdMethodName: "findById",
         findByIdOperationSummary: `Find ${entityType.toLowerCase()} by id`,

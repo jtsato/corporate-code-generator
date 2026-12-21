@@ -25,6 +25,7 @@ export interface JavaHttpUpdateTestTemplateModel {
   readonly invalidIdentifierPathLiteral: string;
   readonly entityConstructorArguments: readonly string[];
   readonly validUpdatePayloadExpression: string;
+  readonly hasRequiredValueScenario: boolean;
   readonly missingValuePayloadExpression: string;
   readonly invalidJsonPayloadExpression: string;
   readonly fixtures: readonly JavaHttpUpdateTestFixture[];

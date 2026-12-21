@@ -10,6 +10,8 @@ export interface JavaPatchUseCaseInteractorTemplateModel {
   readonly mergedEntityArguments: readonly string[];
   readonly executeMethodName: string;
   readonly gatewayFindByIdMethodName: string;
+  /** Accessor of the identifier on the patch command record, which is named after the identifier attribute. */
+  readonly commandIdentifierAccessorName: string;
   readonly gatewayUpdateMethodName: string;
   readonly commandRequiredMessageKey: string;
   readonly commandRequiredDefaultMessage: string;

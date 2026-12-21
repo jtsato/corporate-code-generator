@@ -67,12 +67,12 @@ class {{ className }} {
         assertThat(post({{ nullIdentifierPayloadExpression }}).statusCode()).isEqualTo(400);
     }
 
-    @Test
+{% if hasRequiredValueScenario %}    @Test
     void shouldRejectNullValue() throws Exception {
         assertThat(post({{ nullValuePayloadExpression }}).statusCode()).isEqualTo(400);
     }
 
-    @Test
+{% endif %}    @Test
     void shouldRejectInvalidIdentifier() throws Exception {
         assertThat(post({{ invalidIdentifierPayloadExpression }}).statusCode()).isEqualTo(400);
     }

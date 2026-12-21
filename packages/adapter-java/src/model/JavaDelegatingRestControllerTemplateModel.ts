@@ -21,6 +21,10 @@ export interface JavaDelegatingRestControllerTemplateModel {
   readonly byIdUseCaseFieldName: string;
   readonly identifierType: string;
   readonly identifierParameterName: string;
+  /** Attributes of the OpenAPI `@Schema` of the identifier path parameter. */
+  readonly identifierSchemaAttributes: string;
+  /** URI template variable of the identifier, for example `{slug}`. */
+  readonly identifierPathVariable: string;
   readonly identifierAccessorName: string;
   readonly findByIdMethodName: string;
   readonly findByIdOperationSummary: string;

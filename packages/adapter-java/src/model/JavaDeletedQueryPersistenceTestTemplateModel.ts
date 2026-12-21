@@ -19,4 +19,5 @@ export interface JavaDeletedQueryPersistenceTestTemplateModel {
   readonly missingIdentifierExpression: string;
   readonly pageRequestExpression: string;
   readonly tombstoneType: string;
+  readonly tombstoneIdentifierAccessorName: string;
 }

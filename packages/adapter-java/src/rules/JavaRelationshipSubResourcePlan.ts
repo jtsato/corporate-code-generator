@@ -1,4 +1,4 @@
-import type { ApplicationModel } from "@corporate-code-generator/core";
+import type { ApplicationModel, PrimitiveType } from "@corporate-code-generator/core";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
@@ -18,7 +18,7 @@ export interface JavaSubResourcePlan {
   readonly parentPackageSegment: string;
   readonly parentIdentifierType: string;
   readonly parentIdentifierImport?: string;
-  readonly parentIdentifierPrimitiveType: string;
+  readonly parentIdentifierPrimitiveType: PrimitiveType;
   /** Request path below the application root, with the parent identifier as {id}. */
   readonly route: string;
   /** Filter field that selects the child records of one parent. */

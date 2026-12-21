@@ -24,6 +24,9 @@ export function createJavaHttpCreateTestModel(
   const identifierRejection = resolveIdentifierRejectionFixture(identifier.type);
   const valueAttribute = entity.attributes.find((attribute) => !attribute.identifier);
   if (valueAttribute === undefined) throw new Error(`Cannot generate the HTTP create test for entity '${entity.name}' without a non-identifier attribute.`);
+  // Only a required attribute is rejected when null; an entity whose attributes are all optional has no such scenario.
+  const requiredValueAttribute = entity.attributes.find((attribute) => !attribute.identifier && attribute.required === true);
+  const requiredValueIndex = requiredValueAttribute === undefined ? -1 : entity.attributes.indexOf(requiredValueAttribute);
   const hasUniqueAttribute = entity.attributes.some((attribute) => attribute.unique === true)
     || (entity.uniqueGroups?.length ?? 0) > 0;
 
@@ -74,7 +77,7 @@ export function createJavaHttpCreateTestModel(
     return fixtures[index]!.jsonLiteral;
   });
   const nullIdentifierValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(identifier) ? "null" : fixture.jsonLiteral);
-  const nullValueValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(valueAttribute) ? "null" : fixture.jsonLiteral);
+  const nullValueValues = fixtures.map((fixture, index) => index === requiredValueIndex ? "null" : fixture.jsonLiteral);
   const invalidIdentifierValues = fixtures.map((fixture, index) => index === entity.attributes.indexOf(identifier) ? identifierRejection.invalidJsonLiteral : fixture.jsonLiteral);
 
   // The "reject duplicate" scenario seeds an already-persisted WalletEntity directly (not through the
@@ -108,7 +111,8 @@ export function createJavaHttpCreateTestModel(
     hasUniqueAttribute,
     uniqueReusePayloadExpression: toJsonStringLiteral(entity.attributes, uniqueReuseValues),
     nullIdentifierPayloadExpression: toJsonStringLiteral(entity.attributes, nullIdentifierValues),
-    nullValuePayloadExpression: toJsonStringLiteral(entity.attributes, nullValueValues),
+    hasRequiredValueScenario: requiredValueAttribute !== undefined,
+    nullValuePayloadExpression: requiredValueAttribute === undefined ? JSON.stringify("{}") : toJsonStringLiteral(entity.attributes, nullValueValues),
     invalidIdentifierPayloadExpression: toJsonStringLiteral(entity.attributes, invalidIdentifierValues),
     invalidJsonPayloadExpression: JSON.stringify("{not-json"),
     conflictDefaultMessage: `${entityType} already exists.`,

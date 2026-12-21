@@ -27,6 +27,7 @@ export interface JavaHttpCreateTestTemplateModel {
   readonly hasUniqueAttribute: boolean;
   readonly uniqueReusePayloadExpression: string;
   readonly nullIdentifierPayloadExpression: string;
+  readonly hasRequiredValueScenario: boolean;
   readonly nullValuePayloadExpression: string;
   readonly invalidIdentifierPayloadExpression: string;
   readonly invalidJsonPayloadExpression: string;

@@ -4,6 +4,7 @@ import type {
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
+import { resolveOpenApiIdentifierSchema } from "../rules/JavaOpenApiIdentifierSchemaRule.js";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaBootstrapTemplateModel } from "../model/JavaBootstrapTemplateModel.js";
@@ -425,7 +426,8 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           restoreEndpointPath: `${toRestCollectionPath(entity.name, entity.plural)}/{${identifier.name}}/restore`,
           identifierParameterName: identifier.name,
           mutableAttributeNames: entity.attributes.filter((attribute) => !attribute.identifier).map((attribute) => attribute.name),
-          identifierSchemaFormat: identifier.type === "uuid" ? "uuid" : "",
+          identifierSchemaType: resolveOpenApiIdentifierSchema(identifier.type).type,
+          identifierSchemaFormat: resolveOpenApiIdentifierSchema(identifier.type).format,
           filterParameterName: "filter",
           filterParameterDescriptionFragment: "<field>:<operator>[:<value>]",
           sortParameterName: "sort",
@@ -1132,6 +1134,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
           missingIdentifierExpression: this.fixtureResolver.resolve(identifier.type, 1).javaExpression,
           pageRequestExpression: "PageRequest.of(0, 20, List.of())",
           tombstoneType: `${entityType}Tombstone`,
+          tombstoneIdentifierAccessorName: `get${toJavaTypeName(identifier.name)}`,
         };
 
         const restoreImports = new JavaImportCollector();

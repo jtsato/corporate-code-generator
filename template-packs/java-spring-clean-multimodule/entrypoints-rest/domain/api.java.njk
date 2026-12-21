@@ -37,7 +37,7 @@ public interface {{ apiClassName }} {
     {{ deletedPageResponseClassName }} findDeleted({{ filterParameterType }} {{ filterParameterName }}, Integer {{ pageParameterName }}, Integer {{ sizeParameterName }}, {{ sortParameterType }} {{ sortParameterName }});
 
     @Operation(summary = "{{ findByIdOperationSummary }}", description = "{{ findByIdOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "{{ domainClassName }} found", content = @Content(schema = @Schema(implementation = {{ responseClassName }}.class))),
         @ApiResponse(responseCode = "400", description = "Invalid identifier", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
@@ -47,7 +47,7 @@ public interface {{ apiClassName }} {
     {{ responseClassName }} {{ findByIdMethodName }}({{ identifierType }} {{ identifierParameterName }});
 
     @Operation(summary = "{{ deletedByIdOperationSummary }}", description = "{{ deletedByIdOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Deleted {{ domainClassName }} found", content = @Content(schema = @Schema(implementation = {{ deletedResponseClassName }}.class))),
         @ApiResponse(responseCode = "400", description = "Invalid identifier", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
@@ -57,7 +57,7 @@ public interface {{ apiClassName }} {
     {{ deletedResponseClassName }} findDeletedById({{ identifierType }} {{ identifierParameterName }});
 
     @Operation(summary = "{{ updateOperationSummary }}", description = "{{ updateOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "{{ domainClassName }} updated", content = @Content(schema = @Schema(implementation = {{ responseClassName }}.class))),
         @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
@@ -67,7 +67,7 @@ public interface {{ apiClassName }} {
     {{ responseClassName }} {{ updateMethodName }}({{ identifierType }} {{ identifierParameterName }}, {{ updateRequestType }} request);
 
     @Operation(summary = "{{ patchOperationSummary }}", description = "{{ patchOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "{{ patchResponseStatus }}", description = "{{ domainClassName }} patched", content = @Content(schema = @Schema(implementation = {{ responseClassName }}.class))),
         @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
@@ -86,7 +86,7 @@ public interface {{ apiClassName }} {
     ResponseEntity<{{ responseClassName }}> {{ createMethodName }}({{ createRequestType }} request);
 
     @Operation(summary = "{{ deleteOperationSummary }}", description = "{{ deleteOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "{{ deleteResponseStatus }}", description = "{{ domainClassName }} deleted"),
         @ApiResponse(responseCode = "400", description = "Invalid identifier", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),
@@ -96,7 +96,7 @@ public interface {{ apiClassName }} {
     ResponseEntity<Void> {{ deleteMethodName }}({{ identifierType }} {{ identifierParameterName }});
 
     @Operation(summary = "{{ restoreOperationSummary }}", description = "{{ restoreOperationDescription }}")
-    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
+    @Parameter(name = "{{ identifierParameterName }}", in = ParameterIn.PATH, required = true, schema = @Schema({{ identifierSchemaAttributes }}))
     @ApiResponses({
         @ApiResponse(responseCode = "{{ restoreResponseStatus }}", description = "{{ domainClassName }} restored"),
         @ApiResponse(responseCode = "400", description = "Invalid identifier", content = @Content(schema = @Schema(implementation = ResponseStatus.class))),

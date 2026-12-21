@@ -35,7 +35,7 @@ class {{ className }} {
         var tombstone = {{ deletedByIdUseCaseFieldName }}.execute({{ identifierExpression }});
         assertThat(tombstone.getDeletedAt()).isNotNull();
         assertThat({{ deletedByFilterPageUseCaseFieldName }}.execute(FilterExpression.empty(), {{ pageRequestExpression }}).items())
-            .extracting({{ tombstoneType }}::getId)
+            .extracting({{ tombstoneType }}::{{ tombstoneIdentifierAccessorName }})
             .containsExactly({{ identifierExpression }});
     }
 

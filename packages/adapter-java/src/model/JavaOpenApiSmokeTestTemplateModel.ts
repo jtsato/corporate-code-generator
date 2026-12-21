@@ -8,6 +8,7 @@ export interface JavaOpenApiSmokeTestTemplateModel {
   readonly restoreEndpointPath: string;
   readonly identifierParameterName: string;
   readonly mutableAttributeNames: readonly string[];
+  readonly identifierSchemaType: string;
   readonly identifierSchemaFormat: string;
   readonly filterParameterName: string;
   readonly filterParameterDescriptionFragment: string;

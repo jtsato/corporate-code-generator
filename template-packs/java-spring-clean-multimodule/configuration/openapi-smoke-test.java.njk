@@ -109,7 +109,7 @@ class {{ className }} {
 
         assertThat(parameter.path("in").asText()).isEqualTo("path");
         assertThat(parameter.path("required").asBoolean(false)).isTrue();
-        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("string");
+        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("{{ identifierSchemaType }}");
         assertThat(parameter.path("schema").path("format").asText()).isEqualTo("{{ identifierSchemaFormat }}");
         JsonNode response = operation.path("responses").path("200");
         JsonNode content = response.path("content");
@@ -128,7 +128,7 @@ class {{ className }} {
 
         assertThat(parameter.path("in").asText()).isEqualTo("path");
         assertThat(parameter.path("required").asBoolean(false)).isTrue();
-        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("string");
+        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("{{ identifierSchemaType }}");
         assertThat(parameter.path("schema").path("format").asText()).isEqualTo("{{ identifierSchemaFormat }}");
 
         JsonNode requestBody = operation.path("requestBody");
@@ -157,7 +157,7 @@ class {{ className }} {
 
         assertThat(parameter.path("in").asText()).isEqualTo("path");
         assertThat(parameter.path("required").asBoolean(false)).isTrue();
-        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("string");
+        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("{{ identifierSchemaType }}");
         assertThat(parameter.path("schema").path("format").asText()).isEqualTo("{{ identifierSchemaFormat }}");
 
         JsonNode requestBody = operation.path("requestBody");
@@ -186,7 +186,7 @@ class {{ className }} {
 
         assertThat(parameter.path("in").asText()).isEqualTo("path");
         assertThat(parameter.path("required").asBoolean(false)).isTrue();
-        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("string");
+        assertThat(parameter.path("schema").path("type").asText()).isEqualTo("{{ identifierSchemaType }}");
         assertThat(parameter.path("schema").path("format").asText()).isEqualTo("{{ identifierSchemaFormat }}");
 
         assertThat(operation.path("responses").has("204")).isTrue();

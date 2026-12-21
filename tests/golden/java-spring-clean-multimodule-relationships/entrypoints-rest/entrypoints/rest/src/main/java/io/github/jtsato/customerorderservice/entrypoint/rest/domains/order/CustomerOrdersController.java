@@ -47,7 +47,7 @@ public class CustomerOrdersController {
 
     @GetMapping
     @Operation(summary = "Find orders of one customer", description = "Returns the orders that belong to a customer.")
-    @Parameter(name = "id", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string"))
+    @Parameter(name = "id", in = ParameterIn.PATH, required = true, schema = @Schema(type = "string", format = "uuid"))
     @Parameter(name = "filter", description = "Filter expression as <field>:<operator>[:<value>]. Repeat to combine with AND.", array = @ArraySchema(schema = @Schema(type = "string")))
     @Parameter(name = "page", description = "Zero-based page index. Defaults to 0.", schema = @Schema(type = "integer", defaultValue = "0", minimum = "0"))
     @Parameter(name = "size", description = "Number of items per page. Defaults to 20.", schema = @Schema(type = "integer", defaultValue = "20", minimum = "1"))

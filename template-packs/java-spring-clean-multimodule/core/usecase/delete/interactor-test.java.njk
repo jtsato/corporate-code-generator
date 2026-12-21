@@ -69,7 +69,7 @@ class {{ className }} {
             () -> new {{ commandType }}(null)
         );
 
-        assertEquals("id", exception.getFields().getFirst().name());
+        assertEquals("{{ identifierParameterName }}", exception.getFields().getFirst().name());
         assertEquals("{{ identifierRequiredMessageKey }}", exception.getFields().getFirst().messageKey());
     }
 

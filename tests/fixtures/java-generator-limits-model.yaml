@@ -1,0 +1,43 @@
+schemaVersion: "1.1"
+application:
+  name: limits-service
+  namespace: io.example.limits
+entities:
+  # A unique attribute that is not the filter driver (the driver is the first int32).
+  - name: Account
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: priority, type: int32, required: true }
+      - { name: code, type: string, required: true }
+      - { name: label, type: string, required: true, unique: true }
+  # A composite unique group that does not contain the driver.
+  - name: Item
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: priority, type: int32, required: true }
+      - { name: code, type: string, required: true }
+      - { name: label, type: string, required: true }
+    uniqueGroups:
+      - [code, label]
+  # Every non-identifier attribute is optional.
+  - name: Note
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: text, type: string }
+      - { name: priority, type: int32 }
+  # A string identifier that is not named id.
+  - name: Tag
+    attributes:
+      - { name: slug, type: string, identifier: true, required: true }
+      - { name: label, type: string, required: true }
+  # An int32 identifier used as a relationship target.
+  - name: Region
+    attributes:
+      - { name: id, type: int32, identifier: true, required: true }
+      - { name: name, type: string, required: true }
+  - name: Store
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: name, type: string, required: true }
+    relationships:
+      - { name: region, target: Region, cardinality: many-to-one, required: true }

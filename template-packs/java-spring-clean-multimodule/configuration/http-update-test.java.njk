@@ -61,12 +61,12 @@ class {{ className }} {
         assertThat(put("{{ endpointPath }}/" + {{ identifierConstantName }}, null).statusCode()).isEqualTo(400);
     }
 
-    @Test
+{% if hasRequiredValueScenario %}    @Test
     void shouldRejectMissingValue() throws Exception {
         assertThat(put("{{ endpointPath }}/" + {{ identifierConstantName }}, {{ missingValuePayloadExpression }}).statusCode()).isEqualTo(400);
     }
 
-    @Test
+{% endif %}    @Test
     void shouldRejectInvalidJson() throws Exception {
         assertThat(put("{{ endpointPath }}/" + {{ identifierConstantName }}, {{ invalidJsonPayloadExpression }}).statusCode()).isEqualTo(400);
     }

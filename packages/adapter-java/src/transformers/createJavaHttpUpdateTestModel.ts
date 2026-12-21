@@ -26,6 +26,8 @@ export function createJavaHttpUpdateTestModel(
   const valueIndex = entity.attributes.findIndex((attribute) => !attribute.identifier);
   const valueAttribute = entity.attributes[valueIndex];
   if (valueAttribute === undefined) throw new Error(`Cannot generate the HTTP update test for entity '${entity.name}' without a non-identifier attribute.`);
+  // Only a required attribute is rejected when missing; an entity whose attributes are all optional has no such scenario.
+  const requiredValueAttribute = entity.attributes.find((attribute) => !attribute.identifier && attribute.required === true);
 
   const imports = new JavaImportCollector();
   imports.add(`${namespace}.infra.database.domains.${domainName}.entity.${entityType}Entity`);
@@ -84,9 +86,9 @@ export function createJavaHttpUpdateTestModel(
 
   const updatedValues = entity.attributes.map((attribute, index) => updatedFixtures[index]!.jsonLiteral);
   const missingValueValues = entity.attributes
-    .filter((attribute) => !attribute.identifier && attribute !== valueAttribute)
+    .filter((attribute) => !attribute.identifier && attribute !== requiredValueAttribute)
     .map((attribute) => updatedFixtures[entity.attributes.indexOf(attribute)]!.jsonLiteral);
-  const missingValueAttributes = entity.attributes.filter((attribute) => !attribute.identifier && attribute !== valueAttribute);
+  const missingValueAttributes = entity.attributes.filter((attribute) => !attribute.identifier && attribute !== requiredValueAttribute);
 
   // Seeds the pre-existing WalletEntity that the HTTP PUT will update. createdAt/updatedAt on the entity
   // returned by the API are NOT asserted against these literals (updatedAt is server-recomputed on update),
@@ -115,7 +117,8 @@ export function createJavaHttpUpdateTestModel(
     invalidIdentifierPathLiteral: identifierRejection.invalidPathLiteral,
     entityConstructorArguments,
     validUpdatePayloadExpression: toJsonStringLiteral(entity.attributes.filter((attribute) => !attribute.identifier), updatedValues.filter((_, index) => entity.attributes[index]?.identifier !== true)),
-    missingValuePayloadExpression: toJsonStringLiteral(missingValueAttributes, missingValueValues),
+    hasRequiredValueScenario: requiredValueAttribute !== undefined,
+    missingValuePayloadExpression: requiredValueAttribute === undefined ? JSON.stringify("{}") : toJsonStringLiteral(missingValueAttributes, missingValueValues),
     invalidJsonPayloadExpression: JSON.stringify("{not-json"),
     fixtures,
     updatedFixtures: updatedFixtures.filter((fixture, index) => !entity.attributes[index]!.identifier),

@@ -31,7 +31,7 @@ public final class {{ className }} implements {{ interfaceName }} {
         {{ statement }}
 {%- endfor %}
 
-        {{ entityType }} current = {{ gatewayFieldName }}.{{ gatewayFindByIdMethodName }}(command.id());
+        {{ entityType }} current = {{ gatewayFieldName }}.{{ gatewayFindByIdMethodName }}(command.{{ commandIdentifierAccessorName }}());
         {{ entityType }} merged = new {{ entityType }}(
 {% for argument in mergedEntityArguments %}            {{ argument }}{% if not loop.last %},{% endif %}
 {% endfor %}        );

@@ -75,28 +75,28 @@ public class {{ className }} implements {{ apiClassName }} {
     }
 
     @Override
-    @GetMapping("/{id}")
+    @GetMapping("/{{ identifierPathVariable }}")
     public {{ responseClassName }} {{ findByIdMethodName }}(@PathVariable {{ identifierType }} {{ identifierParameterName }}) {
         {{ domainClassName }} result = {{ byIdUseCaseFieldName }}.{{ useCaseExecuteMethodName }}({{ identifierParameterName }});
         return {{ responseClassName }}.{{ responseFactoryMethodName }}(result);
     }
 
     @Override
-    @GetMapping("/deleted/{id}")
+    @GetMapping("/deleted/{{ identifierPathVariable }}")
     public {{ deletedResponseClassName }} findDeletedById(@PathVariable {{ identifierType }} {{ identifierParameterName }}) {
         {{ domainClassName }}Tombstone result = {{ deletedByIdUseCaseFieldName }}.{{ deletedByIdUseCaseExecuteMethodName }}({{ identifierParameterName }});
         return {{ deletedResponseClassName }}.{{ responseFactoryMethodName }}(result);
     }
 
     @Override
-    @PutMapping("/{id}")
+    @PutMapping("/{{ identifierPathVariable }}")
     public {{ responseClassName }} {{ updateMethodName }}(@PathVariable {{ identifierType }} {{ identifierParameterName }}, @RequestBody {{ updateRequestType }} request) {
         {{ domainClassName }} updated = {{ updateUseCaseFieldName }}.{{ updateUseCaseExecuteMethodName }}(request.toCommand({{ identifierParameterName }}));
         return {{ responseClassName }}.{{ responseFactoryMethodName }}(updated);
     }
 
     @Override
-    @PatchMapping("/{id}")
+    @PatchMapping("/{{ identifierPathVariable }}")
     public {{ responseClassName }} {{ patchMethodName }}(@PathVariable {{ identifierType }} {{ identifierParameterName }}, @RequestBody {{ patchRequestType }} request) {
         {{ domainClassName }} patched = {{ patchUseCaseFieldName }}.{{ patchUseCaseExecuteMethodName }}(request.toCommand({{ identifierParameterName }}));
         return {{ responseClassName }}.{{ responseFactoryMethodName }}(patched);
@@ -112,14 +112,14 @@ public class {{ className }} implements {{ apiClassName }} {
     }
 
     @Override
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{{ identifierPathVariable }}")
     public ResponseEntity<Void> {{ deleteMethodName }}(@PathVariable {{ identifierType }} {{ identifierParameterName }}) {
         {{ deleteUseCaseFieldName }}.{{ deleteUseCaseExecuteMethodName }}(new {{ deleteCommandType }}({{ identifierParameterName }}));
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    @PostMapping("/{id}/restore")
+    @PostMapping("/{{ identifierPathVariable }}/restore")
     public ResponseEntity<Void> {{ restoreMethodName }}(@PathVariable {{ identifierType }} {{ identifierParameterName }}) {
         {{ restoreUseCaseFieldName }}.{{ restoreUseCaseExecuteMethodName }}(new Restore{{ domainClassName }}Command({{ identifierParameterName }}));
         return ResponseEntity.noContent().build();

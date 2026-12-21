@@ -2,6 +2,7 @@ import type { Entity, PrimitiveType } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver, type JavaTestFixtureValue } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaHttpFilterTestScenario, JavaHttpFilterTestTemplateModel } from "../model/JavaHttpFilterTestTemplateModel.js";
+import { selectVaryingFixtureAttributes } from "../rules/JavaFilterFixtureVariationRule.js";
 import { toJavaConstantName } from "../naming/JavaConstantName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
@@ -35,6 +36,7 @@ export function createJavaHttpFilterTestModel(
   }
 
   const driver = selectDriverAttribute(entity, identifier);
+  const varyingAttributes = selectVaryingFixtureAttributes(entity, driver);
   const driverIsComparable = comparablePrimitiveTypes.has(driver.type);
   const driverLabel = toJavaTypeName(driver.name);
 
@@ -78,8 +80,7 @@ export function createJavaHttpFilterTestModel(
       const javaType = typeResolver.resolve(attribute.type);
       imports.add(javaType.import);
       if (attribute === identifier) return identifierConstantName;
-      const varies = attribute === driver;
-      return fixtureResolver.resolve(attribute.type, varies ? index : 0).javaExpression;
+      return fixtureResolver.resolve(attribute.type, varyingAttributes.has(attribute) ? index : 0).javaExpression;
     });
     const constructorArguments = entity.audited === true
       ? [...attributeConstructorArguments, 'LocalDateTime.parse("2026-01-15T10:30:00")', 'LocalDateTime.parse("2026-01-15T10:31:00")']

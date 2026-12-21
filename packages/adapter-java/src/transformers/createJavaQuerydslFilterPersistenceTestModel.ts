@@ -2,6 +2,7 @@ import type { Attribute, Entity, PrimitiveType } from "@corporate-code-generator
 import { JavaTestFixtureValueResolver, type JavaTestFixtureValue } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaQuerydslFilterPersistenceTestTemplateModel } from "../model/JavaQuerydslFilterPersistenceTestTemplateModel.js";
+import { selectVaryingFixtureAttributes } from "../rules/JavaFilterFixtureVariationRule.js";
 import { toJavaConstantName } from "../naming/JavaConstantName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
@@ -65,6 +66,7 @@ export function createJavaQuerydslFilterPersistenceTestModel(
   }
 
   const driver = selectDriverAttribute(entity, identifier);
+  const varyingAttributes = selectVaryingFixtureAttributes(entity, driver);
   const driverIsComparable = comparablePrimitiveTypes.has(driver.type);
   const driverFieldName = driver.name;
   const driverLabel = toJavaTypeName(driver.name);
@@ -103,8 +105,7 @@ export function createJavaQuerydslFilterPersistenceTestModel(
       const javaType = typeResolver.resolve(attribute.type);
       imports.add(javaType.import);
       if (attribute === identifier) return identifierConstantName;
-      const varies = attribute === driver;
-      return fixtureResolver.resolve(attribute.type, varies ? index : 0).javaExpression;
+      return fixtureResolver.resolve(attribute.type, varyingAttributes.has(attribute) ? index : 0).javaExpression;
     });
     const constructorArguments = entity.audited === true
       ? [...attributeConstructorArguments, 'LocalDateTime.parse("2026-01-15T10:30:00")', 'LocalDateTime.parse("2026-01-15T10:31:00")']
