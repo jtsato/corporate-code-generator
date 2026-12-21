@@ -2,7 +2,8 @@
 // Runs Stryker on one generator layer (ADR-133). The shards live in
 // scripts/mutation-shards.json; stryker.config.json still supplies the test
 // runner, reporters and thresholds, so every shard fails below the same break.
-// Usage: npm run mutation:shard -- <id>    run one shard
+// Usage: npm run mutation:shard -- <id> [stryker options...]  run one shard
+//        (extra options, such as --incremental, are passed to `stryker run`)
 //        npm run mutation:shard -- --list  print the shard ids as JSON
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -40,7 +41,7 @@ export function shardOwns(shard, file) {
   return included && !excluded;
 }
 
-function main(argument) {
+function main(argument, strykerOptions) {
   const shards = readShards();
   if (argument === "--list") {
     console.log(JSON.stringify(shards.map((shard) => shard.id)));
@@ -53,7 +54,7 @@ function main(argument) {
   }
   shard.mutate.forEach(parseGlob);
   const stryker = join(root, "node_modules", "@stryker-mutator", "core", "bin", "stryker.js");
-  const result = spawnSync(process.execPath, [stryker, "run", "--mutate", shard.mutate.join(",")], {
+  const result = spawnSync(process.execPath, [stryker, "run", "--mutate", shard.mutate.join(","), ...strykerOptions], {
     cwd: root,
     stdio: "inherit",
   });
@@ -64,5 +65,5 @@ function main(argument) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  process.exitCode = main(process.argv[2]);
+  process.exitCode = main(process.argv[2], process.argv.slice(3));
 }

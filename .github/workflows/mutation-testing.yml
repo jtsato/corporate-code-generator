@@ -5,6 +5,11 @@ on:
     - cron: '0 3 * * 2'
 
   workflow_dispatch:
+    inputs:
+      full:
+        description: Ignore the incremental cache and rerun every mutant
+        type: boolean
+        default: false
 
 concurrency:
   group: mutation-testing
@@ -53,8 +58,34 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      # Stryker's incremental mode reuses the results of mutants whose source and
+      # covering tests are unchanged (ADR-133). It does not see templates, goldens,
+      # profiles, fixtures or configuration, so those are hashed into the cache key:
+      # any change to them starts the shard from scratch.
+      - name: Compute incremental cache key
+        id: incremental
+        run: echo "key=mutation-incremental-${{ matrix.shard }}-${{ hashFiles('template-packs/**', 'profiles/**', 'tests/golden/**', 'tests/fixtures/**', 'examples/**', 'stryker.config.json', 'vitest.stryker.config.ts', 'package-lock.json', 'scripts/mutation-shards.json') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore incremental results
+        if: ${{ !inputs.full }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: reports/stryker-incremental
+          key: ${{ steps.incremental.outputs.key }}-${{ github.sha }}
+          restore-keys: ${{ steps.incremental.outputs.key }}-
+
       - name: Run mutation tests
-        run: npm run mutation:shard -- "${{ matrix.shard }}"
+        env:
+          SHARD: ${{ matrix.shard }}
+          FORCE: ${{ inputs.full && '--force' || '' }}
+        run: npm run mutation:shard -- "$SHARD" --incremental --incrementalFile "reports/stryker-incremental/$SHARD.json" $FORCE
+
+      - name: Save incremental results
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: reports/stryker-incremental
+          key: ${{ steps.incremental.outputs.key }}-${{ github.sha }}
 
       - name: Upload mutation report
         if: always()
