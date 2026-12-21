@@ -47,7 +47,6 @@ import {
   deleteEndpointName,
   endpointTag,
   getByIdEndpointName,
-  getByIdPath,
   getDeletedByIdEndpointName,
   getDeletedPageEndpointName,
   getPageEndpointName,

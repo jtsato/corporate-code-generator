@@ -888,3 +888,10 @@ The following facts are documented in ADRs and target-architecture docs and are 
 - Schema 1.1 expresses validated `many-to-one` relationships and optional explicit entity plurals; planning rejects relationships (ADR-125) and supports plural overrides (ADR-126). The model does not yet express security, deployment, runtime health, advanced persistence options, or authorization intent.
 - Partial module selections can be structural and are not guaranteed to be independently runnable unless a smoke explicitly validates that selection.
 - Maven validation requires compatible Java and Maven installations and may download dependencies on first use.
+
+## Relationship generation work: M8 Sonar cleanup (2026-12-21)
+
+- Mechanical fixes for the 14 SonarCloud issues (duplicate import, nested ternaries, cognitive complexity in Core `entityArtifacts` and `DotNetModelValidator.validate`, nested template literal and `String.raw`, backtracking regex in `pluralize`, `startsWith`-style check, optional chain, unused import). `pluralize` now locates the final word without a regex; its test gains six edge cases.
+- Generated output is unchanged: SHA-256 manifest of 920 files (wallet, audited-wallet and composite-unique on java-spring-clean-multimodule; wallet on java-spring-clean, dotnet-clean-architecture and nestjs-clean-architecture; nestjs-identifier-only) is identical before and after.
+- Unit tests: 125 files, 1558 passed, 1 skipped. Dry-run counts are unchanged (168 / 171 / 168 for the Java multimodule examples).
+- Sonar results are only confirmable after the next analysis on CI.

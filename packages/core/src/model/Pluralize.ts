@@ -6,6 +6,20 @@ const irregulars: Readonly<Record<string, string>> = {
   mouse: "mice",
 };
 
+/** Start index of the final ASCII word: a trailing capitalised or lowercase run, or a trailing all-uppercase run. */
+function finalWordStart(name: string): number | undefined {
+  const isUpper = (index: number) => name[index]! >= "A" && name[index]! <= "Z";
+  const isLower = (index: number) => name[index]! >= "a" && name[index]! <= "z";
+  let start = name.length;
+  if (start > 0 && isLower(start - 1)) {
+    while (start > 0 && isLower(start - 1)) start--;
+    return start > 0 && isUpper(start - 1) ? start - 1 : start;
+  }
+  if (start === 0 || !isUpper(start - 1)) return undefined;
+  while (start > 0 && isUpper(start - 1)) start--;
+  return start;
+}
+
 /**
  * Pluralize the final ASCII word of a semantic name. An explicit plural is
  * already complete and is returned unchanged. Technology-specific naming and
@@ -13,9 +27,9 @@ const irregulars: Readonly<Record<string, string>> = {
  */
 export function pluralize(name: string, explicitPlural?: string): string {
   if (explicitPlural !== undefined) return explicitPlural;
-  const match = /([A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|[A-Z]?[a-z]+)$/.exec(name);
-  if (match === null) return `${name}s`;
-  const word = match[0];
+  const start = finalWordStart(name);
+  if (start === undefined) return `${name}s`;
+  const word = name.slice(start);
   const lower = word.toLowerCase();
   let plural = Object.hasOwn(irregulars, lower) ? irregulars[lower]! : undefined;
   if (plural === undefined) {
@@ -24,6 +38,6 @@ export function pluralize(name: string, explicitPlural?: string): string {
     else plural = `${lower}s`;
   }
   if (word === word.toUpperCase()) plural = plural.toUpperCase();
-  else if (word[0] === word[0]?.toUpperCase()) plural = plural[0]!.toUpperCase() + plural.slice(1);
-  return name.slice(0, match.index) + plural;
+  else if (/^[A-Z]/.test(word)) plural = plural[0]!.toUpperCase() + plural.slice(1);
+  return name.slice(0, start) + plural;
 }

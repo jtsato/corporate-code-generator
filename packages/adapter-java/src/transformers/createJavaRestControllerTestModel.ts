@@ -25,9 +25,8 @@ const AUDITED_UPDATED_AT_JSON = '"2026-01-15T10:31:00"';
 const DELETED_AT_JSON = '"2026-01-20T08:00:00Z"';
 
 function javaJsonBody(entries: readonly { readonly name: string; readonly jsonLiteral: string }[]): string {
-  return `{${entries
-    .map((entry) => `\\"${entry.name}\\":${entry.jsonLiteral.replaceAll('"', String.raw`\"`)}`)
-    .join(",")}}`;
+  const members = entries.map((entry) => String.raw`\"${entry.name}\":` + entry.jsonLiteral.replaceAll('"', String.raw`\"`));
+  return "{" + members.join(",") + "}";
 }
 
 export function createJavaRestControllerTestModel(

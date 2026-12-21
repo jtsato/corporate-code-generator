@@ -1,11 +1,11 @@
 import type {
+  ApplicationModel,
   Attribute,
   Entity,
   GenerationArtifactProducer,
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
-import type { ApplicationModel } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
 import type { JavaCreateCommandTemplateModel } from "../model/JavaCreateCommandTemplateModel.js";
@@ -40,6 +40,12 @@ import { createJavaRelationshipCoreRestModels } from "../transformers/createJava
 import { planJavaRelationshipNames, type JavaRelationshipName } from "../validation/JavaRelationshipNamingPlan.js";
 import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
+
+function addToAll(collectors: readonly JavaImportCollector[], ...imports: readonly string[]): void {
+  for (const collector of collectors) {
+    for (const importPath of imports) collector.add(importPath);
+  }
+}
 
 function optionally<T extends object>(condition: boolean, properties: T): Partial<T> {
   return condition ? properties : {};
@@ -171,7 +177,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
             // relationship parameters. A neutral, uniformly-typed placeholder (rather than mixing Attribute
             // objects with Java-expression strings) keeps this array's element type consistent.
             nullArguments: Array.from({ length: entity.attributes.length + (entity.audited === true ? 2 : 0) + entityRelationships.length }, () => null),
-            requiredFieldNames: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name), ...entityRelationships.filter((relationship) => relationship.required).map((relationship) => relationship.property)].sort((left, right) => left < right ? -1 : left > right ? 1 : 0),
+            requiredFieldNames: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name), ...entityRelationships.filter((relationship) => relationship.required).map((relationship) => relationship.property)].sort(),
           },
           outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${toJavaTypeName(entity.name)}ValidationTests` },
         }];
@@ -514,37 +520,22 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
       patchInteractorTestImports.add(field.import);
       createCommandFields.push({ name: field.name, type: field.type, ...optionally(field.required, { requiredMessageKey: `${domainName}.${field.name}.required`, requiredDefaultMessage: `${field.name} is required.` }) });
     }
+    const relationshipFixtureCollectors = [createInteractorTestImports, updateInteractorTestImports, patchInteractorTestImports, byIdInteractorTestImports];
+    for (const relationship of relationships) {
+      addToAll(relationshipFixtureCollectors, relationship.domainField.import!, ...relationship.domainFixtureImports);
+    }
     if (relationships.length > 0) {
-      for (const relationship of relationships) {
-        createInteractorTestImports.add(relationship.domainField.import!);
-        updateInteractorTestImports.add(relationship.domainField.import!);
-        patchInteractorTestImports.add(relationship.domainField.import!);
-        byIdInteractorTestImports.add(relationship.domainField.import!);
-        for (const importPath of relationship.domainFixtureImports) {
-          createInteractorTestImports.add(importPath);
-          updateInteractorTestImports.add(importPath);
-          patchInteractorTestImports.add(importPath);
-          byIdInteractorTestImports.add(importPath);
-        }
-      }
-      createInteractorTestImports.add(`${domainPackage}.usecase.update.${updateCommandType}`);
-      createInteractorTestImports.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
-      updateInteractorTestImports.add(`${domainPackage}.usecase.create.${createCommandType}`);
-      updateInteractorTestImports.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
-      patchInteractorTestImports.add(`${domainPackage}.usecase.create.${createCommandType}`);
-      patchInteractorTestImports.add(`${domainPackage}.usecase.update.${updateCommandType}`);
-      for (const collector of [
+      addToAll([createInteractorTestImports], `${domainPackage}.usecase.update.${updateCommandType}`, `${domainPackage}.usecase.patch.${patchCommandType}`);
+      addToAll([updateInteractorTestImports], `${domainPackage}.usecase.create.${createCommandType}`, `${domainPackage}.usecase.patch.${patchCommandType}`);
+      addToAll([patchInteractorTestImports], `${domainPackage}.usecase.create.${createCommandType}`, `${domainPackage}.usecase.update.${updateCommandType}`);
+      addToAll([
         deleteInteractorTestImports,
         restoreInteractorTestImports,
         byIdInteractorTestImports,
         byFilterInteractorTestImports,
         byFilterPageInteractorTestImports,
         pageInteractorTestImports,
-      ]) {
-        collector.add(`${domainPackage}.usecase.create.${createCommandType}`);
-        collector.add(`${domainPackage}.usecase.update.${updateCommandType}`);
-        collector.add(`${domainPackage}.usecase.patch.${patchCommandType}`);
-      }
+      ], `${domainPackage}.usecase.create.${createCommandType}`, `${domainPackage}.usecase.update.${updateCommandType}`, `${domainPackage}.usecase.patch.${patchCommandType}`);
     }
     const createCommandModel: JavaCreateCommandTemplateModel = {
       packageName: `${domainPackage}.usecase.create`,
@@ -611,7 +602,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
         testMethodSuffix: toJavaTypeName(relationship.identifierField.name),
         nullArguments: [
           ...identifierFirstValues(entity.attributes, attributeFixtureArguments),
-          ...relationships.map((candidate) => candidate === relationship ? "null" : candidate.required ? candidate.identifierFixtureExpression : "null"),
+          ...relationships.map((candidate) => (candidate !== relationship && candidate.required ? candidate.identifierFixtureExpression : "null")),
         ],
       })),
     ];

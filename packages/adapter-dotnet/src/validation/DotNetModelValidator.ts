@@ -220,6 +220,24 @@ export class DotNetModelValidator {
       typeName: isValidCSharpName(entity.name) ? toCSharpName(entity.name) : undefined,
     }));
 
+    this.validateDerivedNames(application, entities, issues);
+
+    for (const names of entities) {
+      this.validateEntityName(names, entities, rootSegments, issues);
+      this.validateIdentifiers(names.entity, issues);
+      this.validateProperties(names, issues);
+    }
+
+    if (issues.length > 0) {
+      throw new DotNetModelValidationError(issues);
+    }
+  }
+
+  private validateDerivedNames(
+    application: ApplicationModel,
+    entities: readonly EntityNames[],
+    issues: DotNetModelValidationIssue[],
+  ): void {
     const derived = new Map<string, string>();
     for (const { entity, index, typeName } of entities) {
       if (typeName === undefined) continue;
@@ -240,16 +258,6 @@ export class DotNetModelValidator {
         if (previous !== undefined && previous.toLowerCase() !== entity.name.toLowerCase()) issues.push({ code: "DOTNET022", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path });
         else derived.set(key, entity.name);
       }
-    }
-
-    for (const names of entities) {
-      this.validateEntityName(names, entities, rootSegments, issues);
-      this.validateIdentifiers(names.entity, issues);
-      this.validateProperties(names, issues);
-    }
-
-    if (issues.length > 0) {
-      throw new DotNetModelValidationError(issues);
     }
   }
 

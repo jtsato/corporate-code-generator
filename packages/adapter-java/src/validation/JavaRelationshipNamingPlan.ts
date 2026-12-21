@@ -101,7 +101,8 @@ export function planJavaRelationshipNames(application: ApplicationModel): { read
         const parentRoute = toRestCollectionPath(relationship.target.name, relationship.target.plural);
         const childRoute = toRestCollectionPath(entity.name, entity.plural);
         const qualifier = toJavaTypeName(relationship.name).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-        const route = `${parentRoute}/{id}${(counts.get(relationship.target.name) ?? 0) > 1 ? `/relationships/${qualifier}` : ""}${childRoute}`;
+        const qualifierSegment = (counts.get(relationship.target.name) ?? 0) > 1 ? `/relationships/${qualifier}` : "";
+        const route = `${parentRoute}/{id}${qualifierSegment}${childRoute}`;
         checkIdentifier(column, path);
         checkIdentifier(foreignKey, path);
         if (JAVA_RESERVED_WORDS.has(property)) addIssue("JAVA010", `Invalid Java property '${property}'.`, path);

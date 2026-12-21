@@ -21,7 +21,7 @@ export function validateRelationships(document: ApplicationModelDocument): void 
       if (relationship.cardinality !== "many-to-one") issue("MODEL011", `Unsupported cardinality '${relationship.cardinality}'.`, "cardinality");
       if (relationship.onDelete !== undefined && relationship.onDelete !== "restrict") issue("MODEL012", `Unsupported onDelete '${relationship.onDelete}'.`, "onDelete");
       const targets = entities.get(relationship.target);
-      if (targets === undefined || targets.length !== 1) {
+      if (targets?.length !== 1) {
         issue("MODEL013", `Relationship target '${relationship.target}' is unknown or ambiguous.`, "target");
       } else if (targets[0] === index) {
         issue("MODEL014", "Self-referencing relationships are not supported.", "target");

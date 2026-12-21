@@ -33,6 +33,11 @@ const restFilterParameterDescription =
   "Filter expression as <field>:<operator>[:<value>]. Repeat to combine with AND. " +
   "Fields: id (eq, ne, in, isnull, notnull); balance (eq, ne, gt, gte, lt, lte, in, isnull, notnull).";
 
+function typeSpecificFilterOperators(type: string): readonly string[] {
+  if (["decimal", "int32", "int64", "date", "datetime"].includes(type)) return ["GT", "GTE", "LT", "LTE"];
+  return type === "string" ? ["CONTAINS", "STARTS", "ENDS"] : [];
+}
+
 export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implements GenerationArtifactProducer {
   public readonly profileId = "java-spring-clean-multimodule";
   public readonly moduleId = "entrypoints-rest";
@@ -348,7 +353,7 @@ export class JavaSpringCleanMultimoduleEntrypointsRestArtifactProducer implement
       const definitionName = `${entityType}RestFilterDefinition`;
       const fields = entity.attributes.map((attribute) => ({
         name: attribute.name,
-        operators: ["EQ", "NE", ...(["decimal", "int32", "int64", "date", "datetime"].includes(attribute.type) ? ["GT", "GTE", "LT", "LTE"] : attribute.type === "string" ? ["CONTAINS", "STARTS", "ENDS"] : []), "IN", "IS_NULL", "NOT_NULL"],
+        operators: ["EQ", "NE", ...typeSpecificFilterOperators(attribute.type), "IN", "IS_NULL", "NOT_NULL"],
       }));
       return [
         { templateId: "entrypoints-rest-domain-filter-definition", model: { packageName: `${namespace}.entrypoint.rest.domains.${domainName}.filter`, commonFilterPackage: `${namespace}.entrypoint.rest.common.filter`, className: definitionName, fields }, outputVariables: { packagePath, domainName, className: definitionName } },
