@@ -122,6 +122,11 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [122](ADR-122-dotnet-auditing.md) | .NET Auditing | Accepted - Milestone 8.19 | Milestone 8.19 | 055, 094 (mirrors) | Not recorded |
 | [123](ADR-123-dotnet-module-boundary-gate.md) | .NET Module Boundary Gate | Accepted - Milestone 8.20 | Milestone 8.20 | 086 (precedent), 101 (open decision 18) | Not recorded |
 | [124](ADR-124-generator-batch-mode.md) | Generator Batch Mode | Accepted - generator performance follow-up to ADR-098; no new milestone | Not a milestone | Not recorded | Not recorded |
-| [125](ADR-125-relationship-model-foundation.md) | Relationship model foundation | Accepted | Not recorded | Not recorded | Not recorded |
+| [125](ADR-125-relationship-model-foundation.md) | Relationship model foundation | Accepted | Not recorded | Not recorded | 131 (blanket rejection) |
 | [126](ADR-126-shared-plural-naming.md) | Shared plural naming | Accepted | Not recorded | 125 (plural generation) | Not recorded |
-| [127](ADR-127-java-relationship-naming-plan.md) | Java relationship naming plan | Accepted - planning only | Not recorded | 125 (planning) | Not recorded |
+| [127](ADR-127-java-relationship-naming-plan.md) | Java multimodule relationship naming plan | Accepted | Not recorded | 125 (planning) | Not recorded |
+| [128](ADR-128-java-relationship-core-rest-artifacts.md) | Java relationship Core and REST artifacts | Accepted | Not recorded | Not recorded | Not recorded |
+| [129](ADR-129-java-relationship-persistence-mapping.md) | Java relationship persistence mapping and fetch | Accepted | Not recorded | Not recorded | Not recorded |
+| [130](ADR-130-java-relationship-transactions-and-locking.md) | Java relationship transactions and locking | Accepted | Not recorded | Not recorded | Not recorded |
+| [131](ADR-131-capability-driven-relationship-guard.md) | Capability-driven relationship guard | Accepted | Not recorded | 125 (blanket rejection) | Not recorded |
+| [132](ADR-132-relationship-i18n-and-sub-resource.md) | Relationship messages and sub-resource | Accepted | Not recorded | Not recorded | Not recorded |

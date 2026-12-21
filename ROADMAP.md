@@ -195,4 +195,17 @@ The Phase 8 foundation is complete with milestone 8.5. Milestone 8.6 published t
 
 Future work remains outside the current release unless explicitly approved: optimistic locking, ETag/If-Match, authentication and authorization, additional databases, deployment scaffolding, remote registries, and plugin systems. NestJS as a second stack is no longer future-optional work; it is tracked under Release 2, Phase 7. .NET as a third stack is tracked under Release 3, Phase 8, with release closure tracked by milestone 8.21.
 
+**Relationships (Java multi-module, many-to-one) follow-ups.** The capability is delivered ([ADR-127](docs/adr/ADR-127-java-relationship-naming-plan.md) to [ADR-132](docs/adr/ADR-132-relationship-i18n-and-sub-resource.md)); the following items are not scheduled:
+
+- other cardinalities (one-to-one, many-to-many) and relationships in the Java single-module, NestJS and .NET Golden Paths;
+- self-reference and cycles (category hierarchy);
+- SQL reserved-word validation for schema 1.0 models;
+- a per-profile uppercase naming option for tables and columns;
+- generated CI ideas from java-clean-architecture-example: scheduled mutation testing with a Pages report, per-layer `verify`, and Sonar as a reusable workflow;
+- a generalized message catalog (removing the wallet special case);
+- restoring the standard filter, paging and persistence configuration tests for entities with parents (replaced today by `<Entity>HttpRelationshipTests`);
+- exposing the foreign-key filter in the REST filter definition;
+- optimistic locking and ETag for concurrent writers on one child;
+- four pre-existing generator limitations: standard HTTP filter tests fail for an entity with a `unique` string attribute (fixtures share one value); the standard `Api` template hard-codes `format: uuid` for identifier path parameters; entities whose only non-identifier attributes are optional fail the standard null-value tests; relationship targets with an `int32` identifier have infra and unit coverage but no full-reactor smoke.
+
 **The [NestJS Parity Gap Plan](docs/project/NESTJS-PARITY-GAP-PLAN.md) is closed.** Milestones 7.20 through 7.28 are Done and 7.29 (the multi-module variant) was delivered and then withdrawn by [ADR-099](docs/adr/ADR-099-remove-nestjs-multimodule-variant.md), so the NestJS Golden Path is a single profile. Each remaining gap and structural decision has an ADR: repository hygiene, boundary enforcement, environment configuration and CORS, locale negotiation, container packaging, generated continuous integration, ORM persistence, soft delete and restore, and auditing. Deliberately not adopted, and recorded as such rather than forgotten: the reference project's coverage threshold, Stryker and SonarCloud; `eslint-plugin-boundaries`, `dependency-cruiser`, Joi and zod; Prisma and MikroORM. Deferred with a named Java analogue: Testcontainers for the NestJS stack (6.49), generated mutation testing (6.48), and a generated coverage threshold gate (6.51). One limitation carries forward and is stated in [ADR-092](docs/adr/ADR-092-nestjs-orm-persistence-foundation.md): PostgreSQL is the configured runtime for the ORM option but has never been connected to, because no container runtime or database server was available, so every persistence assertion so far ran against SQLite.

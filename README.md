@@ -50,6 +50,7 @@ The Java multi-module Golden Path is the most complete path. It generates a Clea
 - Spring Data JPA, Querydsl, and an in-memory H2 runtime datasource;
 - validation, standard REST errors, English/Portuguese i18n, CORS, OpenAPI, and environment profiles;
 - optional attribute/composite uniqueness and auditing (`createdAt`/`updatedAt`);
+- `many-to-one` relationships (lazy mapping, named foreign keys, parent row locks, restrict delete and a read-only `GET /parents/{id}/children` sub-resource; example: `examples/customer-order-service`);
 - Actuator health checks, Docker/Compose packaging, generated tests, architecture and coverage gates, developer scripts, and CI configuration.
 
 The NestJS Golden Path is the second path. It generates a Clean Architecture TypeScript/NestJS application with a framework-free Core. Its generated runtime includes:
@@ -70,7 +71,7 @@ The [NestJS Parity Gap Plan](docs/project/NESTJS-PARITY-GAP-PLAN.md) is closed, 
 
 The generator platform itself still does not model or generate:
 
-- relationships between entities;
+- relationships other than `many-to-one`, and `many-to-one` outside the Java multi-module profile;
 - authentication, authorization, or security-provider integration;
 - optimistic locking, ETags, or conditional requests;
 - databases other than H2, PostgreSQL, and SQLite, schema migrations, Entity Graphs, MapStruct, or P6Spy;
@@ -206,6 +207,6 @@ docs/                     Product, architecture, target architecture, ADR, and p
 
 - Profiles, template packs, and module selections are resolved locally.
 - Output roots must exist before physical generation.
-- The Application Model remains intentionally small and does not yet express relationships, security, deployment, or advanced operational intent.
+- The Application Model remains intentionally small and expresses `many-to-one` relationships (generated only by `java-spring-clean-multimodule`; every other profile rejects them with `GEN001`) but not security, deployment, or advanced operational intent.
 - Partial module selections can be structural and are not guaranteed to be independently runnable.
 - Current capability status is tracked in [Current State](docs/project/CURRENT-STATE.md); future work is tracked in the [Roadmap](ROADMAP.md).

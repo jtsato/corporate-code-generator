@@ -188,7 +188,7 @@ Relevant decision: [ADR-032](../adr/ADR-032-generated-java-ci-pipeline.md).
 ## Limitations
 
 - Bulk/cascade delete, idempotent delete, optimistic locking, ETags, conditional requests, authentication, authorization, and security-provider integration are future capabilities. Opt-in auditing (`createdAt`/`updatedAt`) is implemented in Java multi-module and .NET as of Release 3.
-- Relationship modeling is not part of the current Application Model baseline.
+- Relationships: `java-spring-clean-multimodule` generates `many-to-one` relationships end to end (lazy unidirectional mapping, named foreign keys, entity graphs, parent row locks, restrict delete and a read-only sub-resource; [ADR-127](../adr/ADR-127-java-relationship-naming-plan.md) to [ADR-132](../adr/ADR-132-relationship-i18n-and-sub-resource.md)). `java-spring-clean`, NestJS, .NET and partial module selections reject relationship models with `GEN001` ([ADR-131](../adr/ADR-131-capability-driven-relationship-guard.md)). Other cardinalities, self-reference and relationships in the other Golden Paths are future work.
 - Advanced persistence options such as additional databases, entity graphs, Testcontainers, MapStruct, and P6Spy require explicit future decisions.
 - Partial module selections may not produce independently runnable applications unless a specific quality gate validates that selection.
 - Exact versions, current artifact counts, and measured dry-run state are intentionally not duplicated here; see [Current State](../project/CURRENT-STATE.md).
