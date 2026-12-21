@@ -40,6 +40,10 @@ Decision D6 of the gap plan approved adopting that separation.
   the generated Golden Path has a single controller per entity, so a single
   interface per entity is the matching shape.
 
+### Identifier path parameter schema (amendment, 2026-12)
+
+The Api used to document every identifier path parameter as `type = "string", format = "uuid"`, and the generated OpenAPI smoke test hard-coded `type == "string"`, so an entity with an `int32` identifier produced a document that disagreed with its Java signature and failed its own smoke test. The schema is now one decision in `rules/JavaOpenApiIdentifierSchemaRule.ts` (uuid: string/uuid; string: string; int32: integer/int32; int64: integer/int64; boolean: boolean; decimal: number; date: string/date; datetime: string/date-time). The Api, the relationship sub-resource controller and the OpenAPI smoke test model read it, and the templates only render the prepared `identifierSchemaAttributes`, `parentIdentifierSchemaAttributes` and `identifierSchemaType`/`identifierSchemaFormat`. Output for uuid identifiers is unchanged, except that the sub-resource of a uuid parent now documents `format = "uuid"`. The path variable name of the controller follows the identifier attribute (`{slug}`), not a fixed `{id}`.
+
 ## Verification that the specification is unchanged
 
 Moving annotations to an interface is only safe if springdoc still reads them.

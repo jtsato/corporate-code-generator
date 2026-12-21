@@ -124,7 +124,7 @@ The full generated Java reactor gate is:
 npm run smoke:maven-reactor:java-multimodule
 ```
 
-It generates the multi-module Golden Path for the wallet, audited wallet, customer-order (relationships), relationship chain and acronym models and runs an unfiltered Maven test command against each generated reactor.
+It generates the multi-module Golden Path for the wallet, audited wallet, customer-order (relationships), relationship chain, acronym and generator-limits models (`tests/fixtures/java-generator-limits-model.yaml`: a unique non-driver attribute, a composite group outside the driver, an all-optional entity, a string identifier named `slug` and an `int32` relationship target) and runs an unfiltered Maven test command against each generated reactor.
 
 ### Relationship smokes
 
