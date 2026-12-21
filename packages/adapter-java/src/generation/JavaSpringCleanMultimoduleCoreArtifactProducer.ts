@@ -4,7 +4,6 @@ import type {
   Entity,
   GenerationArtifactProducer,
   GenerationRequest,
-  PrimitiveType,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 import { validateJavaApplication } from "../validation/JavaModelValidator.js";
