@@ -1,6 +1,6 @@
 # Current State
 
-Verification date: 2026-12-20
+Verification date: 2026-12-21
 Baseline commit: `477d3c5` (`477d3c5080af5bad0ed10d3e093fb3939ca75172`)
 
 The Release 3 audit is committed in `ad44dff`; the safe cleanup merge is committed in `477d3c5`. The worktree was clean at verification.
@@ -910,4 +910,5 @@ Delivered by the relationship milestones M8 (Sonar cleanup), M3a to M3c, M4, M5,
 - Defects found and fixed on the way: audited provider tests (`OffsetDateTime` vs `LocalDateTime`, M3c); stale managed parent under the lock (fixed by `findForWrite`, found by running the race test on H2, M6).
 - Known limitations (ROADMAP): self-reference and cycles; other cardinalities and Golden Paths; the FK filter is not exposed in REST; standard filter/paging/persistence configuration tests are replaced for entities with parents; no optimistic locking; standard HTTP filter tests fail for an entity with a `unique` string attribute; the standard `Api` template hard-codes `format: uuid`; entities with only optional non-identifier attributes fail the standard null-value tests; `int32`-identifier targets lack full-reactor coverage.
 - CI: all four workflows (Continuous Integration, Java Golden Paths, NestJS Golden Path, .NET Golden Path) passed on `0df6044` (2026-12-21). In Java Golden Paths run 50798963807 the Testcontainers smoke ran the relationship case against PostgreSQL ("verifies the generated relationships and their concurrency against PostgreSQL", 67.6 s; the smoke requires the `OrderGatewayProviderIT` and `OrderGatewayProviderConcurrencyIT` Failsafe reports to show tests run with zero skipped, failed or errored), and the HTTP relationship smoke passed for the example and the chain fixture.
-- Sonar: final quality gate and issue count are recorded after the analysis of the last commit of this delivery.
+- Sonar: the analysis of `0df6044` failed the quality gate (new reliability rating 4 from three `sort()` calls without a comparator, plus six maintainability issues); `0bc0c7b` fixed all nine with byte-identical output. The analysis of `0bc0c7b` passes the quality gate with 0 open issues and 0 hotspots to review (new coverage 96.3%, new duplication 0.5%), and all four workflows passed on `0bc0c7b`.
+- Mutation: the full Stryker run (workflow `mutation-testing.yml`, run 50802011595 on `513a599`) was dispatched but not awaited; mutation follow-ups are tracked as separate technical debt. Scoped Stryker runs on the new relationship rules and transformers scored 93-100% during development.
