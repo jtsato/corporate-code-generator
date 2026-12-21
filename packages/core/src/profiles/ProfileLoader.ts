@@ -7,11 +7,11 @@ import type {
 import type {
   Profile,
   ProfileArchitecture,
+  ProfileCapability,
   ProfileTechnology,
   ProfileTemplatePackReference,
 } from "./Profile.js";
 import type { ProfileOption } from "./ProfileOption.js";
-import type { ProfileCapability } from "./Profile.js";
 import {
   ProfileValidationError,
   type ProfileValidationIssue,

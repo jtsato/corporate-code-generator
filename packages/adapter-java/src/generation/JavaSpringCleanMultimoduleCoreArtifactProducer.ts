@@ -40,6 +40,7 @@ import { createJavaEntityTemplateModel } from "../transformers/createJavaEntityT
 import { createJavaRelationshipCoreRestModels } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { planJavaSubResources } from "../rules/JavaRelationshipSubResourcePlan.js";
 import { planJavaRelationshipNames, type JavaRelationshipName } from "../validation/JavaRelationshipNamingPlan.js";
+import { compareText } from "../rules/compareText.js";
 import type { JavaRelationshipCoreRestModel } from "../transformers/createJavaRelationshipCoreRestModels.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
@@ -180,7 +181,7 @@ export class JavaSpringCleanMultimoduleCoreArtifactProducer implements Generatio
             // relationship parameters. A neutral, uniformly-typed placeholder (rather than mixing Attribute
             // objects with Java-expression strings) keeps this array's element type consistent.
             nullArguments: Array.from({ length: entity.attributes.length + (entity.audited === true ? 2 : 0) + entityRelationships.length }, () => null),
-            requiredFieldNames: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name), ...entityRelationships.filter((relationship) => relationship.required).map((relationship) => relationship.property)].sort(),
+            requiredFieldNames: [...entity.attributes.filter((attribute) => attribute.required).map((attribute) => attribute.name), ...entityRelationships.filter((relationship) => relationship.required).map((relationship) => relationship.property)].sort(compareText),
           },
           outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${toJavaTypeName(entity.name)}ValidationTests` },
         }];

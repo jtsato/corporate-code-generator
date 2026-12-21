@@ -242,22 +242,45 @@ export class DotNetModelValidator {
     for (const { entity, index, typeName } of entities) {
       if (typeName === undefined) continue;
       const path = `entities[${index}].${entity.plural === undefined ? "name" : "plural"}`;
-      const plural = entity.plural;
-      if (plural !== undefined && !isValidCSharpName(plural)) {
-        issues.push({ code: "DOTNET021", message: `Invalid plural '${plural}' for C# generation.`, path });
-        continue;
-      }
-      const feature = toFeatureName(entity.name, plural);
-      const route = collectionSegment(feature, feature);
-      const table = feature.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-      if (table.length > 63 || (application.schemaVersion === "1.1" && POSTGRES_RESERVED_TABLE_NAMES.has(table))) issues.push({ code: "DOTNET021", message: `Derived table '${table}' is reserved or exceeds 63 characters.`, path });
-      if (RESERVED_DB_CONTEXT_MEMBERS.has(feature)) issues.push({ code: "DOTNET021", message: `DbSet '${feature}' conflicts with a generated or inherited DbContext member used by generated code.`, path });
-      for (const [scope, value] of [["feature", feature.toLowerCase()], ["route", route], ["table", table]] as const) {
-        const key = `${scope}:${value}`;
-        const previous = derived.get(key);
-        if (previous !== undefined && previous.toLowerCase() !== entity.name.toLowerCase()) issues.push({ code: "DOTNET022", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path });
-        else derived.set(key, entity.name);
-      }
+      const names = this.deriveEntityNames(application, entity, path, issues);
+      if (names !== undefined) this.recordDerivedNames(entity.name, names, path, derived, issues);
+    }
+  }
+
+  /** Derives the feature, route and table names of an entity, reporting invalid or reserved ones. */
+  private deriveEntityNames(
+    application: ApplicationModel,
+    entity: EntityNames["entity"],
+    path: string,
+    issues: DotNetModelValidationIssue[],
+  ): readonly (readonly ["feature" | "route" | "table", string])[] | undefined {
+    const plural = entity.plural;
+    if (plural !== undefined && !isValidCSharpName(plural)) {
+      issues.push({ code: "DOTNET021", message: `Invalid plural '${plural}' for C# generation.`, path });
+      return undefined;
+    }
+    const feature = toFeatureName(entity.name, plural);
+    const route = collectionSegment(feature, feature);
+    const table = feature.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+    const reservedTable = application.schemaVersion === "1.1" && POSTGRES_RESERVED_TABLE_NAMES.has(table);
+    if (table.length > 63 || reservedTable) issues.push({ code: "DOTNET021", message: `Derived table '${table}' is reserved or exceeds 63 characters.`, path });
+    if (RESERVED_DB_CONTEXT_MEMBERS.has(feature)) issues.push({ code: "DOTNET021", message: `DbSet '${feature}' conflicts with a generated or inherited DbContext member used by generated code.`, path });
+    return [["feature", feature.toLowerCase()], ["route", route], ["table", table]];
+  }
+
+  /** Reports a derived name already claimed by a different entity, otherwise claims it. */
+  private recordDerivedNames(
+    entityName: string,
+    names: readonly (readonly ["feature" | "route" | "table", string])[],
+    path: string,
+    derived: Map<string, string>,
+    issues: DotNetModelValidationIssue[],
+  ): void {
+    for (const [scope, value] of names) {
+      const key = `${scope}:${value}`;
+      const previous = derived.get(key);
+      if (previous !== undefined && previous.toLowerCase() !== entityName.toLowerCase()) issues.push({ code: "DOTNET022", message: `Derived ${scope} '${value}' conflicts with entity '${previous}'.`, path });
+      else derived.set(key, entityName);
     }
   }
 

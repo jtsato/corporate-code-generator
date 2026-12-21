@@ -27,7 +27,7 @@ export function planJavaRelationshipLockOrder<T extends JavaLockableRelationship
   for (const relationship of relationships) {
     byTable.set(relationship.targetTable, [...(byTable.get(relationship.targetTable) ?? []), relationship]);
   }
-  return [...byTable.keys()].sort().map((targetTable) => {
+  return [...byTable.keys()].sort(compareText).map((targetTable) => {
     const grouped = [...byTable.get(targetTable)!].sort((left, right) => compareText(left.property, right.property));
     return { targetTable, relationships: grouped, strategy: grouped.length > 1 ? "ordered-batch" : "single" } as const;
   });

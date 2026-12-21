@@ -20,7 +20,6 @@ import { createJavaRelationshipPersistenceModels } from "../transformers/createJ
 import { createJavaRelationshipConcurrencyTestModel, createJavaRelationshipIntegrationTestModel, createJavaRelationshipProviderTestModel } from "../transformers/createJavaRelationshipProviderTestModel.js";
 import { createJavaRelationshipProviderModel } from "../transformers/createJavaRelationshipProviderModel.js";
 import { createJavaRelationshipRepositoryMethods } from "../transformers/createJavaRelationshipRepositoryMethods.js";
-import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
 import { createJavaPersistenceIntegrationTestModel } from "../transformers/createJavaPersistenceIntegrationTestModel.js";
 import { createJavaPersistenceProviderTestModel } from "../transformers/createJavaPersistenceProviderTestModel.js";
 import {
@@ -87,7 +86,6 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
     const typeResolver = new JavaTypeResolver();
     const fixtureResolver = new JavaTestFixtureValueResolver();
     const relationshipModels = createJavaRelationshipPersistenceModels(request.application);
-    const relationshipNames = planJavaRelationshipNames(request.application).relationships;
     const entityArtifacts = request.application.entities.flatMap((entity, entityIndex) => {
       const relationshipModel = relationshipModels[entityIndex]!;
       const domainName = toJavaPackageSegment(entity.name);
@@ -113,14 +111,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
           ...(attribute.unique === true ? { unique: true } : {}),
         };
       });
-      for (const parent of relationshipModel.parents) {
-        persistenceImports.add("jakarta.persistence.FetchType");
-        persistenceImports.add("jakarta.persistence.ForeignKey");
-        persistenceImports.add("jakarta.persistence.JoinColumn");
-        persistenceImports.add("jakarta.persistence.ManyToOne");
-        persistenceImports.add(`${namespace}.infra.database.domains.${parent.targetPackageSegment}.entity.${parent.targetEntityType}`);
-      }
-      if (entity.audited === true) persistenceImports.add("java.time.LocalDateTime");
+      addRelationshipAndAuditImports(persistenceImports, namespace, relationshipModel.parents, entity.audited === true);
       const auditedFields = entity.audited === true
         ? [
             { name: "createdAt", type: "LocalDateTime", columnName: "created_at", nullable: false, identifier: false },
@@ -459,4 +450,21 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
       { templateId: "infra-database-test-application", model: { packageName: namespace, className: "PersistenceTestApplication" }, outputVariables: { ...pagingVariables, className: "PersistenceTestApplication" } },
     ];
   }
+}
+
+/** Imports of the persistence entity that depend on its parent associations and auditing. */
+function addRelationshipAndAuditImports(
+  imports: JavaImportCollector,
+  namespace: string,
+  parents: readonly { readonly targetPackageSegment: string; readonly targetEntityType: string; }[],
+  audited: boolean,
+): void {
+  for (const parent of parents) {
+    imports.add("jakarta.persistence.FetchType");
+    imports.add("jakarta.persistence.ForeignKey");
+    imports.add("jakarta.persistence.JoinColumn");
+    imports.add("jakarta.persistence.ManyToOne");
+    imports.add(`${namespace}.infra.database.domains.${parent.targetPackageSegment}.entity.${parent.targetEntityType}`);
+  }
+  if (audited) imports.add("java.time.LocalDateTime");
 }

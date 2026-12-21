@@ -1,3 +1,5 @@
+import { compareText } from "./compareText.js";
+
 /** Spring Data read methods that materialise an entity for mapping to its domain object. */
 export const JAVA_RELATIONSHIP_FETCH_READ_METHODS = ["findById", "findAll(Predicate)", "findAll(Predicate, Pageable)"] as const;
 
@@ -12,6 +14,6 @@ export interface JavaRelationshipFetchPlan {
  * parents must fetch them in the same query; lazy loading stays the mapping default.
  */
 export function planJavaRelationshipFetch(parentProperties: readonly string[]): JavaRelationshipFetchPlan {
-  const paths = [...new Set(parentProperties)].sort();
+  const paths = [...new Set(parentProperties)].sort(compareText);
   return { entityGraphAttributePaths: paths, readMethods: paths.length === 0 ? [] : JAVA_RELATIONSHIP_FETCH_READ_METHODS };
 }

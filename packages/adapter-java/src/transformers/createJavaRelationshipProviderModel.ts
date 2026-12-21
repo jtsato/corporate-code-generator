@@ -64,7 +64,8 @@ function lockStatements(context: ProviderContext, idSource: (parent: JavaRelatio
         ? `lock${parent.targetType}(${idLocal(parent)})`
         : `find${parent.targetType}(${listLocal(group)}, ${idLocal(parent)})`;
       const expression = active ? `requireActive(${resolved})` : resolved;
-      statements.push(`${parent.targetEntityType} ${parentLocal(parent)} = ${parent.nullable ? `${idLocal(parent)} == null ? null : ${expression}` : expression};`);
+      const value = parent.nullable ? idLocal(parent) + " == null ? null : " + expression : expression;
+      statements.push(`${parent.targetEntityType} ${parentLocal(parent)} = ${value};`);
     }
   }
   return statements;
