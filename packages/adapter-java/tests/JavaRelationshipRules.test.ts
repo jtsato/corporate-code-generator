@@ -140,7 +140,7 @@ describe("relationship persistence models", () => {
       property: "warehouse", commandProperty: "warehouseId", column: "warehouse_id", foreignKey: "fk_orders_warehouse_id", nullable: false,
       mapping: { annotation: "ManyToOne", fetch: "LAZY", optional: false, cascade: [] },
       targetEntityName: "Warehouse", targetType: "Warehouse", targetEntityType: "WarehouseEntity", targetPackageSegment: "warehouse", targetTable: "warehouses",
-      targetRepositoryType: "WarehouseRepository", identifierType: "UUID", identifierName: "id", identifierImport: "java.util.UUID",
+      targetRepositoryType: "WarehouseRepository", identifierType: "UUID", identifierPrimitiveType: "uuid", identifierName: "id", identifierImport: "java.util.UUID",
     });
     const sku: Entity = { name: "Sku", attributes: [{ name: "code", type: "int32", identifier: true, required: true }] };
     const line: Entity = { name: "Line", attributes: [id], relationships: [relation("sku", sku, true)] };
@@ -166,7 +166,7 @@ describe("relationship persistence models", () => {
   it("describes a delete guard completely and batches a parent when any child repeats a relationship", () => {
     expect(customerModel!.deleteGuards[0]).toEqual({
       childEntityName: "Order", childType: "Order", childPackageSegment: "order", childRepositoryType: "OrderRepository", property: "billingCustomer",
-      existsMethodName: "existsActiveByBillingCustomerId", query: "select count(child) > 0 from OrderEntity child where child.billingCustomer.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
+      existsMethodName: "existsActiveByBillingCustomerId", parentIdentifierType: "UUID", parentIdentifierImport: "java.util.UUID", query: "select count(child) > 0 from OrderEntity child where child.billingCustomer.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
       messageKey: "customer.has-orders", messageDefault: "Customer has active orders.",
     });
     const invoice: Entity = { name: "Invoice", attributes: [id], relationships: [relation("customer", customer, true)] };
@@ -174,6 +174,15 @@ describe("relationship persistence models", () => {
     expect(mixed[2]!.parentLockQueries.map((query) => query.methodName)).toEqual(["findByIdForUpdate", "findAllByIdForUpdate"]);
     const single = createJavaRelationshipPersistenceModels(application([invoice, customer]));
     expect(single[1]!.parentLockQueries.map((query) => query.methodName)).toEqual(["findByIdForUpdate"]);
+  });
+  it("fetches the whole chain of parents of parents", () => {
+    const region: Entity = { name: "Region", attributes: [id] };
+    const home: Entity = { name: "Home", attributes: [id], relationships: [relation("region", region, true)] };
+    const visit: Entity = { name: "Visit", attributes: [id], relationships: [relation("home", home, true), relation("region", region, false)] };
+    const chain = createJavaRelationshipPersistenceModels(application([visit, home, region]));
+    expect(chain[0]!.fetch.entityGraphAttributePaths).toEqual(["home", "home.region", "region"]);
+    expect(chain[1]!.fetch.entityGraphAttributePaths).toEqual(["region"]);
+    expect(chain[2]!.fetch.entityGraphAttributePaths).toEqual([]);
   });
   it("declares the lock queries a parent needs, batching only for repeated relationships", () => {
     expect(customerModel!.parentLockQueries).toEqual([

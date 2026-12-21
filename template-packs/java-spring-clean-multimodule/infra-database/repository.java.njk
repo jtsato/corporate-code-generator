@@ -3,4 +3,10 @@ package {{ packageName }};
 {% for import in imports %}import {{ import }};
 {% endfor %}
 public interface {{ interfaceName }} extends {{ baseRepositoryType }}<{{ entityType }}, {{ identifierType }}>{% for additionalInterface in additionalInterfaces %}, {{ additionalInterface }}{% endfor %} {
-}
+{% for method in methods %}
+{% if method.override %}    @Override
+{% endif %}{% if method.entityGraphAttributePaths %}    @EntityGraph(attributePaths = { {% for path in method.entityGraphAttributePaths %}"{{ path }}"{% if not loop.last %}, {% endif %}{% endfor %} })
+{% endif %}{% if method.lockMode %}    @Lock(LockModeType.{{ method.lockMode }})
+{% endif %}{% if method.query %}    @Query("{{ method.query }}")
+{% endif %}    {{ method.returnType }} {{ method.name }}({% for parameter in method.parameters %}{% if parameter.queryParameter %}@Param("{{ parameter.queryParameter }}") {% endif %}{{ parameter.type }} {{ parameter.name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}}

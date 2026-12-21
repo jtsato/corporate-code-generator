@@ -1,3 +1,4 @@
+import type { PrimitiveType } from "@corporate-code-generator/core";
 import type { JavaAssociationMapping } from "../rules/JavaAssociationMappingRule.js";
 import type { JavaRelationshipFetchPlan } from "../rules/JavaRelationshipFetchPlanRule.js";
 
@@ -16,6 +17,7 @@ export interface JavaRelationshipParentModel {
   readonly targetTable: string;
   readonly targetRepositoryType: string;
   readonly identifierType: string;
+  readonly identifierPrimitiveType: PrimitiveType;
   readonly identifierName: string;
   readonly identifierImport?: string;
 }
@@ -44,6 +46,8 @@ export interface JavaDeleteGuardModel {
   readonly childRepositoryType: string;
   readonly property: string;
   readonly existsMethodName: string;
+  readonly parentIdentifierType: string;
+  readonly parentIdentifierImport?: string;
   readonly query: string;
   readonly messageKey: string;
   readonly messageDefault: string;
@@ -64,4 +68,104 @@ export interface JavaEntityRelationshipPersistenceModel {
   /** Locking queries to declare on this entity's repository (it is the parent of an inbound relationship). */
   readonly parentLockQueries: readonly JavaParentLockQueryModel[];
   readonly deleteGuards: readonly JavaDeleteGuardModel[];
+}
+
+/** Java statements of one write operation of a relationship-bearing provider. */
+export interface JavaRelationshipOperationTemplateModel {
+  readonly statements: readonly string[];
+  readonly entityArguments: readonly string[];
+}
+
+export interface JavaRelationshipCommandModeTemplateModel {
+  readonly createCommandType: string;
+  readonly updateCommandType: string;
+  readonly patchCommandType: string;
+  /** Arguments of the command built from a domain object by the plain create/update methods. */
+  readonly commandFromDomainArguments: readonly string[];
+  readonly create: JavaRelationshipOperationTemplateModel;
+  readonly update: JavaRelationshipOperationTemplateModel;
+  readonly patch: JavaRelationshipOperationTemplateModel;
+  /** Statements run on restore, after the child is read, to lock and check its parents. */
+  readonly restoreStatements: readonly string[];
+}
+
+export interface JavaRelationshipDeleteGuardTemplateModel {
+  readonly repositoryFieldName: string;
+  readonly existsMethodName: string;
+  readonly messageKey: string;
+  readonly messageDefault: string;
+}
+
+export interface JavaRelationshipProviderTemplateModel {
+  /** Collaborators added to the constructor after the entity repository. */
+  readonly dependencies: readonly { readonly type: string; readonly fieldName: string }[];
+  /** Present when the entity owns parents. */
+  readonly commandMode?: JavaRelationshipCommandModeTemplateModel;
+  readonly lockMethodName?: string;
+  readonly deleteGuards: readonly JavaRelationshipDeleteGuardTemplateModel[];
+  /** Private helper methods, one block of Java lines each. */
+  readonly helpers: readonly (readonly string[])[];
+}
+
+export interface JavaRelationshipTestConstantModel {
+  readonly type: string;
+  readonly name: string;
+  readonly javaExpression: string;
+}
+
+export interface JavaRelationshipSqlRowModel {
+  readonly tableName: string;
+  readonly columns: readonly { readonly columnName: string; readonly sqlLiteral: string }[];
+}
+
+/** Test view of one relationship: the parent rows it can point at and the commands that exercise it. */
+export interface JavaRelationshipProviderTestRelationshipModel {
+  readonly property: string;
+  readonly suffix: string;
+  readonly accessorName: string;
+  readonly parentIdentifierAccessorName: string;
+  readonly optional: boolean;
+  readonly targetProviderType: string;
+  readonly targetProviderFieldName: string;
+  readonly targetType: string;
+  readonly targetDomainName: string;
+  readonly filterField: string;
+  readonly activeParentConstant: string;
+  readonly spareParentConstant: string;
+  readonly createWithMissingParentArguments: readonly string[];
+  readonly createWithDeletedParentArguments: readonly string[];
+  readonly createWithoutParentArguments?: readonly string[];
+  readonly patchParentArguments: readonly string[];
+  readonly patchRemoveParentArguments?: readonly string[];
+  readonly deletedParentMessageKey: string;
+}
+
+export interface JavaRelationshipProviderTestTemplateModel {
+  readonly packageName: string;
+  readonly imports: readonly string[];
+  readonly className: string;
+  readonly providerType: string;
+  readonly providerFieldName: string;
+  readonly repositoryType: string;
+  readonly repositoryFieldName: string;
+  readonly entityType: string;
+  readonly domainVariableName: string;
+  readonly identifierAccessorName: string;
+  readonly constants: readonly JavaRelationshipTestConstantModel[];
+  readonly importedTypes: readonly string[];
+  readonly targetProviders: readonly { readonly type: string; readonly fieldName: string }[];
+  readonly sqlRows: readonly JavaRelationshipSqlRowModel[];
+  readonly seededIdentifierConstantName: string;
+  readonly createdIdentifierConstantName: string;
+  readonly createCommandType: string;
+  readonly updateCommandType: string;
+  readonly patchCommandType: string;
+  readonly createArguments: readonly string[];
+  readonly updateArguments: readonly string[];
+  readonly patchKeepArguments?: readonly string[];
+  readonly keptAttribute?: { readonly accessorName: string; readonly expectedConstantName: string };
+  readonly updatedAttribute?: { readonly accessorName: string; readonly expectedConstantName: string };
+  readonly relationships: readonly JavaRelationshipProviderTestRelationshipModel[];
+  readonly tableName: string;
+  readonly auditedTimeProvider: boolean;
 }

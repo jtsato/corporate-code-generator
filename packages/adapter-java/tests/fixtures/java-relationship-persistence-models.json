@@ -1,0 +1,1369 @@
+{
+  "provider:Order": {
+    "model": {
+      "dependencies": [
+        {
+          "type": "CustomerRepository",
+          "fieldName": "customerRepository"
+        },
+        {
+          "type": "WarehouseRepository",
+          "fieldName": "warehouseRepository"
+        },
+        {
+          "type": "GetLocalDateTime",
+          "fieldName": "getLocalDateTime"
+        }
+      ],
+      "commandMode": {
+        "createCommandType": "CreateOrderCommand",
+        "updateCommandType": "UpdateOrderCommand",
+        "patchCommandType": "PatchOrderCommand",
+        "commandFromDomainArguments": [
+          "order.getId()",
+          "order.getTotal()",
+          "order.getCustomer().getId()",
+          "(order.getReferrer() == null ? null : order.getReferrer().getId())",
+          "order.getWarehouse().getId()"
+        ],
+        "create": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "UUID customerId = command.customerId();",
+            "UUID referrerId = command.referrerId();",
+            "Integer warehouseId = command.warehouseId();",
+            "List<CustomerEntity> customerParents = lockAllCustomer(presentIds(customerId, referrerId));",
+            "CustomerEntity customerParent = requireActive(findCustomer(customerParents, customerId));",
+            "CustomerEntity referrerParent = referrerId == null ? null : requireActive(findCustomer(customerParents, referrerId));",
+            "WarehouseEntity warehouseParent = requireActive(lockWarehouse(warehouseId));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.total()",
+            "now",
+            "now",
+            "customerParent",
+            "referrerParent",
+            "warehouseParent"
+          ]
+        },
+        "update": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "UUID customerId = command.customerId();",
+            "UUID referrerId = command.referrerId();",
+            "Integer warehouseId = command.warehouseId();",
+            "List<CustomerEntity> customerParents = lockAllCustomer(presentIds(customerId, referrerId));",
+            "CustomerEntity customerParent = requireActive(findCustomer(customerParents, customerId));",
+            "CustomerEntity referrerParent = referrerId == null ? null : requireActive(findCustomer(customerParents, referrerId));",
+            "WarehouseEntity warehouseParent = requireActive(lockWarehouse(warehouseId));",
+            "OrderEntity existing = orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.total()",
+            "existing.getCreatedAt()",
+            "now",
+            "customerParent",
+            "referrerParent",
+            "warehouseParent"
+          ]
+        },
+        "patch": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "OrderEntity current = orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));",
+            "UUID customerId = command.customerIdProvided() ? command.customerId() : current.getCustomer().getId();",
+            "UUID referrerId = command.referrerIdProvided() ? command.referrerId() : (current.getReferrer() == null ? null : current.getReferrer().getId());",
+            "Integer warehouseId = command.warehouseIdProvided() ? command.warehouseId() : current.getWarehouse().getId();",
+            "List<CustomerEntity> customerParents = lockAllCustomer(presentIds(customerId, referrerId));",
+            "CustomerEntity customerParent = requireActive(findCustomer(customerParents, customerId));",
+            "CustomerEntity referrerParent = referrerId == null ? null : requireActive(findCustomer(customerParents, referrerId));",
+            "WarehouseEntity warehouseParent = requireActive(lockWarehouse(warehouseId));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.totalProvided() ? command.total() : current.getTotal()",
+            "current.getCreatedAt()",
+            "now",
+            "customerParent",
+            "referrerParent",
+            "warehouseParent"
+          ]
+        },
+        "restoreStatements": [
+          "UUID customerId = entity.getCustomer().getId();",
+          "UUID referrerId = (entity.getReferrer() == null ? null : entity.getReferrer().getId());",
+          "Integer warehouseId = entity.getWarehouse().getId();",
+          "List<CustomerEntity> customerParents = lockAllCustomer(presentIds(customerId, referrerId));",
+          "CustomerEntity customerParent = findCustomer(customerParents, customerId);",
+          "CustomerEntity referrerParent = referrerId == null ? null : findCustomer(customerParents, referrerId);",
+          "WarehouseEntity warehouseParent = lockWarehouse(warehouseId);",
+          "if (!customerParent.isActive()) { throw new ConflictException(\"order.customer-deleted\", \"Order cannot be restored because its customer is deleted.\"); }",
+          "if (referrerParent != null && !referrerParent.isActive()) { throw new ConflictException(\"order.referrer-deleted\", \"Order cannot be restored because its referrer is deleted.\"); }",
+          "if (!warehouseParent.isActive()) { throw new ConflictException(\"order.warehouse-deleted\", \"Order cannot be restored because its warehouse is deleted.\"); }"
+        ]
+      },
+      "deleteGuards": [],
+      "helpers": [
+        [
+          "private List<CustomerEntity> lockAllCustomer(Collection<UUID> ids) {",
+          "    return customerRepository.findAllByIdForUpdate(new TreeSet<>(ids));",
+          "}"
+        ],
+        [
+          "private CustomerEntity findCustomer(List<CustomerEntity> locked, UUID id) {",
+          "    return locked.stream().filter(candidate -> candidate.getId().equals(id)).findFirst().orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));",
+          "}"
+        ],
+        [
+          "private static CustomerEntity requireActive(CustomerEntity entity) {",
+          "    if (!entity.isActive()) {",
+          "        throw new NotFoundException(\"customer.not-found\", \"Customer was not found.\");",
+          "    }",
+          "    return entity;",
+          "}"
+        ],
+        [
+          "private WarehouseEntity lockWarehouse(Integer id) {",
+          "    return warehouseRepository.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException(\"warehouse.not-found\", \"Warehouse was not found.\"));",
+          "}"
+        ],
+        [
+          "private static WarehouseEntity requireActive(WarehouseEntity entity) {",
+          "    if (!entity.isActive()) {",
+          "        throw new NotFoundException(\"warehouse.not-found\", \"Warehouse was not found.\");",
+          "    }",
+          "    return entity;",
+          "}"
+        ],
+        [
+          "private static List<UUID> presentIds(UUID... ids) {",
+          "    return Arrays.stream(ids).filter(Objects::nonNull).toList();",
+          "}"
+        ]
+      ]
+    },
+    "imports": [
+      "io.example.core.common.time.GetLocalDateTime",
+      "io.example.core.domains.order.usecase.create.CreateOrderCommand",
+      "io.example.core.domains.order.usecase.patch.PatchOrderCommand",
+      "io.example.core.domains.order.usecase.update.UpdateOrderCommand",
+      "io.example.infra.database.domains.customer.entity.CustomerEntity",
+      "io.example.infra.database.domains.customer.repository.CustomerRepository",
+      "io.example.infra.database.domains.warehouse.entity.WarehouseEntity",
+      "io.example.infra.database.domains.warehouse.repository.WarehouseRepository",
+      "java.time.LocalDateTime",
+      "java.util.Arrays",
+      "java.util.Collection",
+      "java.util.TreeSet",
+      "java.util.UUID"
+    ]
+  },
+  "repo:Order": {
+    "methods": [
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "customer",
+          "customer.region",
+          "referrer",
+          "referrer.region",
+          "warehouse"
+        ],
+        "returnType": "Optional<OrderEntity>",
+        "name": "findById",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id"
+          }
+        ]
+      },
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "customer",
+          "customer.region",
+          "referrer",
+          "referrer.region",
+          "warehouse"
+        ],
+        "returnType": "List<OrderEntity>",
+        "name": "findAll",
+        "parameters": [
+          {
+            "type": "Predicate",
+            "name": "predicate"
+          }
+        ]
+      },
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "customer",
+          "customer.region",
+          "referrer",
+          "referrer.region",
+          "warehouse"
+        ],
+        "returnType": "Page<OrderEntity>",
+        "name": "findAll",
+        "parameters": [
+          {
+            "type": "Predicate",
+            "name": "predicate"
+          },
+          {
+            "type": "Pageable",
+            "name": "pageable"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select count(child) > 0 from OrderEntity child where child.customer.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
+        "returnType": "boolean",
+        "name": "existsActiveByCustomerId",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "parentId",
+            "queryParameter": "parentId"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select count(child) > 0 from OrderEntity child where child.referrer.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
+        "returnType": "boolean",
+        "name": "existsActiveByReferrerId",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "parentId",
+            "queryParameter": "parentId"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select count(child) > 0 from OrderEntity child where child.warehouse.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
+        "returnType": "boolean",
+        "name": "existsActiveByWarehouseId",
+        "parameters": [
+          {
+            "type": "Integer",
+            "name": "parentId",
+            "queryParameter": "parentId"
+          }
+        ]
+      }
+    ],
+    "imports": [
+      "com.querydsl.core.types.Predicate",
+      "java.util.List",
+      "java.util.Optional",
+      "java.util.UUID",
+      "org.springframework.data.domain.Page",
+      "org.springframework.data.domain.Pageable",
+      "org.springframework.data.jpa.repository.EntityGraph",
+      "org.springframework.data.jpa.repository.Query",
+      "org.springframework.data.repository.query.Param"
+    ]
+  },
+  "test:Order": {
+    "packageName": "io.example.infra.database.domains.order",
+    "imports": [
+      "io.example.core.common.exception.ConflictException",
+      "io.example.core.common.exception.NotFoundException",
+      "io.example.core.common.filter.FilterCondition",
+      "io.example.core.common.filter.FilterExpression",
+      "io.example.core.common.filter.FilterGroup",
+      "io.example.core.common.filter.FilterOperator",
+      "io.example.core.common.paging.PageRequest",
+      "io.example.core.common.paging.PageResult",
+      "io.example.core.common.time.GetLocalDateTimeImpl",
+      "io.example.core.domains.order.model.Order",
+      "io.example.core.domains.order.usecase.create.CreateOrderCommand",
+      "io.example.core.domains.order.usecase.patch.PatchOrderCommand",
+      "io.example.core.domains.order.usecase.update.UpdateOrderCommand",
+      "io.example.infra.database.domains.customer.CustomerGatewayProvider",
+      "io.example.infra.database.domains.order.repository.OrderRepository",
+      "io.example.infra.database.domains.warehouse.WarehouseGatewayProvider",
+      "java.math.BigDecimal",
+      "java.util.List",
+      "java.util.UUID",
+      "org.junit.jupiter.api.Test",
+      "org.springframework.beans.factory.annotation.Autowired",
+      "org.springframework.context.annotation.Import",
+      "org.springframework.test.context.jdbc.Sql"
+    ],
+    "className": "OrderGatewayProviderTests",
+    "providerType": "OrderGatewayProvider",
+    "providerFieldName": "orderGatewayProvider",
+    "repositoryType": "OrderRepository",
+    "repositoryFieldName": "orderRepository",
+    "entityType": "Order",
+    "domainVariableName": "order",
+    "identifierAccessorName": "getId",
+    "constants": [
+      {
+        "type": "UUID",
+        "name": "SEEDED_ORDER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111111\")"
+      },
+      {
+        "type": "BigDecimal",
+        "name": "SEEDED_ORDER_TOTAL",
+        "javaExpression": "new BigDecimal(\"123.45\")"
+      },
+      {
+        "type": "UUID",
+        "name": "CREATED_ORDER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111121\")"
+      },
+      {
+        "type": "BigDecimal",
+        "name": "CREATED_ORDER_TOTAL",
+        "javaExpression": "new BigDecimal(\"133.45\")"
+      },
+      {
+        "type": "UUID",
+        "name": "UPDATED_ORDER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111131\")"
+      },
+      {
+        "type": "BigDecimal",
+        "name": "UPDATED_ORDER_TOTAL",
+        "javaExpression": "new BigDecimal(\"143.45\")"
+      },
+      {
+        "type": "UUID",
+        "name": "ACTIVE_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111171\")"
+      },
+      {
+        "type": "UUID",
+        "name": "SPARE_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111176\")"
+      },
+      {
+        "type": "UUID",
+        "name": "DELETED_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111181\")"
+      },
+      {
+        "type": "UUID",
+        "name": "UNKNOWN_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111186\")"
+      },
+      {
+        "type": "Integer",
+        "name": "ACTIVE_WAREHOUSE_ID",
+        "javaExpression": "122"
+      },
+      {
+        "type": "Integer",
+        "name": "SPARE_WAREHOUSE_ID",
+        "javaExpression": "127"
+      },
+      {
+        "type": "Integer",
+        "name": "DELETED_WAREHOUSE_ID",
+        "javaExpression": "132"
+      },
+      {
+        "type": "Integer",
+        "name": "UNKNOWN_WAREHOUSE_ID",
+        "javaExpression": "137"
+      }
+    ],
+    "importedTypes": [],
+    "targetProviders": [
+      {
+        "type": "CustomerGatewayProvider",
+        "fieldName": "customerGatewayProvider"
+      },
+      {
+        "type": "WarehouseGatewayProvider",
+        "fieldName": "warehouseGatewayProvider"
+      }
+    ],
+    "sqlRows": [
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-41'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111156'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-46'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111161'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-51'"
+          },
+          {
+            "columnName": "deleted_at",
+            "sqlLiteral": "'2026-01-15 10:30:00+00:00'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111161'"
+          }
+        ]
+      },
+      {
+        "tableName": "customers",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111171'"
+          },
+          {
+            "columnName": "name",
+            "sqlLiteral": "'sample-61'"
+          },
+          {
+            "columnName": "created_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "updated_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "region_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "customers",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111176'"
+          },
+          {
+            "columnName": "name",
+            "sqlLiteral": "'sample-66'"
+          },
+          {
+            "columnName": "created_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "updated_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "region_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "customers",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111181'"
+          },
+          {
+            "columnName": "name",
+            "sqlLiteral": "'sample-71'"
+          },
+          {
+            "columnName": "created_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "updated_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "region_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "deleted_at",
+            "sqlLiteral": "'2026-01-15 10:30:00+00:00'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111181'"
+          }
+        ]
+      },
+      {
+        "tableName": "warehouses",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "122"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "warehouses",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "127"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "warehouses",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "132"
+          },
+          {
+            "columnName": "deleted_at",
+            "sqlLiteral": "'2026-01-15 10:30:00+00:00'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'132'"
+          }
+        ]
+      },
+      {
+        "tableName": "orders",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111111'"
+          },
+          {
+            "columnName": "total",
+            "sqlLiteral": "123.45"
+          },
+          {
+            "columnName": "created_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "updated_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "customer_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111171'"
+          },
+          {
+            "columnName": "referrer_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111171'"
+          },
+          {
+            "columnName": "warehouse_id",
+            "sqlLiteral": "122"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      }
+    ],
+    "seededIdentifierConstantName": "SEEDED_ORDER_ID",
+    "createdIdentifierConstantName": "CREATED_ORDER_ID",
+    "createCommandType": "CreateOrderCommand",
+    "updateCommandType": "UpdateOrderCommand",
+    "patchCommandType": "PatchOrderCommand",
+    "createArguments": [
+      "CREATED_ORDER_ID",
+      "CREATED_ORDER_TOTAL",
+      "ACTIVE_CUSTOMER_ID",
+      "ACTIVE_CUSTOMER_ID",
+      "ACTIVE_WAREHOUSE_ID"
+    ],
+    "updateArguments": [
+      "SEEDED_ORDER_ID",
+      "UPDATED_ORDER_TOTAL",
+      "SPARE_CUSTOMER_ID",
+      "SPARE_CUSTOMER_ID",
+      "SPARE_WAREHOUSE_ID"
+    ],
+    "patchKeepArguments": [
+      "SEEDED_ORDER_ID",
+      "UPDATED_ORDER_TOTAL",
+      "true",
+      "null",
+      "false",
+      "null",
+      "false",
+      "null",
+      "false"
+    ],
+    "keptAttribute": {
+      "accessorName": "getTotal",
+      "expectedConstantName": "UPDATED_ORDER_TOTAL"
+    },
+    "updatedAttribute": {
+      "accessorName": "getTotal",
+      "expectedConstantName": "UPDATED_ORDER_TOTAL"
+    },
+    "relationships": [
+      {
+        "property": "customer",
+        "suffix": "Customer",
+        "accessorName": "getCustomer",
+        "parentIdentifierAccessorName": "getId",
+        "optional": false,
+        "targetProviderType": "CustomerGatewayProvider",
+        "targetProviderFieldName": "customerGatewayProvider",
+        "targetType": "Customer",
+        "targetDomainName": "customer",
+        "filterField": "customerId",
+        "activeParentConstant": "ACTIVE_CUSTOMER_ID",
+        "spareParentConstant": "SPARE_CUSTOMER_ID",
+        "createWithMissingParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "UNKNOWN_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "createWithDeletedParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "DELETED_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "patchParentArguments": [
+          "SEEDED_ORDER_ID",
+          "null",
+          "false",
+          "SPARE_CUSTOMER_ID",
+          "true",
+          "null",
+          "false",
+          "null",
+          "false"
+        ],
+        "deletedParentMessageKey": "order.customer-deleted"
+      },
+      {
+        "property": "referrer",
+        "suffix": "Referrer",
+        "accessorName": "getReferrer",
+        "parentIdentifierAccessorName": "getId",
+        "optional": true,
+        "targetProviderType": "CustomerGatewayProvider",
+        "targetProviderFieldName": "customerGatewayProvider",
+        "targetType": "Customer",
+        "targetDomainName": "customer",
+        "filterField": "referrerId",
+        "activeParentConstant": "ACTIVE_CUSTOMER_ID",
+        "spareParentConstant": "SPARE_CUSTOMER_ID",
+        "createWithMissingParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "UNKNOWN_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "createWithDeletedParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "DELETED_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "createWithoutParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "null",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "patchParentArguments": [
+          "SEEDED_ORDER_ID",
+          "null",
+          "false",
+          "null",
+          "false",
+          "SPARE_CUSTOMER_ID",
+          "true",
+          "null",
+          "false"
+        ],
+        "patchRemoveParentArguments": [
+          "SEEDED_ORDER_ID",
+          "null",
+          "false",
+          "null",
+          "false",
+          "null",
+          "true",
+          "null",
+          "false"
+        ],
+        "deletedParentMessageKey": "order.referrer-deleted"
+      },
+      {
+        "property": "warehouse",
+        "suffix": "Warehouse",
+        "accessorName": "getWarehouse",
+        "parentIdentifierAccessorName": "getId",
+        "optional": false,
+        "targetProviderType": "WarehouseGatewayProvider",
+        "targetProviderFieldName": "warehouseGatewayProvider",
+        "targetType": "Warehouse",
+        "targetDomainName": "warehouse",
+        "filterField": "warehouseId",
+        "activeParentConstant": "ACTIVE_WAREHOUSE_ID",
+        "spareParentConstant": "SPARE_WAREHOUSE_ID",
+        "createWithMissingParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "UNKNOWN_WAREHOUSE_ID"
+        ],
+        "createWithDeletedParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "DELETED_WAREHOUSE_ID"
+        ],
+        "patchParentArguments": [
+          "SEEDED_ORDER_ID",
+          "null",
+          "false",
+          "null",
+          "false",
+          "null",
+          "false",
+          "SPARE_WAREHOUSE_ID",
+          "true"
+        ],
+        "deletedParentMessageKey": "order.warehouse-deleted"
+      }
+    ],
+    "tableName": "orders",
+    "auditedTimeProvider": true
+  },
+  "provider:Customer": {
+    "model": {
+      "dependencies": [
+        {
+          "type": "RegionRepository",
+          "fieldName": "regionRepository"
+        },
+        {
+          "type": "OrderRepository",
+          "fieldName": "orderRepository"
+        },
+        {
+          "type": "GetLocalDateTime",
+          "fieldName": "getLocalDateTime"
+        }
+      ],
+      "commandMode": {
+        "createCommandType": "CreateCustomerCommand",
+        "updateCommandType": "UpdateCustomerCommand",
+        "patchCommandType": "PatchCustomerCommand",
+        "commandFromDomainArguments": [
+          "customer.getId()",
+          "customer.getName()",
+          "customer.getRegion().getId()"
+        ],
+        "create": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "UUID regionId = command.regionId();",
+            "RegionEntity regionParent = requireActive(lockRegion(regionId));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.name()",
+            "now",
+            "now",
+            "regionParent"
+          ]
+        },
+        "update": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "UUID regionId = command.regionId();",
+            "RegionEntity regionParent = requireActive(lockRegion(regionId));",
+            "CustomerEntity existing = customerRepository.findById(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.name()",
+            "existing.getCreatedAt()",
+            "now",
+            "regionParent"
+          ]
+        },
+        "patch": {
+          "statements": [
+            "LocalDateTime now = getLocalDateTime.now();",
+            "CustomerEntity current = customerRepository.findById(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));",
+            "UUID regionId = command.regionIdProvided() ? command.regionId() : current.getRegion().getId();",
+            "RegionEntity regionParent = requireActive(lockRegion(regionId));"
+          ],
+          "entityArguments": [
+            "command.id()",
+            "command.nameProvided() ? command.name() : current.getName()",
+            "current.getCreatedAt()",
+            "now",
+            "regionParent"
+          ]
+        },
+        "restoreStatements": [
+          "UUID regionId = entity.getRegion().getId();",
+          "RegionEntity regionParent = lockRegion(regionId);",
+          "if (!regionParent.isActive()) { throw new ConflictException(\"customer.region-deleted\", \"Customer cannot be restored because its region is deleted.\"); }"
+        ]
+      },
+      "lockMethodName": "findByIdForUpdate",
+      "deleteGuards": [
+        {
+          "repositoryFieldName": "orderRepository",
+          "existsMethodName": "existsActiveByCustomerId",
+          "messageKey": "customer.has-orders",
+          "messageDefault": "Customer has active orders."
+        },
+        {
+          "repositoryFieldName": "orderRepository",
+          "existsMethodName": "existsActiveByReferrerId",
+          "messageKey": "customer.has-orders",
+          "messageDefault": "Customer has active orders."
+        }
+      ],
+      "helpers": [
+        [
+          "private RegionEntity lockRegion(UUID id) {",
+          "    return regionRepository.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException(\"region.not-found\", \"Region was not found.\"));",
+          "}"
+        ],
+        [
+          "private static RegionEntity requireActive(RegionEntity entity) {",
+          "    if (!entity.isActive()) {",
+          "        throw new NotFoundException(\"region.not-found\", \"Region was not found.\");",
+          "    }",
+          "    return entity;",
+          "}"
+        ]
+      ]
+    },
+    "imports": [
+      "io.example.core.common.time.GetLocalDateTime",
+      "io.example.core.domains.customer.usecase.create.CreateCustomerCommand",
+      "io.example.core.domains.customer.usecase.patch.PatchCustomerCommand",
+      "io.example.core.domains.customer.usecase.update.UpdateCustomerCommand",
+      "io.example.infra.database.domains.order.repository.OrderRepository",
+      "io.example.infra.database.domains.region.entity.RegionEntity",
+      "io.example.infra.database.domains.region.repository.RegionRepository",
+      "java.time.LocalDateTime",
+      "java.util.UUID"
+    ]
+  },
+  "repo:Customer": {
+    "methods": [
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "region"
+        ],
+        "returnType": "Optional<CustomerEntity>",
+        "name": "findById",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id"
+          }
+        ]
+      },
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "region"
+        ],
+        "returnType": "List<CustomerEntity>",
+        "name": "findAll",
+        "parameters": [
+          {
+            "type": "Predicate",
+            "name": "predicate"
+          }
+        ]
+      },
+      {
+        "override": true,
+        "entityGraphAttributePaths": [
+          "region"
+        ],
+        "returnType": "Page<CustomerEntity>",
+        "name": "findAll",
+        "parameters": [
+          {
+            "type": "Predicate",
+            "name": "predicate"
+          },
+          {
+            "type": "Pageable",
+            "name": "pageable"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "lockMode": "PESSIMISTIC_WRITE",
+        "query": "select e from CustomerEntity e where e.id = :id",
+        "returnType": "Optional<CustomerEntity>",
+        "name": "findByIdForUpdate",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id",
+            "queryParameter": "id"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "lockMode": "PESSIMISTIC_WRITE",
+        "query": "select e from CustomerEntity e where e.id in :ids order by e.id",
+        "returnType": "List<CustomerEntity>",
+        "name": "findAllByIdForUpdate",
+        "parameters": [
+          {
+            "type": "Collection<UUID>",
+            "name": "ids",
+            "queryParameter": "ids"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select count(child) > 0 from CustomerEntity child where child.region.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'",
+        "returnType": "boolean",
+        "name": "existsActiveByRegionId",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "parentId",
+            "queryParameter": "parentId"
+          }
+        ]
+      }
+    ],
+    "imports": [
+      "com.querydsl.core.types.Predicate",
+      "jakarta.persistence.LockModeType",
+      "java.util.Collection",
+      "java.util.List",
+      "java.util.Optional",
+      "java.util.UUID",
+      "org.springframework.data.domain.Page",
+      "org.springframework.data.domain.Pageable",
+      "org.springframework.data.jpa.repository.EntityGraph",
+      "org.springframework.data.jpa.repository.Lock",
+      "org.springframework.data.jpa.repository.Query",
+      "org.springframework.data.repository.query.Param"
+    ]
+  },
+  "test:Customer": {
+    "packageName": "io.example.infra.database.domains.customer",
+    "imports": [
+      "io.example.core.common.exception.ConflictException",
+      "io.example.core.common.exception.NotFoundException",
+      "io.example.core.common.filter.FilterCondition",
+      "io.example.core.common.filter.FilterExpression",
+      "io.example.core.common.filter.FilterGroup",
+      "io.example.core.common.filter.FilterOperator",
+      "io.example.core.common.paging.PageRequest",
+      "io.example.core.common.paging.PageResult",
+      "io.example.core.common.time.GetLocalDateTimeImpl",
+      "io.example.core.domains.customer.model.Customer",
+      "io.example.core.domains.customer.usecase.create.CreateCustomerCommand",
+      "io.example.core.domains.customer.usecase.patch.PatchCustomerCommand",
+      "io.example.core.domains.customer.usecase.update.UpdateCustomerCommand",
+      "io.example.infra.database.domains.customer.repository.CustomerRepository",
+      "io.example.infra.database.domains.region.RegionGatewayProvider",
+      "java.util.List",
+      "java.util.UUID",
+      "org.junit.jupiter.api.Test",
+      "org.springframework.beans.factory.annotation.Autowired",
+      "org.springframework.context.annotation.Import",
+      "org.springframework.test.context.jdbc.Sql"
+    ],
+    "className": "CustomerGatewayProviderTests",
+    "providerType": "CustomerGatewayProvider",
+    "providerFieldName": "customerGatewayProvider",
+    "repositoryType": "CustomerRepository",
+    "repositoryFieldName": "customerRepository",
+    "entityType": "Customer",
+    "domainVariableName": "customer",
+    "identifierAccessorName": "getId",
+    "constants": [
+      {
+        "type": "UUID",
+        "name": "SEEDED_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111111\")"
+      },
+      {
+        "type": "String",
+        "name": "SEEDED_CUSTOMER_NAME",
+        "javaExpression": "\"sample\""
+      },
+      {
+        "type": "UUID",
+        "name": "CREATED_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111121\")"
+      },
+      {
+        "type": "String",
+        "name": "CREATED_CUSTOMER_NAME",
+        "javaExpression": "\"sample-11\""
+      },
+      {
+        "type": "UUID",
+        "name": "UPDATED_CUSTOMER_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111131\")"
+      },
+      {
+        "type": "String",
+        "name": "UPDATED_CUSTOMER_NAME",
+        "javaExpression": "\"sample-21\""
+      },
+      {
+        "type": "UUID",
+        "name": "ACTIVE_REGION_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111151\")"
+      },
+      {
+        "type": "UUID",
+        "name": "SPARE_REGION_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111156\")"
+      },
+      {
+        "type": "UUID",
+        "name": "DELETED_REGION_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111161\")"
+      },
+      {
+        "type": "UUID",
+        "name": "UNKNOWN_REGION_ID",
+        "javaExpression": "UUID.fromString(\"11111111-1111-1111-1111-111111111166\")"
+      }
+    ],
+    "importedTypes": [],
+    "targetProviders": [
+      {
+        "type": "RegionGatewayProvider",
+        "fieldName": "regionGatewayProvider"
+      }
+    ],
+    "sqlRows": [
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-41'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111156'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-46'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      },
+      {
+        "tableName": "regions",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111161'"
+          },
+          {
+            "columnName": "label",
+            "sqlLiteral": "'sample-51'"
+          },
+          {
+            "columnName": "deleted_at",
+            "sqlLiteral": "'2026-01-15 10:30:00+00:00'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111161'"
+          }
+        ]
+      },
+      {
+        "tableName": "customers",
+        "columns": [
+          {
+            "columnName": "id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111111'"
+          },
+          {
+            "columnName": "name",
+            "sqlLiteral": "'sample'"
+          },
+          {
+            "columnName": "created_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "updated_at",
+            "sqlLiteral": "'2026-01-15 10:30:00'"
+          },
+          {
+            "columnName": "region_id",
+            "sqlLiteral": "'11111111-1111-1111-1111-111111111151'"
+          },
+          {
+            "columnName": "deletion_scope",
+            "sqlLiteral": "'ACTIVE'"
+          }
+        ]
+      }
+    ],
+    "seededIdentifierConstantName": "SEEDED_CUSTOMER_ID",
+    "createdIdentifierConstantName": "CREATED_CUSTOMER_ID",
+    "createCommandType": "CreateCustomerCommand",
+    "updateCommandType": "UpdateCustomerCommand",
+    "patchCommandType": "PatchCustomerCommand",
+    "createArguments": [
+      "CREATED_CUSTOMER_ID",
+      "CREATED_CUSTOMER_NAME",
+      "ACTIVE_REGION_ID"
+    ],
+    "updateArguments": [
+      "SEEDED_CUSTOMER_ID",
+      "UPDATED_CUSTOMER_NAME",
+      "SPARE_REGION_ID"
+    ],
+    "patchKeepArguments": [
+      "SEEDED_CUSTOMER_ID",
+      "UPDATED_CUSTOMER_NAME",
+      "true",
+      "null",
+      "false"
+    ],
+    "keptAttribute": {
+      "accessorName": "getName",
+      "expectedConstantName": "UPDATED_CUSTOMER_NAME"
+    },
+    "updatedAttribute": {
+      "accessorName": "getName",
+      "expectedConstantName": "UPDATED_CUSTOMER_NAME"
+    },
+    "relationships": [
+      {
+        "property": "region",
+        "suffix": "Region",
+        "accessorName": "getRegion",
+        "parentIdentifierAccessorName": "getId",
+        "optional": false,
+        "targetProviderType": "RegionGatewayProvider",
+        "targetProviderFieldName": "regionGatewayProvider",
+        "targetType": "Region",
+        "targetDomainName": "region",
+        "filterField": "regionId",
+        "activeParentConstant": "ACTIVE_REGION_ID",
+        "spareParentConstant": "SPARE_REGION_ID",
+        "createWithMissingParentArguments": [
+          "CREATED_CUSTOMER_ID",
+          "CREATED_CUSTOMER_NAME",
+          "UNKNOWN_REGION_ID"
+        ],
+        "createWithDeletedParentArguments": [
+          "CREATED_CUSTOMER_ID",
+          "CREATED_CUSTOMER_NAME",
+          "DELETED_REGION_ID"
+        ],
+        "patchParentArguments": [
+          "SEEDED_CUSTOMER_ID",
+          "null",
+          "false",
+          "SPARE_REGION_ID",
+          "true"
+        ],
+        "deletedParentMessageKey": "customer.region-deleted"
+      }
+    ],
+    "tableName": "customers",
+    "auditedTimeProvider": true
+  },
+  "provider:Region": {
+    "model": {
+      "dependencies": [
+        {
+          "type": "CustomerRepository",
+          "fieldName": "customerRepository"
+        }
+      ],
+      "lockMethodName": "findByIdForUpdate",
+      "deleteGuards": [
+        {
+          "repositoryFieldName": "customerRepository",
+          "existsMethodName": "existsActiveByRegionId",
+          "messageKey": "region.has-customers",
+          "messageDefault": "Region has active customers."
+        }
+      ],
+      "helpers": []
+    },
+    "imports": [
+      "io.example.infra.database.domains.customer.repository.CustomerRepository",
+      "java.util.UUID"
+    ]
+  },
+  "repo:Region": {
+    "methods": [
+      {
+        "override": false,
+        "lockMode": "PESSIMISTIC_WRITE",
+        "query": "select e from RegionEntity e where e.id = :id",
+        "returnType": "Optional<RegionEntity>",
+        "name": "findByIdForUpdate",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id",
+            "queryParameter": "id"
+          }
+        ]
+      }
+    ],
+    "imports": [
+      "jakarta.persistence.LockModeType",
+      "java.util.List",
+      "java.util.Optional",
+      "org.springframework.data.jpa.repository.Lock",
+      "org.springframework.data.jpa.repository.Query",
+      "org.springframework.data.repository.query.Param"
+    ]
+  },
+  "provider:Warehouse": {
+    "model": {
+      "dependencies": [
+        {
+          "type": "OrderRepository",
+          "fieldName": "orderRepository"
+        }
+      ],
+      "lockMethodName": "findByIdForUpdate",
+      "deleteGuards": [
+        {
+          "repositoryFieldName": "orderRepository",
+          "existsMethodName": "existsActiveByWarehouseId",
+          "messageKey": "warehouse.has-orders",
+          "messageDefault": "Warehouse has active orders."
+        }
+      ],
+      "helpers": []
+    },
+    "imports": [
+      "io.example.infra.database.domains.order.repository.OrderRepository"
+    ]
+  },
+  "repo:Warehouse": {
+    "methods": [
+      {
+        "override": false,
+        "lockMode": "PESSIMISTIC_WRITE",
+        "query": "select e from WarehouseEntity e where e.id = :id",
+        "returnType": "Optional<WarehouseEntity>",
+        "name": "findByIdForUpdate",
+        "parameters": [
+          {
+            "type": "Integer",
+            "name": "id",
+            "queryParameter": "id"
+          }
+        ]
+      }
+    ],
+    "imports": [
+      "jakarta.persistence.LockModeType",
+      "java.util.List",
+      "java.util.Optional",
+      "org.springframework.data.jpa.repository.Lock",
+      "org.springframework.data.jpa.repository.Query",
+      "org.springframework.data.repository.query.Param"
+    ]
+  }
+}

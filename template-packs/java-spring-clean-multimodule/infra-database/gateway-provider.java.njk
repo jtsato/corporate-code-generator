@@ -5,10 +5,12 @@ package {{ packageName }};
 public class {{ className }} implements {{ gatewayType }} {
     private static final Q{{ entityType }}Entity ENTITY = Q{{ entityType }}Entity.{{ querydslEntityVariableName }};
     private final {{ repositoryType }} {{ repositoryFieldName }};
-
-    public {{ constructorName }}({{ repositoryType }} {{ repositoryFieldName }}) {
+{% for dependency in relationship.dependencies %}    private final {{ dependency.type }} {{ dependency.fieldName }};
+{% endfor %}
+    public {{ constructorName }}({{ repositoryType }} {{ repositoryFieldName }}{% for dependency in relationship.dependencies %}, {{ dependency.type }} {{ dependency.fieldName }}{% endfor %}) {
         this.{{ repositoryFieldName }} = {{ repositoryFieldName }};
-    }
+{% for dependency in relationship.dependencies %}        this.{{ dependency.fieldName }} = {{ dependency.fieldName }};
+{% endfor %}    }
 
     @Override
     public List<{{ entityType }}> {{ findAllMethodName }}() {
@@ -44,7 +46,81 @@ public class {{ className }} implements {{ gatewayType }} {
             ));
     }
 
+{% if relationship.commandMode %}    @Override
+    @Transactional
+    public {{ entityType }} {{ createMethodName }}({{ entityType }} {{ createParameterName }}) {
+        Objects.requireNonNull({{ createParameterName }}, "{{ createParameterName }}");
+
+        return createWithRelationships(new {{ relationship.commandMode.createCommandType }}({% for argument in relationship.commandMode.commandFromDomainArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+    }
+
     @Override
+    @Transactional
+    public {{ entityType }} {{ updateMethodName }}({{ entityType }} {{ updateParameterName }}) {
+        Objects.requireNonNull({{ updateParameterName }}, "{{ updateParameterName }}");
+
+        return updateWithRelationships(new {{ relationship.commandMode.updateCommandType }}({% for argument in relationship.commandMode.commandFromDomainArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+    }
+
+    @Override
+    @Transactional
+    public {{ entityType }} createWithRelationships({{ relationship.commandMode.createCommandType }} command) {
+        Objects.requireNonNull(command, "command");
+
+{% for statement in relationship.commandMode.create.statements %}        {{ statement }}
+{% endfor %}        if ({{ repositoryFieldName }}.{{ repositoryExistsByIdMethodName }}(command.{{ identifierParameterName }}())) {
+            throw new {{ conflictExceptionType }}(
+                "{{ conflictMessageKey }}",
+                "{{ conflictDefaultMessage }}"
+            );
+        }
+
+        {{ persistenceEntityType }} entity = new {{ persistenceEntityType }}({% for argument in relationship.commandMode.create.entityArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %});
+        if (hasActiveUniqueConflict(entity, null)) {
+            throw new {{ conflictExceptionType }}(
+                "{{ conflictMessageKey }}",
+                "{{ conflictDefaultMessage }}"
+            );
+        }
+
+        return {{ mapperType }}.{{ mapperToDomainMethodName }}({{ repositoryFieldName }}.{{ repositorySaveMethodName }}(entity));
+    }
+
+    @Override
+    @Transactional
+    public {{ entityType }} updateWithRelationships({{ relationship.commandMode.updateCommandType }} command) {
+        Objects.requireNonNull(command, "command");
+
+{% for statement in relationship.commandMode.update.statements %}        {{ statement }}
+{% endfor %}        {{ persistenceEntityType }} entity = new {{ persistenceEntityType }}({% for argument in relationship.commandMode.update.entityArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %});
+        if (hasActiveUniqueConflict(entity, command.{{ identifierParameterName }}())) {
+            throw new {{ conflictExceptionType }}(
+                "{{ conflictMessageKey }}",
+                "{{ conflictDefaultMessage }}"
+            );
+        }
+
+        return {{ mapperType }}.{{ mapperToDomainMethodName }}({{ repositoryFieldName }}.{{ repositorySaveMethodName }}(entity));
+    }
+
+    @Override
+    @Transactional
+    public {{ entityType }} patchWithRelationships({{ relationship.commandMode.patchCommandType }} command) {
+        Objects.requireNonNull(command, "command");
+
+{% for statement in relationship.commandMode.patch.statements %}        {{ statement }}
+{% endfor %}        {{ persistenceEntityType }} entity = new {{ persistenceEntityType }}({% for argument in relationship.commandMode.patch.entityArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %});
+        if (hasActiveUniqueConflict(entity, command.{{ identifierParameterName }}())) {
+            throw new {{ conflictExceptionType }}(
+                "{{ conflictMessageKey }}",
+                "{{ conflictDefaultMessage }}"
+            );
+        }
+
+        return {{ mapperType }}.{{ mapperToDomainMethodName }}({{ repositoryFieldName }}.{{ repositorySaveMethodName }}(entity));
+    }
+
+{% else %}    @Override
     public {{ entityType }} {{ createMethodName }}({{ entityType }} {{ createParameterName }}) {
         Objects.requireNonNull({{ createParameterName }}, "{{ createParameterName }}");
 
@@ -98,17 +174,24 @@ public class {{ className }} implements {{ gatewayType }} {
         return {{ mapperType }}.{{ mapperToDomainMethodName }}(saved);
     }
 
-    @Override
-    public void {{ deleteMethodName }}({{ identifierType }} {{ deleteParameterName }}) {
+{% endif %}    @Override
+{% if relationship.lockMethodName %}    @Transactional
+{% endif %}    public void {{ deleteMethodName }}({{ identifierType }} {{ deleteParameterName }}) {
         Objects.requireNonNull({{ deleteParameterName }}, "{{ deleteParameterName }}");
 
-        {{ persistenceEntityType }} entity = {{ repositoryFieldName }}.{{ repositoryFindByIdMethodName }}({{ deleteParameterName }})
+        {{ persistenceEntityType }} entity = {{ repositoryFieldName }}.{% if relationship.lockMethodName %}{{ relationship.lockMethodName }}{% else %}{{ repositoryFindByIdMethodName }}{% endif %}({{ deleteParameterName }})
             .filter({{ persistenceEntityType }}::{{ persistenceEntityActiveMethodName }})
             .orElseThrow(() -> new {{ notFoundExceptionType }}(
                 "{{ notFoundMessageKey }}",
                 "{{ notFoundDefaultMessage }}"
             ));
-        entity.{{ persistenceEntityMarkDeletedMethodName }}({{ deleteParameterName }}.toString());
+{% for guard in relationship.deleteGuards %}        if ({{ guard.repositoryFieldName }}.{{ guard.existsMethodName }}({{ deleteParameterName }})) {
+            throw new {{ conflictExceptionType }}(
+                "{{ guard.messageKey }}",
+                "{{ guard.messageDefault }}"
+            );
+        }
+{% endfor %}        entity.{{ persistenceEntityMarkDeletedMethodName }}({{ deleteParameterName }}.toString());
         {{ repositoryFieldName }}.{{ repositorySaveMethodName }}(entity);
     }
 
@@ -212,8 +295,11 @@ public class {{ className }} implements {{ gatewayType }} {
             );
         }
 
-        {{ entityType }} domain = {{ mapperType }}.{{ mapperToDomainMethodName }}(entity);
+{% if relationship.commandMode %}{% for statement in relationship.commandMode.restoreStatements %}        {{ statement }}
+{% endfor %}        if (hasActiveUniqueConflict(entity, {{ identifierParameterName }})) {
+{%- else %}        {{ entityType }} domain = {{ mapperType }}.{{ mapperToDomainMethodName }}(entity);
         if (hasActiveUniqueConflict(domain, {{ identifierParameterName }})) {
+{%- endif %}
             throw new {{ conflictExceptionType }}(
                 "{{ conflictMessageKey }}",
                 "{{ conflictDefaultMessage }}"
@@ -231,7 +317,7 @@ public class {{ className }} implements {{ gatewayType }} {
         return ENTITY.deletedAt.isNotNull().and(ENTITY.deletionScope.ne({{ activeScopeConstantReference }}));
     }
 
-    private boolean hasActiveUniqueConflict({{ entityType }} {{ createParameterName }}, {{ identifierType }} ignoredIdentifier) {
+    private boolean hasActiveUniqueConflict({% if relationship.commandMode %}{{ persistenceEntityType }}{% else %}{{ entityType }}{% endif %} {{ createParameterName }}, {{ identifierType }} ignoredIdentifier) {
 {% for check in uniqueChecks %}        if ({{ createParameterName }}.{{ check.domainAccessorName }}() != null) {
             BooleanExpression predicate = {{ activePredicateMethodName }}().and(ENTITY.{{ check.persistenceFieldName }}.eq({{ createParameterName }}.{{ check.domainAccessorName }}()));
             if (ignoredIdentifier != null) predicate = predicate.and(ENTITY.{{ identifierPersistenceFieldName }}.ne(ignoredIdentifier));
@@ -244,4 +330,6 @@ public class {{ className }} implements {{ gatewayType }} {
         }
 {% endfor %}        return false;
     }
-}
+{% for helper in relationship.helpers %}
+{% for line in helper %}    {{ line }}
+{% endfor %}{% endfor %}}

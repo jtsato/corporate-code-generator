@@ -1,3 +1,5 @@
+import type { JavaRelationshipProviderTemplateModel } from "./JavaRelationshipPersistenceTemplateModel.js";
+
 export interface JavaGatewayProviderTemplateModel {
   readonly packageName: string;
   readonly imports: readonly string[];
@@ -84,4 +86,6 @@ export interface JavaGatewayProviderTemplateModel {
   readonly persistenceEntityRestoreMethodName: string;
   readonly repositoryExistsMethodName: string;
   readonly audited: boolean;
+  /** Present only for entities that take part in a relationship. */
+  readonly relationship?: JavaRelationshipProviderTemplateModel;
 }

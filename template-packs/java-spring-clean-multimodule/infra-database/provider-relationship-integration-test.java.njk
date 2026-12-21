@@ -1,0 +1,74 @@
+package {{ packageName }};
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+
+/**
+ * Persistence integration test for the relationships of {@link {{ providerType }}}.
+ *
+ * <p>The slice test runs on an embedded database. This test runs the same provider and seed data
+ * against {{ containerImage }} in a container, so the foreign keys, the lazy mapping with its fetch
+ * graph and the parent row locks are verified on a real database engine.</p>
+ *
+ * <p>The class is named {@code *IT} so Surefire ignores it during {@code mvn test}. Failsafe runs
+ * it only under the {@code {{ profileId }}} Maven profile, which requires a running Docker
+ * daemon.</p>
+ */
+@Testcontainers
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({ {{ providerType }}.class{% for target in targetProviders %}, {{ target.type }}.class{% endfor %}{% if auditedTimeProvider %}, GetLocalDateTimeImpl.class{% endif %} })
+@Sql("{{ providerType }}Tests.sql")
+class {{ className }} {
+    @Container
+    private static final PostgreSQLContainer DATABASE = new PostgreSQLContainer("{{ containerImage }}");
+
+{% for constant in constants %}    private static final {{ constant.type }} {{ constant.name }} = {{ constant.javaExpression }};
+{% endfor %}
+    @Autowired
+    private {{ providerType }} {{ providerFieldName }};
+
+    @Autowired
+    private {{ repositoryType }} {{ repositoryFieldName }};
+{% for target in targetProviders %}
+    @Autowired
+    private {{ target.type }} {{ target.fieldName }};
+{% endfor %}
+    @DynamicPropertySource
+    static void registerContainerDataSource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", DATABASE::getJdbcUrl);
+        registry.add("spring.datasource.username", DATABASE::getUsername);
+        registry.add("spring.datasource.password", DATABASE::getPassword);
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+    }
+
+    @Test
+    void shouldFindSeededRecordWithItsParentsOnTheContainerDatabase() {
+        {{ entityType }} {{ domainVariableName }} = {{ providerFieldName }}.findById({{ seededIdentifierConstantName }});
+
+{% for relationship in relationships %}        assertThat({{ domainVariableName }}.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.activeParentConstant }});
+{% endfor %}    }
+
+    @Test
+    void shouldCreateRecordWithExistingParentsOnTheContainerDatabase() {
+        {{ entityType }} created = {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in createArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+{% for relationship in relationships %}        assertThat(created.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.activeParentConstant }});
+{% endfor %}        assertThat({{ repositoryFieldName }}.count()).isEqualTo(2L);
+    }
+{% for relationship in relationships %}
+    @Test
+    void shouldRejectParent{{ relationship.suffix }}ThatIsMissingOnTheContainerDatabase() {
+        assertThatThrownBy(() -> {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in relationship.createWithMissingParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %})))
+            .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void shouldRejectDeletingParent{{ relationship.suffix }}WithActiveRecordsOnTheContainerDatabase() {
+        assertThatThrownBy(() -> {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.activeParentConstant }}))
+            .isInstanceOf(ConflictException.class);
+    }
+{% endfor %}}

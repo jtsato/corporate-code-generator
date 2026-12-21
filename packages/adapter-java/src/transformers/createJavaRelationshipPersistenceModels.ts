@@ -48,6 +48,15 @@ export function createJavaRelationshipPersistenceModels(
   const names = planJavaRelationshipNames(application).relationships;
   const activeClause = (alias: string) => `${alias}.${softDelete.timestampField} is null and ${alias}.${softDelete.scopeField} = '${softDelete.activeScopeValue}'`;
 
+  /** Parent paths including those reached through parents of parents: a domain object holds its whole chain. */
+  const fetchPaths = (entityIndex: number, visiting: readonly number[] = []): readonly string[] => {
+    if (visiting.includes(entityIndex)) return [];
+    return names.filter((name) => name.entityIndex === entityIndex).flatMap((name) => {
+      const targetIndex = application.entities.findIndex((candidate) => candidate.name === name.targetEntityName);
+      return [name.property, ...fetchPaths(targetIndex, [...visiting, entityIndex]).map((path) => `${name.property}.${path}`)];
+    });
+  };
+
   return application.entities.map((entity, entityIndex) => {
     const entityType = toJavaTypeName(entity.name);
     const parents: JavaRelationshipParentModel[] = names
@@ -68,6 +77,7 @@ export function createJavaRelationshipPersistenceModels(
           targetTable: toJavaDatabaseTableName(relationship.target.name, relationship.target.plural),
           targetRepositoryType: `${name.targetType}Repository`,
           identifierType: name.identifierType,
+          identifierPrimitiveType: name.identifierPrimitiveType,
           identifierName: name.identifierName,
           ...(name.identifierImport === undefined ? {} : { identifierImport: name.identifierImport }),
         };
@@ -101,6 +111,8 @@ export function createJavaRelationshipPersistenceModels(
         childRepositoryType: `${childType}Repository`,
         property: relationship.property,
         existsMethodName: `existsActiveBy${upperFirst(relationship.property)}Id`,
+        parentIdentifierType: relationship.name.identifierType,
+        ...(relationship.name.identifierImport === undefined ? {} : { parentIdentifierImport: relationship.name.identifierImport }),
         query: `select count(child) > 0 from ${childType}Entity child where child.${relationship.property}.${relationship.name.identifierName} = :parentId and ${activeClause("child")}`,
         messageKey: javaHasChildrenMessageKey(entity.name, relationship.childEntityName, relationship.child.plural),
         messageDefault: javaHasChildrenMessage(entity.name, relationship.childEntityName, relationship.child.plural),
@@ -116,7 +128,7 @@ export function createJavaRelationshipPersistenceModels(
     return {
       entityName: entity.name,
       parents,
-      fetch: planJavaRelationshipFetch(parents.map((parent) => parent.property)),
+      fetch: planJavaRelationshipFetch(fetchPaths(entityIndex)),
       lockGroups,
       restoreGuards: parents.map((parent) => ({
         property: parent.property,

@@ -1,0 +1,142 @@
+package {{ packageName }};
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+
+/**
+ * Persistence slice test for the relationships of {@link {{ providerType }}}.
+ *
+ * <p>Runs against an embedded database seeded through SQL with an active, a spare and a deleted
+ * row for every parent, and one {{ entityType }} that points at the active parents. Each test method
+ * runs in its own rolled-back transaction.</p>
+ */
+@DataJpaTest
+@Import({ {{ providerType }}.class{% for target in targetProviders %}, {{ target.type }}.class{% endfor %}{% if auditedTimeProvider %}, GetLocalDateTimeImpl.class{% endif %} })
+@Sql("{{ className }}.sql")
+class {{ className }} {
+{% for constant in constants %}    private static final {{ constant.type }} {{ constant.name }} = {{ constant.javaExpression }};
+{% endfor %}
+    @Autowired
+    private {{ providerType }} {{ providerFieldName }};
+
+    @Autowired
+    private {{ repositoryType }} {{ repositoryFieldName }};
+{% for target in targetProviders %}
+    @Autowired
+    private {{ target.type }} {{ target.fieldName }};
+{% endfor %}
+    @Test
+    void shouldFindSeededRecordWithItsParents() {
+        {{ entityType }} {{ domainVariableName }} = {{ providerFieldName }}.findById({{ seededIdentifierConstantName }});
+
+{% for relationship in relationships %}        assertThat({{ domainVariableName }}.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.activeParentConstant }});
+{% endfor %}    }
+
+    @Test
+    void shouldCreateRecordWithExistingParents() {
+        {{ entityType }} created = {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in createArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+{% for relationship in relationships %}        assertThat(created.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.activeParentConstant }});
+{% endfor %}        assertThat({{ repositoryFieldName }}.count()).isEqualTo(2L);
+    }
+{% for relationship in relationships %}
+    @Test
+    void shouldRejectCreateWhenParent{{ relationship.suffix }}IsMissing() {
+        assertThatThrownBy(() -> {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in relationship.createWithMissingParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %})))
+            .isInstanceOf(NotFoundException.class);
+        assertThat({{ repositoryFieldName }}.count()).isEqualTo(1L);
+    }
+
+    @Test
+    void shouldRejectCreateWhenParent{{ relationship.suffix }}IsDeleted() {
+        assertThatThrownBy(() -> {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in relationship.createWithDeletedParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %})))
+            .isInstanceOf(NotFoundException.class);
+        assertThat({{ repositoryFieldName }}.count()).isEqualTo(1L);
+    }
+{% if relationship.optional %}
+    @Test
+    void shouldCreateRecordWithoutOptionalParent{{ relationship.suffix }}() {
+        {{ entityType }} created = {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in relationship.createWithoutParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+        assertThat(created.{{ relationship.accessorName }}()).isNull();
+    }
+
+    @Test
+    void shouldRemoveOptionalParent{{ relationship.suffix }}WhenPatchSendsNull() {
+        {{ entityType }} patched = {{ providerFieldName }}.patchWithRelationships(new {{ patchCommandType }}({% for argument in relationship.patchRemoveParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+        assertThat(patched.{{ relationship.accessorName }}()).isNull();
+    }
+{% endif %}
+    @Test
+    void shouldChangeParent{{ relationship.suffix }}WhenPatchProvidesIt() {
+        {{ entityType }} patched = {{ providerFieldName }}.patchWithRelationships(new {{ patchCommandType }}({% for argument in relationship.patchParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+        assertThat(patched.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.spareParentConstant }});
+    }
+
+    @Test
+    void shouldRejectRestoreWhenParent{{ relationship.suffix }}IsDeleted() {
+        {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+        {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.activeParentConstant }});
+
+        assertThatThrownBy(() -> {{ providerFieldName }}.restoreById({{ seededIdentifierConstantName }}))
+            .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldRejectDeletingParent{{ relationship.suffix }}WhileItHasActiveRecords() {
+        assertThatThrownBy(() -> {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.activeParentConstant }}))
+            .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldDeleteParent{{ relationship.suffix }}OnceItsRecordsAreDeleted() {
+        {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+        {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.activeParentConstant }});
+
+        assertThatThrownBy(() -> {{ relationship.targetProviderFieldName }}.findById({{ relationship.activeParentConstant }}))
+            .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void shouldPageRecordsByParent{{ relationship.suffix }}() {
+        PageResult<{{ entityType }}> matching = {{ providerFieldName }}.findByFilterPage(
+            FilterExpression.of(FilterGroup.and(List.of(FilterCondition.of("{{ relationship.filterField }}", FilterOperator.EQUALS, String.valueOf({{ relationship.activeParentConstant }}))))),
+            PageRequest.of(0, 20, List.of())
+        );
+        PageResult<{{ entityType }}> other = {{ providerFieldName }}.findByFilterPage(
+            FilterExpression.of(FilterGroup.and(List.of(FilterCondition.of("{{ relationship.filterField }}", FilterOperator.EQUALS, String.valueOf({{ relationship.spareParentConstant }}))))),
+            PageRequest.of(0, 20, List.of())
+        );
+
+        assertThat(matching.items()).hasSize(1);
+        assertThat(other.items()).isEmpty();
+    }
+{% endfor %}
+    @Test
+    void shouldUpdateParents() {
+        {{ entityType }} updated = {{ providerFieldName }}.updateWithRelationships(new {{ updateCommandType }}({% for argument in updateArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+{% for relationship in relationships %}        assertThat(updated.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.spareParentConstant }});
+{% endfor %}    }
+{% if patchKeepArguments %}
+    @Test
+    void shouldKeepParentsWhenPatchOmitsThem() {
+        {{ entityType }} patched = {{ providerFieldName }}.patchWithRelationships(new {{ patchCommandType }}({% for argument in patchKeepArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}));
+
+        assertThat(patched.{{ keptAttribute.accessorName }}()).isEqualTo({{ keptAttribute.expectedConstantName }});
+{% for relationship in relationships %}        assertThat(patched.{{ relationship.accessorName }}().{{ relationship.parentIdentifierAccessorName }}()).isEqualTo({{ relationship.activeParentConstant }});
+{% endfor %}    }
+{% endif %}
+    @Test
+    void shouldRestoreSoftDeletedRecordWhileParentsAreActive() {
+        {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+        {{ providerFieldName }}.restoreById({{ seededIdentifierConstantName }});
+
+        assertThat({{ providerFieldName }}.findById({{ seededIdentifierConstantName }})).isNotNull();
+    }
+}

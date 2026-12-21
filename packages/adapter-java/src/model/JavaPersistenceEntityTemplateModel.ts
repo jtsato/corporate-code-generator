@@ -21,6 +21,17 @@ export interface JavaPersistenceSetterTemplateModel {
   readonly fieldName: string;
 }
 
+/** Owning-side association rendered as `@ManyToOne` + `@JoinColumn`. */
+export interface JavaPersistenceRelationshipTemplateModel {
+  readonly name: string;
+  readonly type: string;
+  readonly fetch: "LAZY";
+  readonly optional: boolean;
+  readonly nullable: boolean;
+  readonly columnName: string;
+  readonly foreignKeyName: string;
+}
+
 export interface JavaPersistenceEntityTemplateModel {
   readonly packageName: string;
   readonly imports: readonly string[];
@@ -41,4 +52,6 @@ export interface JavaPersistenceEntityTemplateModel {
   readonly isActiveMethodName: string;
   readonly uniqueConstraints: readonly JavaPersistenceUniqueConstraintTemplateModel[];
   readonly setters: readonly JavaPersistenceSetterTemplateModel[];
+  /** Absent for entities without relationships. */
+  readonly relationships?: readonly JavaPersistenceRelationshipTemplateModel[];
 }

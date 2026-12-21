@@ -1,5 +1,6 @@
 import type {
   GenerationArtifactProducer,
+  PrimitiveType,
   GenerationRequest,
   TemplateInvocation,
 } from "@corporate-code-generator/core";
@@ -15,6 +16,11 @@ import { toJavaDatabaseUniqueConstraintName } from "../naming/JavaDatabaseConstr
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
+import { createJavaRelationshipPersistenceModels } from "../transformers/createJavaRelationshipPersistenceModels.js";
+import { createJavaRelationshipIntegrationTestModel, createJavaRelationshipProviderTestModel } from "../transformers/createJavaRelationshipProviderTestModel.js";
+import { createJavaRelationshipProviderModel } from "../transformers/createJavaRelationshipProviderModel.js";
+import { createJavaRelationshipRepositoryMethods } from "../transformers/createJavaRelationshipRepositoryMethods.js";
+import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
 import { createJavaPersistenceIntegrationTestModel } from "../transformers/createJavaPersistenceIntegrationTestModel.js";
 import { createJavaPersistenceProviderTestModel } from "../transformers/createJavaPersistenceProviderTestModel.js";
 import {
@@ -32,6 +38,40 @@ import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueRe
 const querydslPredicateExecutorType = "ListQuerydslPredicateExecutor";
 const requiresIterableConversion = false;
 
+const FILTER_OPERATOR_METHODS = {
+  EQUALS: "eq",
+  NOT_EQUALS: "ne",
+  GREATER_THAN: "gt",
+  GREATER_THAN_OR_EQUALS: "goe",
+  LESS_THAN: "lt",
+  LESS_THAN_OR_EQUALS: "loe",
+  CONTAINS: "contains",
+  STARTS_WITH: "startsWith",
+  ENDS_WITH: "endsWith",
+  IN: "in",
+  IS_NULL: "isNull",
+  IS_NOT_NULL: "isNotNull",
+} as const;
+
+function operatorNamesFor(type: PrimitiveType): readonly (keyof typeof FILTER_OPERATOR_METHODS)[] {
+  if (type === "decimal" || type === "int32" || type === "int64" || type === "date" || type === "datetime") {
+    return ["EQUALS", "NOT_EQUALS", "GREATER_THAN", "GREATER_THAN_OR_EQUALS", "LESS_THAN", "LESS_THAN_OR_EQUALS", "IN", "IS_NULL", "IS_NOT_NULL"];
+  }
+  if (type === "string") {
+    return ["EQUALS", "NOT_EQUALS", "CONTAINS", "STARTS_WITH", "ENDS_WITH", "IN", "IS_NULL", "IS_NOT_NULL"];
+  }
+  return ["EQUALS", "NOT_EQUALS", "IN", "IS_NULL", "IS_NOT_NULL"];
+}
+
+function operatorsFor(type: PrimitiveType) {
+  return operatorNamesFor(type).map((operator) => ({ operator, method: FILTER_OPERATOR_METHODS[operator] }));
+}
+
+function mapParent(parent: { readonly nullable: boolean; readonly targetType: string }, access: string, method: "toEntity" | "toDomain"): string {
+  const mapped = `${parent.targetType}PersistenceMapper.${method}(${access})`;
+  return parent.nullable ? `${access} == null ? null : ${mapped}` : mapped;
+}
+
 export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
   implements GenerationArtifactProducer {
   public readonly profileId = "java-spring-clean-multimodule";
@@ -46,7 +86,10 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
 
     const typeResolver = new JavaTypeResolver();
     const fixtureResolver = new JavaTestFixtureValueResolver();
-    const entityArtifacts = request.application.entities.flatMap((entity) => {
+    const relationshipModels = createJavaRelationshipPersistenceModels(request.application);
+    const relationshipNames = planJavaRelationshipNames(request.application).relationships;
+    const entityArtifacts = request.application.entities.flatMap((entity, entityIndex) => {
+      const relationshipModel = relationshipModels[entityIndex]!;
       const domainName = toJavaPackageSegment(entity.name);
       const entityType = toJavaTypeName(entity.name);
       const persistenceImports = new JavaImportCollector();
@@ -70,6 +113,13 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
           ...(attribute.unique === true ? { unique: true } : {}),
         };
       });
+      for (const parent of relationshipModel.parents) {
+        persistenceImports.add("jakarta.persistence.FetchType");
+        persistenceImports.add("jakarta.persistence.ForeignKey");
+        persistenceImports.add("jakarta.persistence.JoinColumn");
+        persistenceImports.add("jakarta.persistence.ManyToOne");
+        persistenceImports.add(`${namespace}.infra.database.domains.${parent.targetPackageSegment}.entity.${parent.targetEntityType}`);
+      }
       if (entity.audited === true) persistenceImports.add("java.time.LocalDateTime");
       const auditedFields = entity.audited === true
         ? [
@@ -84,8 +134,22 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         className: `${entityType}Entity`,
         tableName: toJavaDatabaseTableName(entity.name, entity.plural),
         fields: allFields,
-        constructorParameters: allFields.map(({ name, type }) => ({ name, type })),
-        getters: allFields.map(({ name, type }) => ({ name: `get${toJavaTypeName(name)}`, returnType: type, fieldName: name })),
+        constructorParameters: [...allFields.map(({ name, type }) => ({ name, type })), ...relationshipModel.parents.map((parent) => ({ name: parent.property, type: parent.targetEntityType }))],
+        getters: [
+          ...allFields.map(({ name, type }) => ({ name: `get${toJavaTypeName(name)}`, returnType: type, fieldName: name })),
+          ...relationshipModel.parents.map((parent) => ({ name: `get${toJavaTypeName(parent.property)}`, returnType: parent.targetEntityType, fieldName: parent.property })),
+        ],
+        ...(relationshipModel.parents.length === 0 ? {} : {
+          relationships: relationshipModel.parents.map((parent) => ({
+            name: parent.property,
+            type: parent.targetEntityType,
+            fetch: parent.mapping.fetch,
+            optional: parent.mapping.optional ?? false,
+            nullable: parent.nullable,
+            columnName: parent.column,
+            foreignKeyName: parent.foreignKey,
+          })),
+        }),
         deletionTimestampFieldName: "deletedAt",
         deletionTimestampColumnName: "deleted_at",
         deletionTimestampGetterName: "getDeletedAt",
@@ -121,17 +185,24 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
       mapperImports.add(`${namespace}.core.domains.${domainName}.model.${entityType}`);
       mapperImports.add(`${namespace}.core.domains.${domainName}.model.${entityType}Tombstone`);
       mapperImports.add(`${namespace}.infra.database.domains.${domainName}.entity.${entityType}Entity`);
+      for (const parent of relationshipModel.parents) {
+        mapperImports.add(`${namespace}.infra.database.domains.${parent.targetPackageSegment}.mapper.${parent.targetType}PersistenceMapper`);
+      }
       const domainParameterName = toJavaFieldName(entityType);
       const entityParameterName = toJavaFieldName(`${entityType}Entity`);
       const mapperModel: JavaPersistenceMapperTemplateModel = {
         packageName: `${namespace}.infra.database.domains.${domainName}.mapper`, imports: mapperImports.values(), className: `${entityType}PersistenceMapper`, constructorName: `${entityType}PersistenceMapper`,
         domainType: entityType, entityType: `${entityType}Entity`, tombstoneType: `${entityType}Tombstone`, domainParameterName, entityParameterName, toEntityMethodName: "toEntity", toDomainMethodName: "toDomain", toTombstoneMethodName: "toTombstone",
-        toEntityArguments: entity.audited === true
-          ? [...entity.attributes.map((attribute) => `${domainParameterName}.get${toJavaTypeName(attribute.name)}()`), `${domainParameterName}.getCreatedAt()`, `${domainParameterName}.getUpdatedAt()`]
-          : entity.attributes.map((attribute) => `${domainParameterName}.get${toJavaTypeName(attribute.name)}()`),
-        toDomainArguments: entity.audited === true
-          ? [...entity.attributes.map((attribute) => `${entityParameterName}.get${toJavaTypeName(attribute.name)}()`), `${entityParameterName}.getCreatedAt()`, `${entityParameterName}.getUpdatedAt()`]
-          : entity.attributes.map((attribute) => `${entityParameterName}.get${toJavaTypeName(attribute.name)}()`),
+        toEntityArguments: [
+          ...entity.attributes.map((attribute) => `${domainParameterName}.get${toJavaTypeName(attribute.name)}()`),
+          ...(entity.audited === true ? [`${domainParameterName}.getCreatedAt()`, `${domainParameterName}.getUpdatedAt()`] : []),
+          ...relationshipModel.parents.map((parent) => mapParent(parent, `${domainParameterName}.get${toJavaTypeName(parent.property)}()`, "toEntity")),
+        ],
+        toDomainArguments: [
+          ...entity.attributes.map((attribute) => `${entityParameterName}.get${toJavaTypeName(attribute.name)}()`),
+          ...(entity.audited === true ? [`${entityParameterName}.getCreatedAt()`, `${entityParameterName}.getUpdatedAt()`] : []),
+          ...relationshipModel.parents.map((parent) => mapParent(parent, `${entityParameterName}.get${toJavaTypeName(parent.property)}()`, "toDomain")),
+        ],
         toTombstoneArguments: entity.audited === true
           ? [...entity.attributes.map((attribute) => `${entityParameterName}.get${toJavaTypeName(attribute.name)}()`), `${entityParameterName}.getCreatedAt()`, `${entityParameterName}.getUpdatedAt()`, `${entityParameterName}.getDeletedAt()`]
           : [...entity.attributes.map((attribute) => `${entityParameterName}.get${toJavaTypeName(attribute.name)}()`), `${entityParameterName}.getDeletedAt()`],
@@ -149,6 +220,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
       repositoryImports.add(identifierType.import);
       repositoryImports.add("org.springframework.data.jpa.repository.JpaRepository");
       repositoryImports.add(`org.springframework.data.querydsl.${querydslPredicateExecutorType}`);
+      const repositoryMethods = createJavaRelationshipRepositoryMethods(relationshipModels, entityIndex, identifierType.name, identifiers[0]!.name, repositoryImports);
       const repositoryModel: JavaSpringDataRepositoryTemplateModel = {
         packageName: `${namespace}.infra.database.domains.${domainName}.repository`,
         imports: repositoryImports.values(),
@@ -157,6 +229,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         identifierType: identifierType.name,
         baseRepositoryType: "JpaRepository",
         additionalInterfaces: [`${querydslPredicateExecutorType}<${entityType}Entity>`],
+        ...(repositoryMethods.length === 0 ? {} : { methods: repositoryMethods }),
       };
       const imports = new JavaImportCollector();
       imports.add(`${namespace}.core.domains.${domainName}.gateway.${gatewayType}`);
@@ -188,6 +261,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         imports.add("java.util.stream.StreamSupport");
       }
       const repositoryFieldName = toJavaFieldName(repositoryModel.interfaceName);
+      const relationshipProvider = createJavaRelationshipProviderModel(request.application, entityIndex, relationshipModels, namespace, imports);
       const model: JavaGatewayProviderTemplateModel = {
         packageName: `${namespace}.infra.database.domains.${domainName}`,
         imports: imports.values(),
@@ -270,12 +344,35 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         persistenceEntityRestoreMethodName: "restore",
         repositoryExistsMethodName: "exists",
         audited: entity.audited === true,
-        sortPropertyMapping: entity.attributes.map((attribute) => ({
-          domainName: attribute.name,
-          persistenceName: toJavaFieldName(attribute.name),
-        })),
+        sortPropertyMapping: [
+          ...entity.attributes.map((attribute) => ({
+            domainName: attribute.name,
+            persistenceName: toJavaFieldName(attribute.name),
+          })),
+          ...relationshipModel.parents.map((parent) => ({
+            domainName: parent.commandProperty,
+            persistenceName: `${parent.property}.${parent.identifierName}`,
+          })),
+        ],
+        ...(relationshipProvider === undefined ? {} : { relationship: relationshipProvider }),
       };
 
+      const outputs = (className: string) => ({ packagePath: namespace.replaceAll(".", "/"), domainName, className });
+      const providerTests: readonly TemplateInvocation[] = relationshipModel.parents.length > 0
+        ? (() => {
+            const testModel = createJavaRelationshipProviderTestModel(request.application, entityIndex, namespace, relationshipModels);
+            const integrationModel = createJavaRelationshipIntegrationTestModel(testModel, testcontainersDatabaseImage, integrationTestProfileId);
+            return [
+              { templateId: "infra-database-gateway-provider-relationship-test", model: testModel, outputVariables: outputs(`${model.className}Tests`) },
+              { templateId: "infra-database-gateway-provider-relationship-test-fixture", model: testModel, outputVariables: outputs(`${model.className}Tests`) },
+              { templateId: "infra-database-gateway-provider-relationship-integration-test", model: integrationModel, outputVariables: outputs(`${model.className}IT`) },
+            ];
+          })()
+        : [
+            { templateId: "infra-database-gateway-provider-test", model: createJavaPersistenceProviderTestModel(entity, namespace), outputVariables: outputs(`${model.className}Tests`) },
+            { templateId: "infra-database-gateway-provider-test-fixture", model: createJavaPersistenceProviderTestModel(entity, namespace), outputVariables: outputs(`${model.className}Tests`) },
+            { templateId: "infra-database-gateway-provider-integration-test", model: createJavaPersistenceIntegrationTestModel(entity, namespace, testcontainersDatabaseImage, integrationTestProfileId), outputVariables: outputs(`${model.className}IT`) },
+          ];
       return [
         {
           templateId: "infra-database-persistence-entity",
@@ -296,21 +393,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
           model,
           outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: model.className },
         },
-        {
-          templateId: "infra-database-gateway-provider-test",
-          model: createJavaPersistenceProviderTestModel(entity, namespace),
-          outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${model.className}Tests` },
-        },
-        {
-          templateId: "infra-database-gateway-provider-test-fixture",
-          model: createJavaPersistenceProviderTestModel(entity, namespace),
-          outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${model.className}Tests` },
-        },
-        {
-          templateId: "infra-database-gateway-provider-integration-test",
-          model: createJavaPersistenceIntegrationTestModel(entity, namespace, testcontainersDatabaseImage, integrationTestProfileId),
-          outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${model.className}IT` },
-        },
+        ...providerTests,
       ];
     });
     const pagingPackageName = `${namespace}.infra.database.common.paging`;
@@ -326,40 +409,22 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
         const packageName = `${namespace}.infra.database.domains.${domainName}.filter`;
         const fields = entity.attributes.map((attribute) => {
           const javaType = typeResolver.resolve(attribute.type);
-          const comparisonOperators = ["EQUALS", "NOT_EQUALS", "GREATER_THAN", "GREATER_THAN_OR_EQUALS", "LESS_THAN", "LESS_THAN_OR_EQUALS", "IN", "IS_NULL", "IS_NOT_NULL"];
-          const stringOperators = ["EQUALS", "NOT_EQUALS", "CONTAINS", "STARTS_WITH", "ENDS_WITH", "IN", "IS_NULL", "IS_NOT_NULL"];
-          const equalityOperators = ["EQUALS", "NOT_EQUALS", "IN", "IS_NULL", "IS_NOT_NULL"];
-          let operatorsForType: string[];
-          if (attribute.type === "decimal" || attribute.type === "int32" || attribute.type === "int64" || attribute.type === "date" || attribute.type === "datetime") {
-            operatorsForType = comparisonOperators;
-          } else if (attribute.type === "string") {
-            operatorsForType = stringOperators;
-          } else {
-            operatorsForType = equalityOperators;
-          }
-          const operators = operatorsForType.map((operator) => ({
-            operator,
-            method: ({
-              EQUALS: "eq",
-              NOT_EQUALS: "ne",
-              GREATER_THAN: "gt",
-              GREATER_THAN_OR_EQUALS: "goe",
-              LESS_THAN: "lt",
-              LESS_THAN_OR_EQUALS: "loe",
-              CONTAINS: "contains",
-              STARTS_WITH: "startsWith",
-              ENDS_WITH: "endsWith",
-              IN: "in",
-              IS_NULL: "isNull",
-              IS_NOT_NULL: "isNotNull",
-            } as const)[operator],
-          }));
-          return { name: toJavaFieldName(attribute.name), domainName: attribute.name, type: javaType.name, import: javaType.import, operators };
+          const operators = operatorsFor(attribute.type);
+          return { name: toJavaFieldName(attribute.name), path: toJavaFieldName(attribute.name), domainName: attribute.name, type: javaType.name, import: javaType.import, operators };
         });
-        const filterModel = { packageName, commonPackage: filterPackageName, filterPackage: `${namespace}.core.common.filter`, entityPackage: `${namespace}.infra.database.domains.${domainName}.entity`, entityType, qVariableName: toJavaFieldName(`${entityType}Entity`), imports: [...new Set(fields.flatMap((field) => field.import === undefined ? [] : [field.import]))], fields };
+        const relationshipFields = relationshipModels[request.application.entities.indexOf(entity)]!.parents.map((parent) => ({
+          name: parent.commandProperty,
+          path: `${parent.property}.${parent.identifierName}`,
+          domainName: parent.commandProperty,
+          type: parent.identifierType,
+          import: parent.identifierImport,
+          operators: operatorsFor(parent.identifierPrimitiveType),
+        }));
+        const allFields = [...fields, ...relationshipFields];
+        const filterModel = { packageName, commonPackage: filterPackageName, filterPackage: `${namespace}.core.common.filter`, entityPackage: `${namespace}.infra.database.domains.${domainName}.entity`, entityType, qVariableName: toJavaFieldName(`${entityType}Entity`), imports: [...new Set(allFields.flatMap((field) => field.import === undefined ? [] : [field.import]))], fields: allFields };
         return [
           { templateId: "infra-database-querydsl-domain-filter-definition", model: filterModel, outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${entityType}QuerydslFilterDefinition` } },
-          { templateId: "infra-database-querydsl-domain-filter-definition-test", model: { packageName, entityType, imports: filterModel.imports, fields }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${entityType}QuerydslFilterDefinitionTests` } },
+          { templateId: "infra-database-querydsl-domain-filter-definition-test", model: { packageName, entityType, imports: filterModel.imports, fields: allFields }, outputVariables: { packagePath: namespace.replaceAll(".", "/"), domainName, className: `${entityType}QuerydslFilterDefinitionTests` } },
         ];
       }),
       {

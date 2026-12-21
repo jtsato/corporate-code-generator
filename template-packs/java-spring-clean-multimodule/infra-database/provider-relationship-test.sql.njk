@@ -1,0 +1,2 @@
+{% for row in sqlRows %}INSERT INTO {{ row.tableName }} ({% for column in row.columns %}{{ column.columnName }}{% if not loop.last %}, {% endif %}{% endfor %}) VALUES ({% for column in row.columns %}{{ column.sqlLiteral }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}

@@ -442,6 +442,18 @@ templates:
     module: infra-database
     template: infra-database/provider-integration-test.java.njk
     output: infra/database/src/test/java/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.java
+  - id: infra-database-gateway-provider-relationship-test
+    module: infra-database
+    template: infra-database/provider-relationship-test.java.njk
+    output: infra/database/src/test/java/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.java
+  - id: infra-database-gateway-provider-relationship-test-fixture
+    module: infra-database
+    template: infra-database/provider-relationship-test.sql.njk
+    output: infra/database/src/test/resources/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.sql
+  - id: infra-database-gateway-provider-relationship-integration-test
+    module: infra-database
+    template: infra-database/provider-relationship-integration-test.java.njk
+    output: infra/database/src/test/java/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.java
   - id: infra-database-test-application
     module: infra-database
     template: infra-database/test-application.java.njk

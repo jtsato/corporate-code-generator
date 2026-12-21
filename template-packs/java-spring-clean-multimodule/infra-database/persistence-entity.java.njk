@@ -12,6 +12,10 @@ public class {{ className }} {
 {% endif %}    @Column(name = "{{ field.columnName }}", nullable = {{ field.nullable }})
     private {{ field.type }} {{ field.name }};
 
+{% endfor %}{% for relationship in relationships %}    @ManyToOne(fetch = FetchType.{{ relationship.fetch }}, optional = {{ relationship.optional }})
+    @JoinColumn(name = "{{ relationship.columnName }}", nullable = {{ relationship.nullable }}, foreignKey = @ForeignKey(name = "{{ relationship.foreignKeyName }}"))
+    private {{ relationship.type }} {{ relationship.name }};
+
 {% endfor %}    protected {{ className }}() {
     }
 
