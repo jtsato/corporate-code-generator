@@ -63,18 +63,24 @@ export function createJavaPersistenceProviderTestModel(
   const createdFields = resolveFields(10, `created_${entity.name}`);
   const updatedFields = resolveFields(20, `updated_${entity.name}`);
 
+  const auditColumns = entity.audited === true
+    ? [
+        { columnName: "created_at", sqlLiteral: "'2026-01-15 10:30:00'" },
+        { columnName: "updated_at", sqlLiteral: "'2026-01-15 10:31:00'" },
+      ]
+    : [];
   const seededColumns = seededFields.map((field) => ({
     columnName: toJavaDatabaseColumnName(field.attribute.name),
     sqlLiteral: quotedSqlTypes.has(field.attribute.type)
       ? `'${field.rawValue.replaceAll('"', "")}'`
       : field.rawValue,
-  }));
+  })).concat(auditColumns);
 
   const identifierIndex = entity.attributes.indexOf(identifier);
   const auditedArguments = entity.audited === true
-    ? ['OffsetDateTime.parse("2026-01-15T10:30:00Z")', 'OffsetDateTime.parse("2026-01-15T10:31:00Z")']
+    ? ['LocalDateTime.parse("2026-01-15T10:30:00")', 'LocalDateTime.parse("2026-01-15T10:31:00")']
     : [];
-  if (entity.audited === true) imports.add("java.time.OffsetDateTime");
+  if (entity.audited === true) imports.add("java.time.LocalDateTime");
 
   const strip = ({ constantName }: { constantName: string; }) => constantName;
 

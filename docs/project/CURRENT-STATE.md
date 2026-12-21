@@ -913,3 +913,11 @@ The following facts are documented in ADRs and target-architecture docs and are 
 - Tests: 128 unit files, 1603 passed, 1 skipped; coverage 98.12 statements / 93.54 branches. Stryker on the four new transformers 93.00 percent (survivors are mostly string literals in generated statements).
 - No profile declares the capability yet, so profile dry-run counts (168 / 171 / 168; 262 for the two-entity audited model without relationships) and the SHA-256 manifest of 920 generated files are unchanged from the baseline.
 - Pre-existing defect found, not fixed (out of scope): for audited entities without relationships, the generated `WalletGatewayProviderTests` and `WalletGatewayProviderIT` pass `OffsetDateTime` where `LocalDateTime` is required and the seeded SQL omits `created_at` and `updated_at`.
+
+## Relationship generation work: M3c audited provider test fix (2026-12-21)
+
+- Fixed the defect found in M3b: for audited entities without relationships, the generated `<Entity>GatewayProviderTests` and `<Entity>GatewayProviderIT` passed `OffsetDateTime` where the domain takes `LocalDateTime`, and the seeded SQL omitted `created_at` and `updated_at`. The test model now uses `LocalDateTime.parse(...)` and seeds both audit columns.
+- Regression coverage: `JavaPersistenceProviderTestModelAudited.test.ts` (2 tests), and the Maven reactor smoke now also generates `examples/audited-wallet-service/model.yaml` and runs the whole generated reactor (3 cases, all passed with `CODEGEN_REQUIRE_MAVEN_SMOKE=true`). The smoke already runs in `java-golden-paths.yml` (`smoke:maven-reactor:java-multimodule`), so no workflow change was needed.
+- Audited wallet reactor, measured: core 54, infra-database 27, configuration 120 tests, no failures or errors.
+- Generated output changed for exactly three files of the audited wallet (`WalletGatewayProviderIT.java`, `WalletGatewayProviderTests.java` and `WalletGatewayProviderTests.sql`). The other 917 files of the 920-file manifest are byte-identical. No golden changes: there is no audited golden for this profile.
+- Unit tests: 129 files, 1605 passed, 1 skipped.
