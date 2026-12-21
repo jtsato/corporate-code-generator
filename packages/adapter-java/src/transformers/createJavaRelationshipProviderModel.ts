@@ -10,6 +10,7 @@ import type {
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
+import { WRITE_READ_METHOD } from "./createJavaRelationshipRepositoryMethods.js";
 
 const NOT_FOUND = "NotFoundException";
 
@@ -127,7 +128,7 @@ function operations(context: ProviderContext, imports: JavaImportCollector) {
   const { entity, persistenceType, repositoryField, audited } = context;
   const parents = context.model.parents;
   const notFoundSelf = notFound(toJavaPackageSegment(entity.name), context.entityType);
-  const readActive = (variable: string) => `${persistenceType} ${variable} = ${repositoryField}.findById(command.${context.entity.attributes.find((a) => a.identifier)!.name}()).filter(${persistenceType}::isActive).orElseThrow(() -> ${notFoundSelf});`;
+  const readActive = (variable: string) => `${persistenceType} ${variable} = ${repositoryField}.${WRITE_READ_METHOD}(command.${context.entity.attributes.find((a) => a.identifier)!.name}()).filter(${persistenceType}::isActive).orElseThrow(() -> ${notFoundSelf});`;
   const now = audited ? ["LocalDateTime now = getLocalDateTime.now();"] : [];
   if (audited) {
     imports.add("java.time.LocalDateTime");
@@ -234,6 +235,7 @@ export function createJavaRelationshipProviderModel(
         update: writes.update,
         patch: writes.patch,
         restoreStatements: writes.restoreStatements,
+        readForWriteMethodName: WRITE_READ_METHOD,
       },
     }),
     ...(model.deleteGuards.length === 0 ? {} : { lockMethodName: "findByIdForUpdate" }),

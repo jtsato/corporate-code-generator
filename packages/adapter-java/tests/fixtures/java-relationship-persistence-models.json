@@ -57,7 +57,7 @@
             "CustomerEntity customerParent = requireActive(findCustomer(customerParents, customerId));",
             "CustomerEntity referrerParent = referrerId == null ? null : requireActive(findCustomer(customerParents, referrerId));",
             "WarehouseEntity warehouseParent = requireActive(lockWarehouse(warehouseId));",
-            "OrderEntity existing = orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));"
+            "OrderEntity existing = orderRepository.findForWrite(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));"
           ],
           "entityArguments": [
             "command.id()",
@@ -72,7 +72,7 @@
         "patch": {
           "statements": [
             "LocalDateTime now = getLocalDateTime.now();",
-            "OrderEntity current = orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));",
+            "OrderEntity current = orderRepository.findForWrite(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException(\"order.not-found\", \"Order was not found.\"));",
             "UUID customerId = command.customerIdProvided() ? command.customerId() : current.getCustomer().getId();",
             "UUID referrerId = command.referrerIdProvided() ? command.referrerId() : (current.getReferrer() == null ? null : current.getReferrer().getId());",
             "Integer warehouseId = command.warehouseIdProvided() ? command.warehouseId() : current.getWarehouse().getId();",
@@ -102,7 +102,8 @@
           "if (!customerParent.isActive()) { throw new ConflictException(\"order.customer-deleted\", \"Order cannot be restored because its customer is deleted.\"); }",
           "if (referrerParent != null && !referrerParent.isActive()) { throw new ConflictException(\"order.referrer-deleted\", \"Order cannot be restored because its referrer is deleted.\"); }",
           "if (!warehouseParent.isActive()) { throw new ConflictException(\"order.warehouse-deleted\", \"Order cannot be restored because its warehouse is deleted.\"); }"
-        ]
+        ],
+        "readForWriteMethodName": "findForWrite"
       },
       "deleteGuards": [],
       "helpers": [
@@ -217,6 +218,19 @@
           {
             "type": "Pageable",
             "name": "pageable"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select e from OrderEntity e where e.id = :id",
+        "returnType": "Optional<OrderEntity>",
+        "name": "findForWrite",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id",
+            "queryParameter": "id"
           }
         ]
       },
@@ -684,6 +698,16 @@
           "ACTIVE_CUSTOMER_ID",
           "ACTIVE_WAREHOUSE_ID"
         ],
+        "createWithSpareParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "SPARE_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "foreignKeyColumn": "customer_id",
+        "parentTable": "customers",
+        "parentIdentifierColumn": "id",
         "patchParentArguments": [
           "SEEDED_ORDER_ID",
           "null",
@@ -724,6 +748,16 @@
           "DELETED_CUSTOMER_ID",
           "ACTIVE_WAREHOUSE_ID"
         ],
+        "createWithSpareParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "SPARE_CUSTOMER_ID",
+          "ACTIVE_WAREHOUSE_ID"
+        ],
+        "foreignKeyColumn": "referrer_id",
+        "parentTable": "customers",
+        "parentIdentifierColumn": "id",
         "createWithoutParentArguments": [
           "CREATED_ORDER_ID",
           "CREATED_ORDER_TOTAL",
@@ -782,6 +816,16 @@
           "ACTIVE_CUSTOMER_ID",
           "DELETED_WAREHOUSE_ID"
         ],
+        "createWithSpareParentArguments": [
+          "CREATED_ORDER_ID",
+          "CREATED_ORDER_TOTAL",
+          "ACTIVE_CUSTOMER_ID",
+          "ACTIVE_CUSTOMER_ID",
+          "SPARE_WAREHOUSE_ID"
+        ],
+        "foreignKeyColumn": "warehouse_id",
+        "parentTable": "warehouses",
+        "parentIdentifierColumn": "id",
         "patchParentArguments": [
           "SEEDED_ORDER_ID",
           "null",
@@ -797,6 +841,12 @@
       }
     ],
     "tableName": "orders",
+    "cleanupTables": [
+      "orders",
+      "warehouses",
+      "customers",
+      "regions"
+    ],
     "auditedTimeProvider": true
   },
   "provider:Customer": {
@@ -843,7 +893,7 @@
             "LocalDateTime now = getLocalDateTime.now();",
             "UUID regionId = command.regionId();",
             "RegionEntity regionParent = requireActive(lockRegion(regionId));",
-            "CustomerEntity existing = customerRepository.findById(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));"
+            "CustomerEntity existing = customerRepository.findForWrite(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));"
           ],
           "entityArguments": [
             "command.id()",
@@ -856,7 +906,7 @@
         "patch": {
           "statements": [
             "LocalDateTime now = getLocalDateTime.now();",
-            "CustomerEntity current = customerRepository.findById(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));",
+            "CustomerEntity current = customerRepository.findForWrite(command.id()).filter(CustomerEntity::isActive).orElseThrow(() -> new NotFoundException(\"customer.not-found\", \"Customer was not found.\"));",
             "UUID regionId = command.regionIdProvided() ? command.regionId() : current.getRegion().getId();",
             "RegionEntity regionParent = requireActive(lockRegion(regionId));"
           ],
@@ -872,7 +922,8 @@
           "UUID regionId = entity.getRegion().getId();",
           "RegionEntity regionParent = lockRegion(regionId);",
           "if (!regionParent.isActive()) { throw new ConflictException(\"customer.region-deleted\", \"Customer cannot be restored because its region is deleted.\"); }"
-        ]
+        ],
+        "readForWriteMethodName": "findForWrite"
       },
       "lockMethodName": "findByIdForUpdate",
       "deleteGuards": [
@@ -962,6 +1013,19 @@
           {
             "type": "Pageable",
             "name": "pageable"
+          }
+        ]
+      },
+      {
+        "override": false,
+        "query": "select e from CustomerEntity e where e.id = :id",
+        "returnType": "Optional<CustomerEntity>",
+        "name": "findForWrite",
+        "parameters": [
+          {
+            "type": "UUID",
+            "name": "id",
+            "queryParameter": "id"
           }
         ]
       },
@@ -1254,6 +1318,14 @@
           "CREATED_CUSTOMER_NAME",
           "DELETED_REGION_ID"
         ],
+        "createWithSpareParentArguments": [
+          "CREATED_CUSTOMER_ID",
+          "CREATED_CUSTOMER_NAME",
+          "SPARE_REGION_ID"
+        ],
+        "foreignKeyColumn": "region_id",
+        "parentTable": "regions",
+        "parentIdentifierColumn": "id",
         "patchParentArguments": [
           "SEEDED_CUSTOMER_ID",
           "null",
@@ -1265,6 +1337,10 @@
       }
     ],
     "tableName": "customers",
+    "cleanupTables": [
+      "customers",
+      "regions"
+    ],
     "auditedTimeProvider": true
   },
   "provider:Region": {

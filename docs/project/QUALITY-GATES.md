@@ -61,6 +61,7 @@ npm run smoke:cors:java-multimodule
 npm run smoke:openapi:java-multimodule
 npm run smoke:spring-context:java-multimodule
 npm run smoke:http:java-multimodule
+npm run smoke:http-relationship:java-multimodule
 npm run smoke:http-persistence-read:java-multimodule
 npm run smoke:http-filter:java-multimodule
 npm run smoke:find-by-id:java-multimodule
@@ -123,6 +124,12 @@ npm run smoke:maven-reactor:java-multimodule
 ```
 
 It generates the multi-module Golden Path for the wallet, audited wallet, customer-order (relationships), relationship chain and acronym models and runs an unfiltered Maven test command against each generated reactor.
+
+### Relationship smokes
+
+`smoke:http-relationship:java-multimodule` generates `examples/customer-order-service` and `tests/fixtures/java-relationships-chain-model.yaml` (an optional relationship and a chain of parents), runs the generated `*HttpRelationshipTests` with Maven and then reads the Surefire XML: each class must have run, with no skipped, failed or errored test, and every contract scenario must be named in the report (missing and deleted parent 404, sub-resource listing and paging, parent delete 409, restore under a deleted parent 409, PATCH that omits the parents, null on a required parent 400, null on an optional parent). It follows the Maven policy above, so `CODEGEN_REQUIRE_MAVEN_SMOKE=true` makes it non-skippable.
+
+The relationship case of `smoke:testcontainers:java-multimodule` runs the generated provider ITs of `examples/customer-order-service` against PostgreSQL: the container-backed provider test and the concurrency test (`OrderGatewayProviderConcurrencyIT`, which races a create against the delete of its parent and a restore against the delete of its parent, with no transactional test wrapper, 30 iterations each). Failsafe passes when it selects nothing, so the smoke reads `TEST-*.xml` for both classes and requires tests greater than zero, no skipped, failed or errored test, and the scenario names in the report. CI sets both `CODEGEN_REQUIRE_MAVEN_SMOKE=true` and `CODEGEN_REQUIRE_DOCKER_SMOKE=true`, which turn a missing Maven or Docker into a failure instead of a skip. The concurrency test cannot run on a machine without Docker; it is compiled by every generated reactor build.
 
 ## NestJS Golden Path smokes
 

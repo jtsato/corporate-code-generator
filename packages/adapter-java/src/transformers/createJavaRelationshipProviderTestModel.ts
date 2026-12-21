@@ -202,6 +202,10 @@ export function createJavaRelationshipProviderTestModel(
       spareParentConstant: roleConstants.get("spare")!,
       createWithMissingParentArguments: commandArguments(created.get(identifier.name)!, created, (property) => (property === parent.property ? "unknown" : "active")),
       createWithDeletedParentArguments: commandArguments(created.get(identifier.name)!, created, (property) => (property === parent.property ? "deleted" : "active")),
+      createWithSpareParentArguments: commandArguments(created.get(identifier.name)!, created, (property) => (property === parent.property ? "spare" : "active")),
+      foreignKeyColumn: parent.column,
+      parentTable: parent.targetTable,
+      parentIdentifierColumn: toJavaDatabaseColumnName(parent.identifierName),
       ...(parent.nullable ? { createWithoutParentArguments: commandArguments(created.get(identifier.name)!, created, (property) => (property === parent.property ? "none" : "active")) } : {}),
       patchParentArguments: patchArguments((property) => (property === parent.property ? ["spare", true] : none()), () => false),
       ...(parent.nullable ? { patchRemoveParentArguments: patchArguments((property) => (property === parent.property ? ["none", true] : none()), () => false) } : {}),
@@ -256,8 +260,40 @@ export function createJavaRelationshipProviderTestModel(
     }),
     relationships,
     tableName: toJavaDatabaseTableName(entity.name, entity.plural),
+    cleanupTables: [...new Set([ownRow, ...[...parents.rows].reverse()].map((row) => row.tableName))],
     auditedTimeProvider,
   };
+}
+
+const CONCURRENCY_IMPORTS = [
+  "java.util.concurrent.CyclicBarrier",
+  "java.util.concurrent.ExecutorService",
+  "java.util.concurrent.Executors",
+  "java.util.concurrent.Future",
+  "java.util.concurrent.TimeUnit",
+  "javax.sql.DataSource",
+  "org.junit.jupiter.api.BeforeEach",
+  "org.springframework.core.io.ClassPathResource",
+  "org.springframework.jdbc.core.JdbcTemplate",
+  "org.springframework.jdbc.datasource.init.ResourceDatabasePopulator",
+  "org.springframework.test.jdbc.JdbcTestUtils",
+  "org.springframework.transaction.annotation.Propagation",
+  "org.springframework.transaction.annotation.Transactional",
+];
+
+/** The concurrency variant of the container test: same wiring, plus the pieces that run two calls at once. */
+export function createJavaRelationshipConcurrencyTestModel(
+  slice: JavaRelationshipProviderTestTemplateModel,
+  containerImage: string,
+  profileId: string,
+): JavaRelationshipProviderTestTemplateModel & { readonly containerImage: string; readonly profileId: string } {
+  const container = createJavaRelationshipIntegrationTestModel(slice, containerImage, profileId);
+  const imports = new JavaImportCollector();
+  for (const candidate of [...container.imports, ...CONCURRENCY_IMPORTS]) {
+    if (candidate === "org.springframework.test.context.jdbc.Sql") continue;
+    imports.add(candidate);
+  }
+  return { ...container, imports: imports.values(), className: `${slice.providerType}ConcurrencyIT` };
 }
 
 const SLICE_ONLY_IMPORT_SUFFIXES = [".FilterCondition", ".FilterExpression", ".FilterGroup", ".FilterOperator", ".PageRequest", ".PageResult"];

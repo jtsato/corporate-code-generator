@@ -72,6 +72,10 @@ export function createJavaRelationshipHttpTestModel(
   const firstParent = application.entities.find((candidate) => candidate.name === first.targetEntityName)!;
   const firstParentId = textOf(parentIdLiteral(firstParent));
   const missingId = textOf(fixtureResolver.resolve(identifierOf(firstParent).type, 7).jsonLiteral);
+  const firstAttribute = entity.attributes.find((attribute) => !attribute.identifier);
+  const patchedValue = firstAttribute === undefined ? undefined : fixtureResolver.resolve(firstAttribute.type, 20).jsonLiteral;
+  const requiredOwn = own.find((relationship) => relationship.required);
+  const optionalOwn = own.find((relationship) => !relationship.required);
   return {
     packageName: `${namespace}.http`,
     imports: imports.values(),
@@ -95,6 +99,11 @@ export function createJavaRelationshipHttpTestModel(
     missingParentId: missingId,
     subResourcePath: first.route.replace("{id}", firstParentId),
     missingSubResourcePath: first.route.replace("{id}", missingId),
+    ...(firstAttribute === undefined || patchedValue === undefined ? {} : {
+      patchAttribute: { bodyLiteral: javaStringLiteral(JSON.stringify({ [firstAttribute.name]: JSON.parse(patchedValue) })), jsonName: firstAttribute.name, expectedText: textOf(patchedValue) },
+    }),
+    ...(requiredOwn === undefined ? {} : { requiredRelationship: { jsonName: requiredOwn.commandProperty } }),
+    ...(optionalOwn === undefined ? {} : { optionalRelationship: { jsonName: optionalOwn.commandProperty } }),
     hasChildMessageKey: `${toJavaPackageSegment(firstParent.name)}.has-${toRestCollectionPath(entity.name, entity.plural).slice(1)}`,
   };
 }

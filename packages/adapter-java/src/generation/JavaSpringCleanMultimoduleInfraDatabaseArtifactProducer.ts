@@ -17,7 +17,7 @@ import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { createJavaRelationshipPersistenceModels } from "../transformers/createJavaRelationshipPersistenceModels.js";
-import { createJavaRelationshipIntegrationTestModel, createJavaRelationshipProviderTestModel } from "../transformers/createJavaRelationshipProviderTestModel.js";
+import { createJavaRelationshipConcurrencyTestModel, createJavaRelationshipIntegrationTestModel, createJavaRelationshipProviderTestModel } from "../transformers/createJavaRelationshipProviderTestModel.js";
 import { createJavaRelationshipProviderModel } from "../transformers/createJavaRelationshipProviderModel.js";
 import { createJavaRelationshipRepositoryMethods } from "../transformers/createJavaRelationshipRepositoryMethods.js";
 import { planJavaRelationshipNames } from "../validation/JavaRelationshipNamingPlan.js";
@@ -366,6 +366,7 @@ export class JavaSpringCleanMultimoduleInfraDatabaseArtifactProducer
               { templateId: "infra-database-gateway-provider-relationship-test", model: testModel, outputVariables: outputs(`${model.className}Tests`) },
               { templateId: "infra-database-gateway-provider-relationship-test-fixture", model: testModel, outputVariables: outputs(`${model.className}Tests`) },
               { templateId: "infra-database-gateway-provider-relationship-integration-test", model: integrationModel, outputVariables: outputs(`${model.className}IT`) },
+              { templateId: "infra-database-gateway-provider-relationship-concurrency-test", model: createJavaRelationshipConcurrencyTestModel(testModel, testcontainersDatabaseImage, integrationTestProfileId), outputVariables: outputs(`${model.className}ConcurrencyIT`) },
             ];
           })()
         : [

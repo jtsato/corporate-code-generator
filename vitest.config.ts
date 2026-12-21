@@ -28,6 +28,7 @@ const toolchainSmokes = [
   "tests/smoke/java-multimodule-openapi.smoke.test.ts",
   "tests/smoke/java-multimodule-spring-context.smoke.test.ts",
   "tests/smoke/java-multimodule-http-runtime.smoke.test.ts",
+  "tests/smoke/java-multimodule-http-relationship.smoke.test.ts",
   "tests/smoke/java-multimodule-http-persistence-read.smoke.test.ts",
   "tests/smoke/java-multimodule-http-filter.smoke.test.ts",
   "tests/smoke/java-multimodule-find-by-id.smoke.test.ts",

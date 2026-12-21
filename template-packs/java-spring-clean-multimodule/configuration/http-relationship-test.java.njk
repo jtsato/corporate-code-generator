@@ -69,6 +69,12 @@ class {{ className }} {
         JsonNode items = OBJECT_MAPPER.readTree(response.body()).path("items");
         assertThat(items).hasSize(1);
         assertThat(items.get(0).path("id").asText()).isEqualTo(CHILD_ID);
+        assertThat(OBJECT_MAPPER.readTree(response.body()).path("totalItems").asLong()).isEqualTo(1L);
+
+        JsonNode secondPage = OBJECT_MAPPER.readTree(get("{{ subResourcePath }}?page=1&size=1").body());
+        assertThat(secondPage.path("items")).isEmpty();
+        assertThat(secondPage.path("page").asInt()).isEqualTo(1);
+        assertThat(secondPage.path("totalItems").asLong()).isEqualTo(1L);
     }
 
     @Test
@@ -102,6 +108,44 @@ class {{ className }} {
         assertThat(get("{{ endpointPath }}/" + CHILD_ID).statusCode()).isEqualTo(200);
     }
 
+{% if patchAttribute %}
+    @Test
+    void shouldKeepTheParentsWhenPatchOmitsThem() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> patched = patch("{{ endpointPath }}/" + CHILD_ID, {{ patchAttribute.bodyLiteral }});
+
+        assertThat(patched.statusCode()).isEqualTo(200);
+        JsonNode body = OBJECT_MAPPER.readTree(patched.body());
+        assertThat(body.path("{{ patchAttribute.jsonName }}").asText()).isEqualTo("{{ patchAttribute.expectedText }}");
+{% for relationship in relationships %}        assertThat(body.path("{{ relationship.jsonName }}").asText()).isEqualTo("{{ relationship.parentId }}");
+{% endfor %}    }
+{% endif %}{% if requiredRelationship %}
+    @Test
+    void shouldRejectPatchingARequiredParentToNull() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> response = patch("{{ endpointPath }}/" + CHILD_ID, "{\"{{ requiredRelationship.jsonName }}\":null}");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        JsonNode found = OBJECT_MAPPER.readTree(get("{{ endpointPath }}/" + CHILD_ID).body());
+        assertThat(found.path("{{ requiredRelationship.jsonName }}").isNull()).isFalse();
+    }
+{% endif %}{% if optionalRelationship %}
+    @Test
+    void shouldRemoveAnOptionalParentWhenPatchSendsNull() throws Exception {
+        createParents();
+        assertThat(post("{{ endpointPath }}", {{ childBodyLiteral }}).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> response = patch("{{ endpointPath }}/" + CHILD_ID, "{\"{{ optionalRelationship.jsonName }}\":null}");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(OBJECT_MAPPER.readTree(response.body()).path("{{ optionalRelationship.jsonName }}").isNull()).isTrue();
+        assertThat(OBJECT_MAPPER.readTree(get("{{ endpointPath }}/" + CHILD_ID).body()).path("{{ optionalRelationship.jsonName }}").isNull()).isTrue();
+    }
+{% endif %}
     private void createParents() throws Exception {
 {% for step in parentSteps %}        assertThat(post("{{ step.path }}", {{ step.bodyLiteral }}).statusCode()).isEqualTo(201);
 {% endfor %}    }
@@ -110,6 +154,14 @@ class {{ className }} {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> patch(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
             .build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }

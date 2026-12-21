@@ -87,6 +87,8 @@ export interface JavaRelationshipCommandModeTemplateModel {
   readonly patch: JavaRelationshipOperationTemplateModel;
   /** Statements run on restore, after the child is read, to lock and check its parents. */
   readonly restoreStatements: readonly string[];
+  /** Repository read used by writes before the parents are locked; it must not load the parents. */
+  readonly readForWriteMethodName: string;
 }
 
 export interface JavaRelationshipDeleteGuardTemplateModel {
@@ -134,6 +136,11 @@ export interface JavaRelationshipProviderTestRelationshipModel {
   readonly spareParentConstant: string;
   readonly createWithMissingParentArguments: readonly string[];
   readonly createWithDeletedParentArguments: readonly string[];
+  /** Create command that points this relationship at the spare parent, which has no children. */
+  readonly createWithSpareParentArguments: readonly string[];
+  readonly foreignKeyColumn: string;
+  readonly parentTable: string;
+  readonly parentIdentifierColumn: string;
   readonly createWithoutParentArguments?: readonly string[];
   readonly patchParentArguments: readonly string[];
   readonly patchRemoveParentArguments?: readonly string[];
@@ -167,5 +174,7 @@ export interface JavaRelationshipProviderTestTemplateModel {
   readonly updatedAttribute?: { readonly accessorName: string; readonly expectedConstantName: string };
   readonly relationships: readonly JavaRelationshipProviderTestRelationshipModel[];
   readonly tableName: string;
+  /** Tables to empty between concurrency iterations: the child first, then its parents from the most dependent. */
+  readonly cleanupTables: readonly string[];
   readonly auditedTimeProvider: boolean;
 }

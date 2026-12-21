@@ -27,6 +27,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID>, ListQ
     @EntityGraph(attributePaths = { "customer" })
     Page<OrderEntity> findAll(Predicate predicate, Pageable pageable);
 
+    @Query("select e from OrderEntity e where e.id = :id")
+    Optional<OrderEntity> findForWrite(@Param("id") UUID id);
+
     @Query("select count(child) > 0 from OrderEntity child where child.customer.id = :parentId and child.deletedAt is null and child.deletionScope = 'ACTIVE'")
     boolean existsActiveByCustomerId(@Param("parentId") UUID parentId);
 }

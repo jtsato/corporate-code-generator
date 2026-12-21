@@ -179,6 +179,7 @@ describe("Java multi-module profile foundation", () => {
       "infra-database-gateway-provider-relationship-test",
       "infra-database-gateway-provider-relationship-test-fixture",
       "infra-database-gateway-provider-relationship-integration-test",
+      "infra-database-gateway-provider-relationship-concurrency-test",
       "infra-database-test-application",
       "infra-database-persistence-entity",
       "infra-database-persistence-mapper",

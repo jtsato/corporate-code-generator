@@ -23,4 +23,10 @@ export interface JavaRelationshipHttpTestTemplateModel {
   readonly subResourcePath: string;
   readonly missingSubResourcePath: string;
   readonly hasChildMessageKey: string;
+  /** PATCH body that changes one plain attribute and leaves every relationship absent. */
+  readonly patchAttribute?: { readonly bodyLiteral: string; readonly jsonName: string; readonly expectedText: string };
+  /** First relationship that is required, for the PATCH null scenario that must answer 400. */
+  readonly requiredRelationship?: { readonly jsonName: string };
+  /** First optional relationship, for the PATCH null scenario that removes the parent. */
+  readonly optionalRelationship?: { readonly jsonName: string };
 }

@@ -474,6 +474,10 @@ templates:
     module: infra-database
     template: infra-database/provider-relationship-integration-test.java.njk
     output: infra/database/src/test/java/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.java
+  - id: infra-database-gateway-provider-relationship-concurrency-test
+    module: infra-database
+    template: infra-database/provider-relationship-concurrency-test.java.njk
+    output: infra/database/src/test/java/{{ packagePath }}/infra/database/domains/{{ domainName }}/{{ className }}.java
   - id: infra-database-test-application
     module: infra-database
     template: infra-database/test-application.java.njk

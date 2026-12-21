@@ -283,7 +283,7 @@ public class {{ className }} implements {{ gatewayType }} {
     public void {{ restoreMethodName }}({{ identifierType }} {{ identifierParameterName }}) {
         Objects.requireNonNull({{ identifierParameterName }}, "{{ identifierParameterName }}");
 
-        {{ persistenceEntityType }} entity = {{ repositoryFieldName }}.{{ repositoryFindByIdMethodName }}({{ identifierParameterName }})
+        {{ persistenceEntityType }} entity = {{ repositoryFieldName }}.{% if relationship.commandMode %}{{ relationship.commandMode.readForWriteMethodName }}{% else %}{{ repositoryFindByIdMethodName }}{% endif %}({{ identifierParameterName }})
             .orElseThrow(() -> new {{ notFoundExceptionType }}(
                 "{{ notFoundMessageKey }}",
                 "{{ notFoundDefaultMessage }}"

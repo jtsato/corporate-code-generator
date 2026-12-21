@@ -3,6 +3,8 @@ import type { JavaEntityRelationshipPersistenceModel } from "../model/JavaRelati
 import type { JavaRepositoryMethodTemplateModel } from "../model/JavaSpringDataRepositoryTemplateModel.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
 
+export const WRITE_READ_METHOD = "findForWrite";
+
 /**
  * Repository methods a relationship needs: parent fetch overrides on every read,
  * pessimistic parent locks, and active-child existence checks. Empty for entities
@@ -31,7 +33,19 @@ export function createJavaRelationshipRepositoryMethods(
       { override: true, entityGraphAttributePaths: paths, returnType: `Optional<${persistenceType}>`, name: "findById", parameters: [{ type: identifierType, name: identifierName }] },
       { override: true, entityGraphAttributePaths: paths, returnType: `List<${persistenceType}>`, name: "findAll", parameters: [{ type: "Predicate", name: "predicate" }] },
       { override: true, entityGraphAttributePaths: paths, returnType: `Page<${persistenceType}>`, name: "findAll", parameters: [{ type: "Predicate", name: "predicate" }, { type: "Pageable", name: "pageable" }] },
+      // Writes read the record before they can lock its parents. This read must leave the parents as
+      // uninitialised proxies: a parent loaded here would be a stale copy that the later lock query
+      // returns instead of the row it has just locked.
+      {
+        override: false,
+        query: `select e from ${persistenceType} e where e.${identifierName} = :${identifierName}`,
+        returnType: `Optional<${persistenceType}>`,
+        name: WRITE_READ_METHOD,
+        parameters: [{ type: identifierType, name: identifierName, queryParameter: identifierName }],
+      },
     );
+    imports.add("org.springframework.data.jpa.repository.Query");
+    imports.add("org.springframework.data.repository.query.Param");
   }
 
   for (const lockQuery of model.parentLockQueries) {

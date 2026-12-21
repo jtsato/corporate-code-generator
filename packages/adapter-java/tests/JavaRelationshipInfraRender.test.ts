@@ -110,6 +110,36 @@ describe("relationship persistence render", () => {
     expect(provider).toContain("new OrderEntity(command.id(), command.totalProvided() ? command.total() : current.getTotal(), current.getCreatedAt(), now, customerParent, referrerParent, warehouseParent)");
   });
 
+  it("reads the record without its parents before it locks them, so the lock returns fresh rows", async () => {
+    const files = await render([order, customer, region, warehouse]);
+    const repository = files.get("infra-database-repository:OrderRepository")!;
+    expect(repository).toContain('@Query("select e from OrderEntity e where e.id = :id")\n    Optional<OrderEntity> findForWrite(@Param("id") UUID id);');
+    const provider = files.get("infra-database-gateway-provider:OrderGatewayProvider")!;
+    const restore = provider.slice(provider.indexOf("public void restoreById"), provider.indexOf("private BooleanExpression"));
+    expect(restore).toContain("orderRepository.findForWrite(id)");
+    expect(restore.indexOf("findForWrite")).toBeLessThan(restore.indexOf("lockAllCustomer"));
+    expect(provider.match(/orderRepository\.findForWrite\(/g)).toHaveLength(3);
+    expect(provider).not.toMatch(/existing = orderRepository\.findById|current = orderRepository\.findById/);
+  });
+
+  it("generates a container concurrency test that races each write against the parent delete without a test transaction", async () => {
+    const files = await render([order, customer, region, warehouse]);
+    const test = files.get("infra-database-gateway-provider-relationship-concurrency-test:OrderGatewayProviderConcurrencyIT")!;
+    expect(test).toContain("@Transactional(propagation = Propagation.NOT_SUPPORTED)");
+    expect(test).toContain("new PostgreSQLContainer(");
+    expect(test).not.toContain("@Sql");
+    for (const name of ["Customer", "Referrer", "Warehouse"]) {
+      expect(test).toContain(`shouldNeverKeepAnActiveRecordUnderADeleted${name}WhenCreateRacesTheParentDelete`);
+      expect(test).toContain(`shouldNeverRestoreARecordUnderADeleted${name}WhenRestoreRacesTheParentDelete`);
+    }
+    expect(test).toContain("new CyclicBarrier(2)");
+    expect(test).toContain('JdbcTestUtils.deleteFromTables(jdbcTemplate, "orders", "warehouses", "customers", "regions")');
+    expect(test).toContain("write.succeeded() && parentDelete.conflicted() || write.notFound() && parentDelete.succeeded()");
+    expect(test).toContain("restore.succeeded() && parentDelete.conflicted() || restore.conflicted() && parentDelete.succeeded()");
+    expect(test).toContain("parent.deletion_scope <> 'ACTIVE'");
+    expect(files.get("infra-database-gateway-provider-relationship-integration-test:OrderGatewayProviderIT")).not.toContain("CyclicBarrier");
+  });
+
   it("rejects seeding a relationship target whose identifier cannot take distinct fixtures", async () => {
     const flag: Entity = { name: "Flag", attributes: [{ ...id, type: "boolean" }] };
     const child: Entity = { name: "Mark", attributes: [id], relationships: [relation("flag", flag, true)] };

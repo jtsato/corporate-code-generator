@@ -40,6 +40,7 @@
     "smoke:cors:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-cors.smoke.test.ts",
     "smoke:openapi:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-openapi.smoke.test.ts",
     "smoke:spring-context:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-spring-context.smoke.test.ts",
+    "smoke:http-relationship:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-http-relationship.smoke.test.ts",
     "smoke:http:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-http-runtime.smoke.test.ts",
     "smoke:http-persistence-read:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-http-persistence-read.smoke.test.ts",
     "smoke:http-filter:java-multimodule": "npm run build && vitest run tests/smoke/java-multimodule-http-filter.smoke.test.ts",

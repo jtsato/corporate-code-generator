@@ -123,7 +123,7 @@ public class OrderGatewayProvider implements OrderGateway {
 
         UUID customerId = command.customerId();
         CustomerEntity customerParent = requireActive(lockCustomer(customerId));
-        orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException("order.not-found", "Order was not found."));
+        orderRepository.findForWrite(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException("order.not-found", "Order was not found."));
         OrderEntity entity = new OrderEntity(command.id(), command.total(), command.status(), customerParent);
         if (hasActiveUniqueConflict(entity, command.id())) {
             throw new ConflictException(
@@ -140,7 +140,7 @@ public class OrderGatewayProvider implements OrderGateway {
     public Order patchWithRelationships(PatchOrderCommand command) {
         Objects.requireNonNull(command, "command");
 
-        OrderEntity current = orderRepository.findById(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException("order.not-found", "Order was not found."));
+        OrderEntity current = orderRepository.findForWrite(command.id()).filter(OrderEntity::isActive).orElseThrow(() -> new NotFoundException("order.not-found", "Order was not found."));
         UUID customerId = command.customerIdProvided() ? command.customerId() : current.getCustomer().getId();
         CustomerEntity customerParent = requireActive(lockCustomer(customerId));
         OrderEntity entity = new OrderEntity(command.id(), command.totalProvided() ? command.total() : current.getTotal(), command.statusProvided() ? command.status() : current.getStatus(), customerParent);
@@ -265,7 +265,7 @@ public class OrderGatewayProvider implements OrderGateway {
     public void restoreById(UUID id) {
         Objects.requireNonNull(id, "id");
 
-        OrderEntity entity = orderRepository.findById(id)
+        OrderEntity entity = orderRepository.findForWrite(id)
             .orElseThrow(() -> new NotFoundException(
                 "order.not-found",
                 "Order was not found."

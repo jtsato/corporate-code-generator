@@ -263,6 +263,11 @@ jobs:
         env:
           CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
 
+      - name: HTTP relationship smoke Java multi-module
+        run: npm run smoke:http-relationship:java-multimodule
+        env:
+          CODEGEN_REQUIRE_MAVEN_SMOKE: 'true'
+
       - name: Maven reactor smoke Java multi-module
         run: npm run smoke:maven-reactor:java-multimodule
         env:

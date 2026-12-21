@@ -86,6 +86,12 @@ class OrderHttpRelationshipTests {
         JsonNode items = OBJECT_MAPPER.readTree(response.body()).path("items");
         assertThat(items).hasSize(1);
         assertThat(items.get(0).path("id").asText()).isEqualTo(CHILD_ID);
+        assertThat(OBJECT_MAPPER.readTree(response.body()).path("totalItems").asLong()).isEqualTo(1L);
+
+        JsonNode secondPage = OBJECT_MAPPER.readTree(get("/customers/11111111-1111-1111-1111-111111111112/orders?page=1&size=1").body());
+        assertThat(secondPage.path("items")).isEmpty();
+        assertThat(secondPage.path("page").asInt()).isEqualTo(1);
+        assertThat(secondPage.path("totalItems").asLong()).isEqualTo(1L);
     }
 
     @Test
@@ -119,6 +125,32 @@ class OrderHttpRelationshipTests {
         assertThat(get("/orders/" + CHILD_ID).statusCode()).isEqualTo(200);
     }
 
+
+    @Test
+    void shouldKeepTheParentsWhenPatchOmitsThem() throws Exception {
+        createParents();
+        assertThat(post("/orders", "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"total\":124.45,\"status\":\"sample-3\",\"customerId\":\"11111111-1111-1111-1111-111111111112\"}").statusCode()).isEqualTo(201);
+
+        HttpResponse<String> patched = patch("/orders/" + CHILD_ID, "{\"total\":143.45}");
+
+        assertThat(patched.statusCode()).isEqualTo(200);
+        JsonNode body = OBJECT_MAPPER.readTree(patched.body());
+        assertThat(body.path("total").asText()).isEqualTo("143.45");
+        assertThat(body.path("customerId").asText()).isEqualTo("11111111-1111-1111-1111-111111111112");
+    }
+
+    @Test
+    void shouldRejectPatchingARequiredParentToNull() throws Exception {
+        createParents();
+        assertThat(post("/orders", "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"total\":124.45,\"status\":\"sample-3\",\"customerId\":\"11111111-1111-1111-1111-111111111112\"}").statusCode()).isEqualTo(201);
+
+        HttpResponse<String> response = patch("/orders/" + CHILD_ID, "{\"customerId\":null}");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        JsonNode found = OBJECT_MAPPER.readTree(get("/orders/" + CHILD_ID).body());
+        assertThat(found.path("customerId").isNull()).isFalse();
+    }
+
     private void createParents() throws Exception {
         assertThat(post("/customers", "{\"id\":\"11111111-1111-1111-1111-111111111112\",\"name\":\"sample-2\",\"email\":\"sample-3\"}").statusCode()).isEqualTo(201);
     }
@@ -127,6 +159,14 @@ class OrderHttpRelationshipTests {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> patch(String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
             .build();
         return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }

@@ -1,0 +1,170 @@
+package {{ packageName }};
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+{% for import in imports %}import {{ import }};
+{% endfor %}import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+
+/**
+ * Concurrency integration test for the relationships of {@link {{ providerType }}}.
+ *
+ * <p>Runs against {{ containerImage }} in a container because the guarantees under test come from
+ * the database engine: the parent row lock taken first by every write, the child-existence check
+ * that follows it, and READ COMMITTED visibility. There is no transactional test wrapper
+ * ({@code Propagation.NOT_SUPPORTED}), so every provider call commits on its own and the two
+ * competing calls really run in separate transactions.</p>
+ *
+ * <p>Each iteration empties the tables, re-seeds them from the same script as the slice test, and
+ * releases both calls at the same instant. The invariant is that an active {{ entityType }} never
+ * points at a deleted parent, and the only legal outcomes are "the write succeeded and the parent
+ * delete was refused with a conflict" or "the write was refused and the parent delete succeeded".</p>
+ *
+ * <p>Named {@code *IT}, so it runs under the {@code {{ profileId }}} Maven profile with Failsafe,
+ * which requires a running Docker daemon.</p>
+ */
+@Testcontainers
+@DataJpaTest
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({ {{ providerType }}.class{% for target in targetProviders %}, {{ target.type }}.class{% endfor %}{% if auditedTimeProvider %}, GetLocalDateTimeImpl.class{% endif %} })
+class {{ className }} {
+    private static final int ITERATIONS = 30;
+
+    @Container
+    private static final PostgreSQLContainer DATABASE = new PostgreSQLContainer("{{ containerImage }}");
+
+{% for constant in constants %}    private static final {{ constant.type }} {{ constant.name }} = {{ constant.javaExpression }};
+{% endfor %}
+    @Autowired
+    private {{ providerType }} {{ providerFieldName }};
+{% for target in targetProviders %}
+    @Autowired
+    private {{ target.type }} {{ target.fieldName }};
+{% endfor %}
+    @Autowired
+    private DataSource dataSource;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @DynamicPropertySource
+    static void registerContainerDataSource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", DATABASE::getJdbcUrl);
+        registry.add("spring.datasource.username", DATABASE::getUsername);
+        registry.add("spring.datasource.password", DATABASE::getPassword);
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+    }
+
+    @BeforeEach
+    void seed() {
+        reseed();
+    }
+{% for relationship in relationships %}
+    @Test
+    void shouldNeverKeepAnActiveRecordUnderADeleted{{ relationship.suffix }}WhenCreateRacesTheParentDelete() throws Exception {
+        for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+            reseed();
+
+            Outcome write = new Outcome();
+            Outcome parentDelete = new Outcome();
+            race(
+                () -> write.record(() -> {{ providerFieldName }}.createWithRelationships(new {{ createCommandType }}({% for argument in relationship.createWithSpareParentArguments %}{{ argument }}{% if not loop.last %}, {% endif %}{% endfor %}))),
+                () -> parentDelete.record(() -> {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.spareParentConstant }}))
+            );
+
+            assertThat(write.succeeded() && parentDelete.conflicted() || write.notFound() && parentDelete.succeeded())
+                .as("iteration %s: write=%s, parent delete=%s", iteration, write, parentDelete)
+                .isTrue();
+            assertNoActiveRecordUnderADeletedParent();
+        }
+    }
+
+    @Test
+    void shouldNeverRestoreARecordUnderADeleted{{ relationship.suffix }}WhenRestoreRacesTheParentDelete() throws Exception {
+        for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+            reseed();
+            {{ providerFieldName }}.deleteById({{ seededIdentifierConstantName }});
+
+            Outcome restore = new Outcome();
+            Outcome parentDelete = new Outcome();
+            race(
+                () -> restore.record(() -> {{ providerFieldName }}.restoreById({{ seededIdentifierConstantName }})),
+                () -> parentDelete.record(() -> {{ relationship.targetProviderFieldName }}.deleteById({{ relationship.activeParentConstant }}))
+            );
+
+            assertThat(restore.succeeded() && parentDelete.conflicted() || restore.conflicted() && parentDelete.succeeded())
+                .as("iteration %s: restore=%s, parent delete=%s", iteration, restore, parentDelete)
+                .isTrue();
+            assertNoActiveRecordUnderADeletedParent();
+        }
+    }
+{% endfor %}
+    private void reseed() {
+        JdbcTestUtils.deleteFromTables(jdbcTemplate{% for table in cleanupTables %}, "{{ table }}"{% endfor %});
+        new ResourceDatabasePopulator(new ClassPathResource("{{ providerType }}Tests.sql", {{ providerType }}Tests.class)).execute(dataSource);
+    }
+
+    private void assertNoActiveRecordUnderADeletedParent() {
+{% for relationship in relationships %}        assertThat(jdbcTemplate.queryForObject(
+            "select count(*) from {{ tableName }} child join {{ relationship.parentTable }} parent on child.{{ relationship.foreignKeyColumn }} = parent.{{ relationship.parentIdentifierColumn }} "
+                + "where child.deletion_scope = 'ACTIVE' and parent.deletion_scope <> 'ACTIVE'",
+            Long.class)).as("active {{ tableName }} rows under a deleted {{ relationship.parentTable }} row").isZero();
+{% endfor %}    }
+
+    /** Releases both actions together and waits for both to finish. */
+    private static void race(Runnable first, Runnable second) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        try {
+            List<Future<?>> futures = List.of(
+                executor.submit(() -> { await(barrier); first.run(); }),
+                executor.submit(() -> { await(barrier); second.run(); })
+            );
+            for (Future<?> future : futures) {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static void await(CyclicBarrier barrier) {
+        try {
+            barrier.await(30, TimeUnit.SECONDS);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    /** What one competing call did: it returned, or it raised the named domain exception. */
+    private static final class Outcome {
+        private volatile Throwable failure;
+        private volatile boolean returned;
+
+        void record(Runnable action) {
+            try {
+                action.run();
+                returned = true;
+            } catch (RuntimeException exception) {
+                failure = exception;
+            }
+        }
+
+        boolean succeeded() {
+            return returned;
+        }
+
+        boolean conflicted() {
+            return failure instanceof ConflictException;
+        }
+
+        boolean notFound() {
+            return failure instanceof NotFoundException;
+        }
+
+        @Override
+        public String toString() {
+            return returned ? "returned" : String.valueOf(failure);
+        }
+    }
+}
