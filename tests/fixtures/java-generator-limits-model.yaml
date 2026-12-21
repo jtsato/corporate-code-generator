@@ -41,10 +41,12 @@ entities:
       - { name: name, type: string, required: true }
     relationships:
       - { name: region, target: Region, cardinality: many-to-one, required: true }
-  # A child whose identifier is not named id, with a relationship.
+  # A child whose identifier is not named id, with a required relationship,
+  # and an optional relationship to a parent whose identifier is not named id.
   - name: Shelf
     attributes:
       - { name: code, type: string, identifier: true, required: true }
       - { name: label, type: string, required: true }
     relationships:
       - { name: store, target: Store, cardinality: many-to-one, required: true }
+      - { name: tag, target: Tag, cardinality: many-to-one, required: false }
