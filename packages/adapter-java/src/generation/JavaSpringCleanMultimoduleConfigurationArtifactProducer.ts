@@ -281,7 +281,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         const gatewayDependencies = (providerModel?.dependencies ?? []).map((dependency) => ({ type: dependency.type, parameterName: dependency.fieldName }));
         for (const dependency of gatewayDependencies) {
           const dependencyImport = providerImports.values().find((candidate) => candidate.endsWith(`.${dependency.type}`));
-          if (dependencyImport !== undefined) imports.add(dependencyImport);
+          imports.add(dependencyImport);
         }
         const entitySubResources = subResources.filter((plan) => plan.childIndex === entityIndex);
         for (const plan of entitySubResources) {
@@ -774,7 +774,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
             const constantName = toJavaConstantName(`${entity.name}_${attribute.name}`);
             const expectedJsonText = resolveJavaJsonTextExpectation(javaType.name, constantName);
             imports.add(javaType.import);
-            if (expectedJsonText.import !== undefined) imports.add(expectedJsonText.import);
+            imports.add(expectedJsonText.import);
             return {
               constantName,
               type: javaType.name,
@@ -1209,7 +1209,7 @@ export class JavaSpringCleanMultimoduleConfigurationArtifactProducer implements 
         httpImports.add("org.springframework.boot.test.context.SpringBootTest");
         httpImports.add("org.springframework.boot.test.web.server.LocalServerPort");
         httpImports.add("org.springframework.test.context.ActiveProfiles");
-        for (const fixture of fixtures) httpImports.add(fixture.type === "UUID" ? "java.util.UUID" : this.typeResolver.resolve(entity.attributes.find((attribute) => toJavaConstantName(`${entity.name}_${attribute.name}`) === fixture.constantName)!.type).import);
+        for (const attribute of entity.attributes) httpImports.add(this.typeResolver.resolve(attribute.type).import);
         if (entity.audited === true) {
           httpImports.add("java.time.LocalDateTime");
         }

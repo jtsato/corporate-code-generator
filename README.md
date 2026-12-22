@@ -1,8 +1,11 @@
 # Corporate Code Generator
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
+[![Lines of code](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=coverage)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
+[![Security issues](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=software_quality_security_issues)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=jtsato_corporate-code-generator&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=jtsato_corporate-code-generator)
 
 Describe your entities in a YAML model and get a ready-to-run, tested application that follows a corporate Golden Path. Generation is deterministic: the same model, profile, and versions always produce the same files, and no AI service is involved at generation time.
@@ -173,7 +176,10 @@ The contribution workflow is in [Contributing](CONTRIBUTING.md). Typecheck, buil
 
 - [Documentation index](docs/README.md)
 - [Solution Specification](docs/SOLUTION-SPECIFICATION.md)
-- Reference architectures: [Java](docs/target-architecture/REFERENCE-ARCHITECTURE.md), [NestJS](docs/target-architecture/NESTJS-REFERENCE-ARCHITECTURE.md), [.NET](docs/target-architecture/DOTNET-REFERENCE-ARCHITECTURE.md)
+- Reference architectures:
+  - [Java](docs/target-architecture/REFERENCE-ARCHITECTURE.md)
+  - [NestJS](docs/target-architecture/NESTJS-REFERENCE-ARCHITECTURE.md)
+  - [.NET](docs/target-architecture/DOTNET-REFERENCE-ARCHITECTURE.md)
 - [Capability Taxonomy](docs/target-architecture/CAPABILITY-TAXONOMY.md)
 - [ADR index](docs/adr/README.md)
 - [Current State](docs/project/CURRENT-STATE.md)
