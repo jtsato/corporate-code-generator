@@ -112,9 +112,10 @@ describe("planJavaSubResources", () => {
 });
 
 describe("createJavaRelationshipHttpTestModel", () => {
-  const model = createJavaRelationshipHttpTestModel(desk, 1, NAMESPACE);
+  const build = () => createJavaRelationshipHttpTestModel(desk, 1, NAMESPACE);
 
   it("describes only the relationships of the tested entity", () => {
+    const model = build();
     expect(model.relationships).toEqual([
       { jsonName: "reviewerId", parentId: "43" },
       { jsonName: "ownerId", parentId: "43" },
@@ -124,6 +125,7 @@ describe("createJavaRelationshipHttpTestModel", () => {
   });
 
   it("creates each ancestor once, parents first, with the identifiers of its own parents", () => {
+    const model = build();
     expect(model.parentSteps).toEqual([
       { path: "/teams", bodyLiteral: JSON.stringify(JSON.stringify({ id: 43 })) },
       {
@@ -179,8 +181,8 @@ describe("createJavaRelationshipProviderModel", () => {
     relationships: [relation("region", region, true)],
   };
   const application = applicationOf([{ ...region, audited: true }, store]);
-  const models = createJavaRelationshipPersistenceModels(application);
   const provider = (index: number) => {
+    const models = createJavaRelationshipPersistenceModels(application);
     const imports = new JavaImportCollector();
     const model = createJavaRelationshipProviderModel(application, index, models, NAMESPACE, imports)!;
     return { model, imports: imports.values() };
@@ -198,6 +200,15 @@ describe("createJavaRelationshipProviderModel", () => {
 });
 
 describe("createJavaRelationshipProviderTestModel", () => {
+  it("describes no relationships for an entity that is only a parent", () => {
+    const region: Entity = { name: "Region", attributes: [identifier("uuid")] };
+    const store: Entity = { name: "Store", attributes: [identifier("int32")], relationships: [relation("region", region, true)] };
+    const application = applicationOf([region, store]);
+    const models = createJavaRelationshipPersistenceModels(application);
+
+    expect(createJavaRelationshipProviderTestModel(application, 0, NAMESPACE, models).relationships).toEqual([]);
+  });
+
   const testModel = (entities: Entity[], index: number) => {
     const application = applicationOf(entities);
     return createJavaRelationshipProviderTestModel(application, index, NAMESPACE, createJavaRelationshipPersistenceModels(application));

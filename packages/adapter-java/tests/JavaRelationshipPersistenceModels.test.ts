@@ -22,17 +22,19 @@ const customer: Entity = { name: "Customer", audited: true, attributes: [id, { n
 const warehouse: Entity = { name: "Warehouse", attributes: [{ ...id, type: "int32" }] };
 const order: Entity = { name: "Order", audited: true, attributes: [id, { name: "total", type: "decimal", required: true }], relationships: [relation("customer", customer, true), relation("referrer", customer, false), relation("warehouse", warehouse, true)] };
 const application: ApplicationModel = { schemaVersion: "1.1", name: "shop", namespace: "io.example", entities: [order, customer, region, warehouse] };
-const models = createJavaRelationshipPersistenceModels(application);
+const modelsOf = () => createJavaRelationshipPersistenceModels(application);
 const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? null));
 
 describe.each(application.entities.map((entity, index) => [entity.name, index] as const))("relationship models of %s", (name, index) => {
   it("describes the provider", () => {
+    const models = modelsOf();
     const imports = new JavaImportCollector();
     const model = createJavaRelationshipProviderModel(application, index, models, "io.example", imports);
     expect(roundTrip({ model, imports: imports.values() })).toEqual(expected[`provider:${name}`]);
   });
 
   it("describes the repository methods", () => {
+    const models = modelsOf();
     const entity = application.entities[index]!;
     const imports = new JavaImportCollector();
     const methods = createJavaRelationshipRepositoryMethods(models, index, entity.attributes[0]!.type === "int32" ? "Integer" : "UUID", "id", imports);
@@ -40,6 +42,7 @@ describe.each(application.entities.map((entity, index) => [entity.name, index] a
   });
 
   it("describes the provider test only for entities with parents", () => {
+    const models = modelsOf();
     if (models[index]!.parents.length === 0) {
       expect(expected[`test:${name}`]).toBeUndefined();
       return;

@@ -55,3 +55,24 @@ describe("JavaEntityTransformer", () => {
     );
   });
 });
+
+describe("createJavaEntityTemplateModel self validation", () => {
+  const order: Entity = { name: "Order", attributes: [id, { name: "note", type: "string", required: false }] };
+
+  it("validates an entity as soon as one of its attributes is required", () => {
+    const model = createJavaEntityTemplateModel(order, "io.example.core.domains.order.model", undefined, true);
+
+    expect(model.extendsType).toBe("SelfValidating<Order>");
+    expect(model.validateSelf).toBe(true);
+  });
+
+  it("replaces only the domain package suffix when the namespace also starts a segment with 'domain'", () => {
+    const model = createJavaEntityTemplateModel(order, "io.domainsoft.core.domains.order.model", undefined, true);
+
+    expect(model.imports).toEqual([
+      "io.domainsoft.core.common.validation.SelfValidating",
+      "jakarta.validation.constraints.NotNull",
+      "java.util.UUID",
+    ]);
+  });
+});

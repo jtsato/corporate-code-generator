@@ -132,3 +132,73 @@ describe("planJavaRelationshipNames diagnostics", () => {
     expect(planned).not.toHaveProperty("identifierImport");
   });
 });
+
+describe("planJavaRelationshipNames generated names and SQL identifier limits", () => {
+  const issuesFor = (entities: Entity[]) => planJavaRelationshipNames(applicationOf(entities)).issues;
+  const team: Entity = { name: "Team", attributes: [identifier()] };
+  const referring = (name: string, relationshipName: string, attributes: Attribute[] = []): Entity => ({
+    name,
+    attributes: [identifier(), ...attributes],
+    relationships: [{ name: relationshipName, target: team, cardinality: "many-to-one", required: true, onDelete: "restrict" }],
+  });
+  const conflict = (index: number, scope: string, name: string, previous: string) => ({
+    code: "JAVA011",
+    message: `Derived ${scope} '${name}' conflicts with ${previous}.`,
+    path: `entities[0].attributes[${index}].name`,
+  });
+  const generated = (index: number, column: string, property: string, getter: string) => [
+    conflict(index, "column", column, `generated ${column}`),
+    conflict(index, "property", property, `generated ${property}`),
+    conflict(index, "accessor", getter, `generated ${getter}`),
+  ];
+  const invalidSql = (name: string) => ({
+    code: "JAVA010",
+    message: `Invalid or reserved SQL identifier '${name}'.`,
+    path: "entities[1].relationships[0].name",
+  });
+
+  it("reports both the column and the command property an attribute takes from a relationship", () => {
+    expect(issuesFor([team, referring("Agent", "team", [text("teamId")])])).toStrictEqual([
+      { code: "JAVA011", message: "Derived column 'team_id' conflicts with entities[1].attributes[1].name.", path: "entities[1].relationships[0].name" },
+      { code: "JAVA011", message: "Derived property 'teamId' conflicts with entities[1].attributes[1].name.", path: "entities[1].relationships[0].name" },
+    ]);
+  });
+
+  it("reserves the soft deletion names and the inherited accessor", () => {
+    const agent: Entity = { name: "Agent", attributes: [identifier(), text("deletedAt"), text("deletionScope"), text("class")] };
+
+    expect(issuesFor([agent])).toStrictEqual([
+      ...generated(1, "deleted_at", "deletedAt", "getDeletedAt"),
+      ...generated(2, "deletion_scope", "deletionScope", "getDeletionScope"),
+      { code: "JAVA010", message: "Invalid Java property 'class'.", path: "entities[0].attributes[3].name" },
+      conflict(3, "accessor", "getClass", "inherited Object.getClass"),
+    ]);
+  });
+
+  it("reserves the auditing names on audited entities only", () => {
+    const agent: Entity = { name: "Agent", attributes: [identifier(), text("createdAt"), text("updatedAt")] };
+
+    expect(issuesFor([agent])).toStrictEqual([]);
+    expect(issuesFor([{ ...agent, audited: true }])).toStrictEqual([
+      ...generated(1, "created_at", "createdAt", "getCreatedAt"),
+      ...generated(2, "updated_at", "updatedAt", "getUpdatedAt"),
+    ]);
+  });
+
+  it("accepts a 63 character relationship column", () => {
+    const name = "r".repeat(60);
+
+    expect(issuesFor([team, referring("A", name)])).toStrictEqual([invalidSql(`fk_as_${name}_id`)]);
+  });
+
+  it("rejects a 64 character relationship column and a 64 character foreign key", () => {
+    const column = "r".repeat(61);
+    const foreignKey = "r".repeat(54);
+
+    expect(issuesFor([team, referring("A", column)])).toStrictEqual([
+      invalidSql(`${column}_id`),
+      invalidSql(`fk_as_${column}_id`),
+    ]);
+    expect(issuesFor([team, referring("Ab", foreignKey)])).toStrictEqual([invalidSql(`fk_abs_${foreignKey}_id`)]);
+  });
+});
