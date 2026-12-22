@@ -606,7 +606,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.24 Validation
 
-Milestone 8.24 makes the `memory` persistence of the .NET Golden Path keep an active parent for every active record under [ADR-135](../adr/ADR-135-dotnet-relationship-rules.md): the parent checks, the `404` and `409` answers in both locales, and one gate for the writes that depend on a relationship. `efcore` still checks nothing (milestone 8.25), and `GEN001` keeps rejecting relationship models, so the output below was generated through the in-memory overlay `tests/support/DotNetRelationshipOverlay.ts`. Run context: main workspace, Windows, base commit `a0ff4a3`; date: 2026-12-22. Validated locally; CI pending.
+Milestone 8.24 makes the `memory` persistence of the .NET Golden Path keep an active parent for every active record under [ADR-135](../adr/ADR-135-dotnet-relationship-rules.md): the parent checks, the `404` and `409` answers in both locales, and one gate for the writes that depend on a relationship. `efcore` still checks nothing (milestone 8.25), and `GEN001` keeps rejecting relationship models, so the output below was generated through the in-memory overlay `tests/support/DotNetRelationshipOverlay.ts`. Run context: main workspace, Windows, base commit `a0ff4a3`; date: 2026-12-22. CI passed on commit `a6226d7`: Continuous Integration (run 51170450900), .NET Golden Path (51170450932), NestJS Golden Path (51170450911) and Java Golden Paths (51170451058).
 
 | Model | `memory`: files / tests | `efcore`: files / tests |
 | --- | --- | --- |
