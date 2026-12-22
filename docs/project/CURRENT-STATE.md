@@ -25,7 +25,7 @@ npm run build
 
 ### Model schema versions
 
-The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals. Generation rejects relationships (ADR-125) and supports shared plural naming for schema 1.0 and 1.1 (ADR-126). Java multimodule has an internal relationship naming plan and schema 1.1 SQL column checks (ADR-127); the global guard still blocks relationship generation before the adapter plan is invoked. Schema 1.0 itself remains unchanged.
+The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals; plural naming is shared by schema 1.0 and 1.1 (ADR-126). `java-spring-clean-multimodule` generates relationships when `core`, `entrypoints-rest`, `infra-database` and `configuration` are selected ([Relationships](#relationships-many-to-one-java-multimodule)); every other profile and any partial selection is rejected with `GEN001` before the adapter runs (ADR-131). `dotnet-clean-architecture` has an internal relationship naming plan and its validation (ADR-134), which `GEN001` keeps unreachable from the CLI. Schema 1.0 itself remains unchanged.
 
 ### Profiles, versions, and modules
 
@@ -603,6 +603,17 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 - Every full profile contains the expected `8` `.csproj` paths and `.slnx` project list. The gate compares the exact allowed `ProjectReference` graph, forbids outward production imports from Core, Infra.Persistence, and WebApi, allows EF Core imports only in EF Core Infra.Persistence, and rejects `TimeProvider` outside Bootstrap.
 - Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
 - `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
+
+## Milestone 8.22 Validation
+
+Milestone 8.22 adds the .NET relationship naming plan and its validation under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md). It generates nothing new: `dotnet-clean-architecture` declares no relationship capability, so `examples/customer-order-service` is rejected with `GEN001` under both persistence options. Run context: main workspace, Windows; date: 2026-12-22. CI has not run for this milestone yet.
+
+- `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`164` files, `2,016` passed, `1` skipped), 58 tests of them new. The golden integration tests passed unmodified (`10` files, `11` tests); no golden, template, manifest, profile or Core file changed.
+- Dry-run counts are unchanged for the wallet, audited wallet and composite models, in the order full, `build`, `core`, `infra-persistence`, `web-api`, `bootstrap`: `153/10/72/97/108/142` (memory) and `156/10/72/99/108/145` (EF Core); audited `156/10/73/98/109/145` and `159/10/73/100/109/148`.
+- The .NET and Java plans agree on JSON field, route, sub-resource qualifier, identifier type and required flag for the three relationship models of the repository and for five relationship name spellings; the columns differ (`CustomerId`, `customer_id`).
+- EF Core 10.0.16 with Npgsql 10.0.0 shortens convention names to 63 characters and keeps them distinct, so no length error exists. SQLite rejects two columns that differ only in letter case, which `DOTNET023` reports first.
+- Stryker on the seven new or changed source files: 98.51% with no timeouts left (1,055 killed, 14 survived, 2 without coverage), after rerunning the 97 timed-out mutants with `timeoutMS` 60,000, which exposed further survivors. The three survivors in the new files are equivalent mutants. The whole `dotnet` shard was not run.
+- The native .NET smokes were not run: generated output is unchanged.
 
 ## Milestone 8.21 Validation
 

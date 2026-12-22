@@ -5,6 +5,7 @@ import type {
 } from "@corporate-code-generator/core";
 
 import type { DotNetEntityTemplateModel } from "../model/DotNetTemplateModels.js";
+import { toTableName } from "../naming/DatabaseNames.js";
 import {
   EFCORE_INFRA_PACKAGE_REFERENCES,
   EFCORE_INTEGRATION_TEST_PACKAGE_REFERENCES,
@@ -145,7 +146,7 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
           typeName: entity.names.persistenceEntity,
           namespace: entity.namespaces.persistenceModels,
           dbSetName: entity.featureName,
-          tableName: entity.featureName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+          tableName: toTableName(entity.featureName),
           audited: entity.audited,
           identifier: entity.identifier.name,
           properties: entity.properties.map((property) => ({

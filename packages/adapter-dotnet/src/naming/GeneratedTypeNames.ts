@@ -68,6 +68,14 @@ export interface EntityTypeNames {
   readonly endpoints: string;
 }
 
+/** The names of the types one many-to-one relationship adds to the child entity's feature (ADR-134). */
+export interface RelationshipTypeNames {
+  readonly getPageQuery: string;
+  readonly getPageQueryValidator: string;
+  readonly getPageUseCaseInterface: string;
+  readonly getPageUseCase: string;
+}
+
 /** A type an entity generates, with the namespace that declares it, relative to the root namespace. */
 export interface GeneratedTypeName {
   readonly name: string;
@@ -142,6 +150,31 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     presenter: `${typeName}Presenter`,
     endpoints: `${typeName}Endpoints`,
   };
+}
+
+/** The single source of the per-relationship generated type names; `segment` is the relationship name in Pascal case. */
+export function relationshipTypeNames(typeName: string, segment: string): RelationshipTypeNames {
+  return {
+    getPageQuery: `Get${typeName}PageBy${segment}Query`,
+    getPageQueryValidator: `Get${typeName}PageBy${segment}QueryValidator`,
+    getPageUseCaseInterface: `IGet${typeName}PageBy${segment}UseCase`,
+    getPageUseCase: `Get${typeName}PageBy${segment}UseCase`,
+  };
+}
+
+/** Every type a relationship generates, with its location in the child entity's feature. */
+export function relationshipGeneratedTypeNames(
+  featureName: string,
+  names: RelationshipTypeNames,
+): readonly GeneratedTypeName[] {
+  const core = `Core.Domains.${featureName}`;
+
+  return [
+    { name: names.getPageQuery, location: `${core}.Queries` },
+    { name: names.getPageQueryValidator, location: `${core}.Queries` },
+    { name: names.getPageUseCaseInterface, location: `${core}.UseCases` },
+    { name: names.getPageUseCase, location: `${core}.UseCases` },
+  ];
 }
 
 /**

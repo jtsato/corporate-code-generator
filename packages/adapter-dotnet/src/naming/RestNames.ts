@@ -65,6 +65,11 @@ export function restoreEndpointName(typeName: string): string {
   return `Restore${typeName}`;
 }
 
+/** `GetOrderPageByCustomer`: the operation name of the endpoint that lists the children of one parent. */
+export function getPageByRelationshipEndpointName(typeName: string, segment: string): string {
+  return `Get${typeName}PageBy${segment}`;
+}
+
 /** `MapWalletEndpoints`: the extension method that maps both endpoints. */
 export function mapEndpointsMethodName(typeName: string): string {
   return `Map${typeName}Endpoints`;
@@ -97,4 +102,13 @@ export function deletedByIdPath(typeName: string, override?: string): string {
 /** `/wallets/{id}/restore`: the route of the restore endpoint. */
 export function restorePath(typeName: string, override?: string): string {
   return `${getByIdPath(typeName, override)}/restore`;
+}
+
+/**
+ * The route that lists the children of one parent: `/customers/{id}/orders`, or
+ * `/customers/{id}/relationships/billing-customer/orders` when the child has
+ * several relationships to the same parent and a qualifier tells them apart.
+ */
+export function relationshipCollectionPath(parentPath: string, childPath: string, qualifier?: string): string {
+  return `${parentPath}/{id}${qualifier === undefined ? "" : `/relationships/${qualifier}`}${childPath}`;
 }

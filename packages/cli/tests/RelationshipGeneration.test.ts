@@ -15,6 +15,15 @@ describe("unsupported model capabilities", () => {
       expect(writer).not.toHaveBeenCalled();
     } finally { render.mockRestore(); }
   });
+  it.each(["memory", "efcore"])("keeps customer-order-service blocked for .NET with %s persistence", async (persistence) => {
+    const writer = vi.fn(async () => undefined);
+    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
+    try {
+      await expect(new GenerateCommand(writer).generate({ modelPath: "examples/customer-order-service/model.yaml", profileId: "dotnet-clean-architecture", moduleIds: [], optionAssignments: new Map([["persistence", persistence]]), outputDirectory: "unused", dryRun: false })).rejects.toMatchObject({ code: "GEN001" });
+      expect(render).not.toHaveBeenCalled();
+      expect(writer).not.toHaveBeenCalled();
+    } finally { render.mockRestore(); }
+  });
   it("validates a semantically supported 1.1 model", async () => {
     const model = { schemaVersion: "1.1", application: { name: "app" }, entities: [
       { name: "Item", plural: "Items", attributes: [{ name: "id", type: "uuid" }], relationships: [{ name: "owner", target: "Owner", cardinality: "many-to-one" }] },

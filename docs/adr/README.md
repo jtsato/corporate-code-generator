@@ -131,3 +131,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [131](ADR-131-capability-driven-relationship-guard.md) | Capability-driven relationship guard | Accepted | Not recorded | 125 (blanket rejection) | Not recorded |
 | [132](ADR-132-relationship-i18n-and-sub-resource.md) | Relationship messages and sub-resource | Accepted | Not recorded | Not recorded | Not recorded |
 | [133](ADR-133-sharded-generator-mutation-testing.md) | Generator mutation testing sharded by layer | Accepted | Not recorded | Not recorded | Not recorded |
+| [134](ADR-134-dotnet-relationship-naming-and-mapping.md) | .NET relationship naming and mapping | Accepted | Not recorded | Not recorded | Not recorded |

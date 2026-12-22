@@ -5,11 +5,13 @@ import {
   toCSharpName,
   toFeatureName,
 } from "../naming/CSharpNames.js";
+import { toTableName } from "../naming/DatabaseNames.js";
 import {
   entityTypeNames,
   generatedTypeNames,
   type EntityTypeNames,
   type GeneratedTypeName,
+  type RelationshipTypeNames,
 } from "../naming/GeneratedTypeNames.js";
 import { POSTGRES_RESERVED_TABLE_NAMES } from "./PostgresReservedNames.js";
 import { collectionSegment } from "../naming/RestNames.js";
@@ -28,6 +30,7 @@ import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
 } from "./DotNetModelValidationError.js";
+import { relationshipIssues } from "./RelationshipValidation.js";
 
 // Members invoked by generated EF Core code, plus the enclosing type and override.
 const RESERVED_DB_CONTEXT_MEMBERS: ReadonlySet<string> = new Set([
@@ -68,6 +71,8 @@ export interface ImportedNamespaceGroup {
   readonly namespaces: readonly string[];
   /** The generated types the files refer to; the first argument is the entity's own record. */
   readonly referenced: (typeName: string, names: EntityTypeNames) => readonly string[];
+  /** The generated types of a relationship the files refer to. */
+  readonly relationshipReferenced?: (names: RelationshipTypeNames) => readonly string[];
 }
 
 /** What the Bootstrap registrations and the composition root tests refer to for every entity. */
@@ -136,6 +141,7 @@ export const IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
       names.tombstonePageResponse,
       names.presenter,
     ],
+    relationshipReferenced: (names) => [names.getPageUseCaseInterface],
   },
   {
     label: "web API endpoint tests",
@@ -166,17 +172,20 @@ export const IMPORTED_NAMESPACE_GROUPS: readonly ImportedNamespaceGroup[] = [
       names.getDeletedPageUseCaseInterface,
       names.getDeletedPageUseCase,
     ],
+    relationshipReferenced: (names) => [names.getPageUseCaseInterface, names.getPageUseCase],
   },
   {
     // The Web SDK imports these into Bootstrap, so the registrations see them without a using.
     label: "bootstrap registrations",
     namespaces: DOTNET_WEB_SDK_IMPLICIT_USINGS,
     referenced: bootstrapReferenced,
+    relationshipReferenced: (names) => [names.getPageUseCaseInterface, names.getPageUseCase],
   },
   {
     label: "bootstrap tests",
     namespaces: ["Microsoft.AspNetCore.Mvc.Testing", "Microsoft.Extensions.DependencyInjection"],
     referenced: bootstrapReferenced,
+    relationshipReferenced: (names) => [names.getPageUseCaseInterface, names.getPageUseCase],
   },
 ];
 
@@ -228,6 +237,12 @@ export class DotNetModelValidator {
       this.validateProperties(names, issues);
     }
 
+    issues.push(...relationshipIssues(application, {
+      rootSegments,
+      importedNamespaceGroups: this.importedNamespaceGroups,
+      typeNames: this.typeNames,
+    }));
+
     if (issues.length > 0) {
       throw new DotNetModelValidationError(issues);
     }
@@ -261,7 +276,7 @@ export class DotNetModelValidator {
     }
     const feature = toFeatureName(entity.name, plural);
     const route = collectionSegment(feature, feature);
-    const table = feature.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+    const table = toTableName(feature);
     const reservedTable = application.schemaVersion === "1.1" && POSTGRES_RESERVED_TABLE_NAMES.has(table);
     if (table.length > 63 || reservedTable) issues.push({ code: "DOTNET021", message: `Derived table '${table}' is reserved or exceeds 63 characters.`, path });
     if (RESERVED_DB_CONTEXT_MEMBERS.has(feature)) issues.push({ code: "DOTNET021", message: `DbSet '${feature}' conflicts with a generated or inherited DbContext member used by generated code.`, path });
