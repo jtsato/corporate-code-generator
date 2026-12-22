@@ -1,5 +1,7 @@
 import type { PrimitiveType } from "@corporate-code-generator/core";
 
+import type { EntityTypeNames } from "../naming/GeneratedTypeNames.js";
+
 export interface DotNetPropertyTemplateModel {
   readonly name: string;
   /** Full C# type, including the `?` of an optional attribute. */
@@ -580,6 +582,114 @@ export interface DotNetSubResourceTemplateModel {
   readonly rejectNullTests: readonly { readonly methodName: string; readonly message: string }[];
 }
 
+/** The gate the guarded providers of the application share. */
+export interface DotNetPersistenceTransactionTemplateModel {
+  readonly typeName: string;
+  readonly namespace: string;
+  readonly testNamespace: string;
+}
+
+/** The repository of another entity that a guarded provider reads. */
+export interface DotNetGuardRepositoryTemplateModel {
+  readonly typeName: string;
+  readonly field: string;
+  readonly namespace: string;
+}
+
+/** The parent records a provider test stores first: both samples, so every sample of the child finds its parent. */
+export interface DotNetParentStoreTemplateModel {
+  readonly repository: DotNetGuardRepositoryTemplateModel;
+  readonly entityType: string;
+  readonly modelsNamespace: string;
+  readonly records: readonly (readonly DotNetInitializerTemplateModel[])[];
+}
+
+/** What the provider tests of an entity need besides its own repository. Empty for a plain provider. */
+export interface DotNetProviderTestGuardsTemplateModel {
+  readonly parentStores: readonly DotNetParentStoreTemplateModel[];
+  readonly writeUsings: readonly string[];
+  /** The last arguments of a create, update or restore provider. */
+  readonly writeArguments: string;
+  readonly deleteUsings: readonly string[];
+  /** The last arguments of a delete provider. */
+  readonly deleteArguments: string;
+}
+
+/** A check of a guarded provider: when `condition` holds, the provider throws with this message. */
+export interface DotNetRelationshipCheckTemplateModel {
+  readonly condition: string;
+  readonly messageKey: string;
+  readonly message: string;
+}
+
+/** What the providers of an entity check to keep an active child with an active parent (ADR-135). */
+export interface DotNetRelationshipGuardsTemplateModel {
+  readonly transaction: DotNetPersistenceTransactionTemplateModel;
+  readonly parentRepositories: readonly DotNetGuardRepositoryTemplateModel[];
+  /** The checks of a create, an update and a restore, in the order they run. Empty when the entity is no child. */
+  readonly parentChecks: readonly (DotNetRelationshipCheckTemplateModel & {
+    readonly restoreCondition: string;
+    readonly restoreMessageKey: string;
+    readonly restoreMessage: string;
+  })[];
+  readonly childRepositories: readonly DotNetGuardRepositoryTemplateModel[];
+  /** The checks of a deletion, in the order they run. Empty when the entity is no parent. */
+  readonly childChecks: readonly DotNetRelationshipCheckTemplateModel[];
+  /** One repository method per foreign key of the entity. */
+  readonly foreignKeyLookups: readonly { readonly methodName: string; readonly property: string; readonly type: string }[];
+  readonly tests: DotNetProviderTestGuardsTemplateModel;
+}
+
+export interface DotNetExpectedMessageTemplateModel {
+  readonly messageKey: string;
+  readonly message: string;
+  readonly localizedMessage: string;
+}
+
+/** The provider tests and the HTTP tests of the rules between a child and one parent. */
+export interface DotNetRelationshipGuardTestTemplateModel {
+  readonly names: { readonly providerTests: string; readonly httpTests: string };
+  readonly transaction: DotNetPersistenceTransactionTemplateModel;
+  readonly child: {
+    readonly typeName: string;
+    readonly names: EntityTypeNames;
+    readonly repository: DotNetGuardRepositoryTemplateModel;
+    readonly identifierValue: string;
+    /** A child of the parent under test. */
+    readonly initializers: readonly DotNetInitializerTemplateModel[];
+    /** The same child, of a parent that always exists. */
+    readonly otherInitializers: readonly DotNetInitializerTemplateModel[];
+    readonly route: string;
+    readonly path: string;
+    readonly body: string;
+    readonly otherBody: string;
+    /** Moves the child to the parent under test. */
+    readonly patchBody: string;
+    readonly notFoundMessage: string;
+  };
+  readonly parent: {
+    readonly typeName: string;
+    readonly names: EntityTypeNames;
+    readonly providersNamespace: string;
+    readonly audited: boolean;
+    readonly repository: DotNetGuardRepositoryTemplateModel;
+    readonly identifierValue: string;
+    readonly initializers: readonly DotNetInitializerTemplateModel[];
+    readonly route: string;
+    readonly path: string;
+    readonly body: string;
+  };
+  readonly parentStores: readonly DotNetParentStoreTemplateModel[];
+  readonly parentSteps: readonly DotNetRequestStepTemplateModel[];
+  readonly usings: readonly string[];
+  readonly writeArguments: string;
+  readonly deleteArguments: string;
+  readonly localeTag: string;
+  readonly missingParent: DotNetExpectedMessageTemplateModel;
+  readonly hasChildren: DotNetExpectedMessageTemplateModel;
+  readonly deletedParent: DotNetExpectedMessageTemplateModel;
+}
+
 export interface DotNetEntityTemplateModel {
   readonly name: string;
   readonly typeName: string;
@@ -603,6 +713,10 @@ export interface DotNetEntityTemplateModel {
   readonly parentSteps: readonly DotNetRequestStepTemplateModel[];
   /** One read-only collection per relationship of this entity. */
   readonly subResources: readonly DotNetSubResourceTemplateModel[];
+  /** Set when the persistence option enforces relationships and the entity takes part in one. */
+  readonly guards?: DotNetRelationshipGuardsTemplateModel;
+  /** Set together with `guards`: one per relationship of the entity. */
+  readonly guardTests?: readonly DotNetRelationshipGuardTestTemplateModel[];
   readonly identifier: DotNetIdentifierTemplateModel;
   /** Message key of the ValidationException every validation failure throws. */
   readonly validationMessageKey: string;
@@ -683,6 +797,8 @@ export interface DotNetInfraPersistenceNamespacesTemplateModel {
 
 export interface DotNetInfraPersistenceTemplateModel {
   readonly namespaces: DotNetInfraPersistenceNamespacesTemplateModel;
+  /** Set when a provider of the application is guarded. */
+  readonly transaction?: DotNetPersistenceTransactionTemplateModel;
 }
 
 export interface DotNetFilterAliasTemplateModel {

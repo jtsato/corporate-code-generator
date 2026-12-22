@@ -1,0 +1,272 @@
+using {{ namespaces.commonsExceptions }};
+{%- if parent.audited %}
+using {{ namespaces.commonsTime }};
+{%- endif %}
+using {{ namespaces.models }};
+using {{ transaction.namespace }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+{%- for using in usings %}
+using {{ using }};
+{%- endfor %}
+using {{ parent.providersNamespace }};
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+/// <summary>
+/// The rules between {{ child.typeName }} and its {{ parent.typeName }}. The interleavings are fixed, not timed:
+/// the test holds the gate, starts the write, changes the other record, and releases the gate.
+/// </summary>
+public sealed class {{ names.providerTests }} : IAsyncLifetime
+{
+    private readonly {{ child.repository.typeName }} {{ child.repository.field }} = new();
+{%- for store in parentStores %}
+    private readonly {{ store.repository.typeName }} {{ store.repository.field }} = new();
+{%- endfor %}
+    private readonly {{ transaction.typeName }} transaction = new();
+    private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private {{ child.names.createProvider }} Create => new({{ child.repository.field }}{{ writeArguments }});
+
+    private {{ child.names.updateProvider }} Update => new({{ child.repository.field }}{{ writeArguments }});
+
+    private {{ child.names.restoreProvider }} Restore => new({{ child.repository.field }}{{ writeArguments }});
+
+    private {{ parent.names.deleteProvider }} DeleteParent => new({{ parent.repository.field }}{% if parent.audited %}, new FixedClock(){% endif %}{{ deleteArguments }});
+
+    public async ValueTask InitializeAsync()
+    {
+{%- for store in parentStores %}
+{%- for record in store.records %}
+        await {{ store.repository.field }}.AddAsync(new {{ store.entityType }}
+        {
+{%- for initializer in record %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, Token);
+{%- endfor %}
+{%- endfor %}
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task RejectsAWriteWhoseParentIsUnknown()
+    {
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Create.ExecuteAsync(Child(), Token)));
+        await StoreChildAsync();
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Update.ExecuteAsync(Child(), Token)));
+    }
+
+    [Fact]
+    public async Task RejectsAWriteWhoseParentIsDeleted()
+    {
+        await StoreParentAsync();
+        await DeleteParentRecordAsync();
+
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Create.ExecuteAsync(Child(), Token)));
+        await StoreChildAsync();
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Update.ExecuteAsync(Child(), Token)));
+    }
+
+    [Fact]
+    public async Task RejectsARestoreWhoseParentIsDeleted()
+    {
+        await StoreParentAsync();
+        await StoreChildAsync();
+        await DeleteChildAsync();
+        await DeleteParentRecordAsync();
+
+        AssertDeletedParent(await Assert.ThrowsAsync<ConflictException>(() => Restore.ExecuteAsync({{ child.identifierValue }}, Token)));
+        Assert.Null(await {{ child.repository.field }}.FindByIdAsync({{ child.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task KeepsAParentUntilItsLastActiveChildIsDeleted()
+    {
+        await StoreParentAsync();
+        await StoreChildAsync();
+
+        AssertActiveChildren(await Assert.ThrowsAsync<ConflictException>(() => DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token)));
+        await DeleteChildAsync();
+
+        Assert.True(await DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task RejectsACreationThatWaitedWhileItsParentWasDeleted()
+    {
+        await StoreParentAsync();
+        var gate = Hold();
+        var write = Create.ExecuteAsync(Child(), Token);
+        Assert.False(write.IsCompleted);
+
+        await DeleteParentRecordAsync();
+        release.SetResult();
+
+        await gate;
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => write));
+        Assert.Null(await {{ child.repository.field }}.FindByIdAsync({{ child.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task RejectsAnUpdateThatWaitedWhileItsParentWasDeleted()
+    {
+        await StoreParentAsync();
+        await StoreChildAsync();
+        var gate = Hold();
+        var write = Update.ExecuteAsync(Child(), Token);
+        Assert.False(write.IsCompleted);
+
+        await DeleteParentRecordAsync();
+        release.SetResult();
+
+        await gate;
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => write));
+    }
+
+    [Fact]
+    public async Task RejectsARestoreThatWaitedWhileItsParentWasDeleted()
+    {
+        await StoreParentAsync();
+        await StoreChildAsync();
+        await DeleteChildAsync();
+        var gate = Hold();
+        var restore = Restore.ExecuteAsync({{ child.identifierValue }}, Token);
+        Assert.False(restore.IsCompleted);
+
+        await DeleteParentRecordAsync();
+        release.SetResult();
+
+        await gate;
+        AssertDeletedParent(await Assert.ThrowsAsync<ConflictException>(() => restore));
+        Assert.Null(await {{ child.repository.field }}.FindByIdAsync({{ child.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task RejectsADeletionThatWaitedWhileAChildWasStored()
+    {
+        await StoreParentAsync();
+        var gate = Hold();
+        var deletion = DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token);
+        Assert.False(deletion.IsCompleted);
+
+        await StoreChildAsync();
+        release.SetResult();
+
+        await gate;
+        AssertActiveChildren(await Assert.ThrowsAsync<ConflictException>(() => deletion));
+        Assert.NotNull(await {{ parent.repository.field }}.FindByIdAsync({{ parent.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task EitherCreatesTheChildOrDeletesItsParent()
+    {
+        await StoreParentAsync();
+
+        await AssertOneSucceedsAsync(() => Create.ExecuteAsync(Child(), Token));
+    }
+
+    [Fact]
+    public async Task EitherMovesTheChildOrDeletesItsNewParent()
+    {
+        await StoreParentAsync();
+        await {{ child.repository.field }}.AddAsync(new {{ child.names.persistenceEntity }}
+        {
+{%- for initializer in child.otherInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, Token);
+
+        await AssertOneSucceedsAsync(() => Update.ExecuteAsync(Child(), Token));
+    }
+
+    [Fact]
+    public async Task EitherRestoresTheChildOrDeletesItsParent()
+    {
+        await StoreParentAsync();
+        await StoreChildAsync();
+        await DeleteChildAsync();
+
+        await AssertOneSucceedsAsync(() => Restore.ExecuteAsync({{ child.identifierValue }}, Token));
+    }
+
+    /// <summary>
+    /// The deletion waits right behind the write, so it would run between a check
+    /// and a write that did not share one pass through the gate. Either may go first.
+    /// </summary>
+    private async Task AssertOneSucceedsAsync(Func<Task> start)
+    {
+        var gate = Hold();
+        var write = start();
+        var deletion = DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token);
+        release.SetResult();
+
+        await gate;
+        var failures = new[] { await Record.ExceptionAsync(() => write), await Record.ExceptionAsync(() => deletion) };
+
+        Assert.Single(failures, failure => failure is null);
+        Assert.Equal(failures[1] is null, await {{ parent.repository.field }}.FindByIdAsync({{ parent.identifierValue }}, Token) is null);
+    }
+
+    private Task<bool> Hold() => transaction.ExecuteAsync(async () =>
+    {
+        await release.Task;
+        return true;
+    }, Token);
+
+    private Task StoreChildAsync() => {{ child.repository.field }}.AddAsync(new {{ child.names.persistenceEntity }}
+    {
+{%- for initializer in child.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    }, Token);
+
+    private Task DeleteChildAsync() => {{ child.repository.field }}.SoftDeleteAsync({{ child.identifierValue }}, DateTimeOffset.UnixEpoch, Token);
+
+    private Task DeleteParentRecordAsync() => {{ parent.repository.field }}.SoftDeleteAsync({{ parent.identifierValue }}, DateTimeOffset.UnixEpoch, Token);
+
+    private Task StoreParentAsync() => {{ parent.repository.field }}.AddAsync(new {{ parent.names.persistenceEntity }}
+    {
+{%- for initializer in parent.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    }, Token);
+
+    private static {{ child.typeName }} Child() => new()
+    {
+{%- for initializer in child.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    };
+
+    private static void AssertMissingParent(NotFoundException exception)
+    {
+        Assert.Equal("{{ missingParent.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ missingParent.message }}", exception.Message);
+    }
+
+    private static void AssertDeletedParent(ConflictException exception)
+    {
+        Assert.Equal("{{ deletedParent.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ deletedParent.message }}", exception.Message);
+        Assert.Empty(exception.Violations);
+    }
+
+    private static void AssertActiveChildren(ConflictException exception)
+    {
+        Assert.Equal("{{ hasChildren.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ hasChildren.message }}", exception.Message);
+        Assert.Empty(exception.Violations);
+    }
+{%- if parent.audited %}
+
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset GetUtcNow() => new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    }
+{%- endif %}
+}

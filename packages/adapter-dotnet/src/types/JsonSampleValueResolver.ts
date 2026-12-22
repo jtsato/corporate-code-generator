@@ -123,4 +123,62 @@ export class JsonSampleValueResolver {
   public resolveMistyped(type: PrimitiveType): string {
     return type === "string" ? "[\"rejected-value\"]" : "\"rejected-value\"";
   }
+
+  /** The JSON text of the third sample value (see CSharpSampleValueResolver.resolveThird) in a body. */
+  public resolveThird(type: PrimitiveType): string {
+    switch (type) {
+      case "string":
+        return "\"sample-3\"";
+
+      case "boolean":
+        return "true";
+
+      case "int32":
+        return "3";
+
+      case "int64":
+        return "3";
+
+      case "decimal":
+        return "3.5";
+
+      case "uuid":
+        return "\"00000000-0000-4000-8000-000000000003\"";
+
+      case "date":
+        return "\"2025-01-03\"";
+
+      case "datetime":
+        return "\"2025-01-03T00:00:00+00:00\"";
+    }
+  }
+
+  /** The text of the third sample value in a path segment. */
+  public resolveThirdRoute(type: PrimitiveType): string {
+    switch (type) {
+      case "string":
+        return "sample-3";
+
+      case "boolean":
+        return "true";
+
+      case "int32":
+        return "3";
+
+      case "int64":
+        return "3";
+
+      case "decimal":
+        return "3.5";
+
+      case "uuid":
+        return "00000000-0000-4000-8000-000000000003";
+
+      case "date":
+        return "2025-01-03";
+
+      case "datetime":
+        return "2025-01-03T00%3A00%3A00%2B00%3A00";
+    }
+  }
 }

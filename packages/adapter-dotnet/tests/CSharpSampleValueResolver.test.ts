@@ -39,6 +39,19 @@ describe("CSharpSampleValueResolver", () => {
     }
   });
 
+  it.each<[PrimitiveType, string]>([
+    ["string", "\"sample-3\""],
+    ["boolean", "true"],
+    ["int32", "3"],
+    ["int64", "3L"],
+    ["decimal", "3.5m"],
+    ["uuid", "new Guid(\"00000000-0000-4000-8000-000000000003\")"],
+    ["date", "new DateOnly(2025, 1, 3)"],
+    ["datetime", "new DateTimeOffset(2025, 1, 3, 0, 0, 0, TimeSpan.Zero)"],
+  ])("gives %s the third fixed literal %s", (type, expected) => {
+    expect(new CSharpSampleValueResolver().resolveThird(type)).toBe(expected);
+  });
+
   it("covers every primitive type the model schema accepts", () => {
     const resolver = new CSharpSampleValueResolver();
 

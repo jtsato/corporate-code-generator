@@ -36,6 +36,7 @@ import {
   SIZE_TOO_LARGE_DEFAULT_MESSAGE,
   SIZE_TOO_LARGE_MESSAGE_KEY,
 } from "./PagingRules.js";
+import type { RelationshipConflict } from "./RelationshipGuardRules.js";
 import {
   CORE_SORT_FIELD_UNSUPPORTED,
   SORT_DIRECTION_UNSUPPORTED,
@@ -78,6 +79,8 @@ export interface LocalizationEntity {
   readonly typeName: string;
   /** The required non-identifier attributes in model order: the model name (the key) and the generated property (the text). */
   readonly requiredAttributes: readonly { readonly attribute: string; readonly property: string }[];
+  /** The conflicts the relationships of the entity can raise, each key once. */
+  readonly relationshipConflicts?: readonly RelationshipConflict[];
 }
 
 interface LocaleTexts {
@@ -86,6 +89,7 @@ interface LocaleTexts {
   readonly required: (property: string) => string;
   readonly notFound: (typeName: string) => string;
   readonly alreadyExists: (typeName: string) => string;
+  readonly relationshipConflict: (conflict: RelationshipConflict) => string;
 }
 
 const ENGLISH: LocaleTexts = {
@@ -119,12 +123,14 @@ const ENGLISH: LocaleTexts = {
   required: requiredDefaultMessage,
   notFound: notFoundDefaultMessage,
   alreadyExists: alreadyExistsMessage,
+  relationshipConflict: ({ message }) => message,
 };
 
 /**
  * The entity-specific texts use the generated identifier (`Balance`, `Wallet`)
  * in the neutral form, exactly as the English defaults do: no per-entity
- * translation exists, so no gender or article agreement is attempted.
+ * translation exists, so no gender or article agreement is attempted. The
+ * relationship conflicts are the sentences of the Java Golden Path (ADR-135).
  */
 const PORTUGUESE_BRAZIL: LocaleTexts = {
   common: new Map([
@@ -153,6 +159,9 @@ const PORTUGUESE_BRAZIL: LocaleTexts = {
   required: (property) => `O campo ${property} é obrigatório.`,
   notFound: (typeName) => `Recurso ${typeName} não encontrado.`,
   alreadyExists: (typeName) => `Recurso ${typeName} já existe.`,
+  relationshipConflict: ({ kind, childTypeName, parentTypeName }) => (kind === "has-children"
+    ? `${parentTypeName}: existem registros ativos de ${childTypeName}.`
+    : `${childTypeName}: não é possível restaurar porque o registro de ${parentTypeName} foi excluído.`),
 };
 
 const TEXTS_BY_LOCALE: ReadonlyMap<string, LocaleTexts> = new Map([
@@ -185,6 +194,11 @@ export function notFoundText(locale: string, typeName: string): string {
   return textsOf(locale).notFound(typeName);
 }
 
+/** The text of a relationship conflict in this locale. */
+export function relationshipConflictText(locale: string, conflict: RelationshipConflict): string {
+  return textsOf(locale).relationshipConflict(conflict);
+}
+
 /** The key-to-text table of the messages no entity contributes, ordinal-sorted by key. */
 export function commonMessages(locale: string): readonly LocalizedMessage[] {
   return [...textsOf(locale).common]
@@ -195,7 +209,8 @@ export function commonMessages(locale: string): readonly LocalizedMessage[] {
 /**
  * Every message of the locale in a deterministic order: the common keys in
  * ordinal order, then each entity in model order with its required attributes
- * in attribute order, then its not-found and already-exists messages.
+ * in attribute order, then its not-found and already-exists messages, then the
+ * conflicts of its relationships.
  */
 export function catalogOf(locale: string, entities: readonly LocalizationEntity[]): readonly LocalizedMessage[] {
   return [
@@ -207,6 +222,10 @@ export function catalogOf(locale: string, entities: readonly LocalizationEntity[
       })),
       { key: notFoundMessageKey(entity.typeName), text: notFoundText(locale, entity.typeName) },
       { key: alreadyExistsMessageKey(entity.typeName), text: alreadyExistsText(locale, entity.typeName) },
+      ...(entity.relationshipConflicts ?? []).map((conflict) => ({
+        key: conflict.key,
+        text: relationshipConflictText(locale, conflict),
+      })),
     ]),
   ];
 }

@@ -9,6 +9,9 @@ using {{ namespaces.persistenceRepositories }};
 using Xunit;{% if repositoryTestMode == "efcore" %}
 using Microsoft.Extensions.DependencyInjection;
 using {{ repositoryTestCommonsNamespace }};{% endif %}
+{%- for using in testGuards.deleteUsings %}
+using {{ using }};
+{%- endfor %}
 
 namespace {{ namespaces.integrationTests }};
 
@@ -25,7 +28,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task RemovesTheStoredEntity()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %}{{ testGuards.deleteArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
 
@@ -39,7 +42,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     [Fact]
     public async Task ReturnsFalseForAnUnknownIdentifier()
     {
-        var provider = new {{ names.deleteProvider }}({{ repositoryFactory }}{% if audited %}, new FixedClock(){% endif %});
+        var provider = new {{ names.deleteProvider }}({{ repositoryFactory }}{% if audited %}, new FixedClock(){% endif %}{{ testGuards.deleteArguments }});
 
         var result = await provider.ExecuteAsync({{ identifier.sampleValue }}, TestContext.Current.CancellationToken);
 
@@ -50,7 +53,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task KeepsTheDeletedIdentifierReserved()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %}{{ testGuards.deleteArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
         await repository.AddAsync(Other(), cancellationToken);
@@ -67,7 +70,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
     public async Task RemovesNothingWhenCanceled()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %});
+        var provider = new {{ names.deleteProvider }}(repository{% if audited %}, new FixedClock(){% endif %}{{ testGuards.deleteArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         await repository.AddAsync(Stored(), cancellationToken);
 

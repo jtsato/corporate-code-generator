@@ -6,10 +6,13 @@ using {{ namespaces.persistenceRepositories }};
 using Xunit;{% if repositoryTestMode == "efcore" %}
 using Microsoft.Extensions.DependencyInjection;
 using {{ repositoryTestCommonsNamespace }};{% endif %}
+{%- for using in testGuards.writeUsings %}
+using {{ using }};
+{%- endfor %}
 
 namespace {{ namespaces.integrationTests }};
 
-public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
+public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "efcore" or testGuards.parentStores.length %} : IAsyncLifetime{% endif %}
 {
 {% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
 
@@ -18,11 +21,29 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
     public async ValueTask DisposeAsync() => await database.DisposeAsync();
 
     private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
+{% endif %}{% for store in testGuards.parentStores %}    private readonly {{ store.repository.typeName }} {{ store.repository.field }} = new();
+{% endfor %}{% if testGuards.parentStores.length %}
+    public async ValueTask InitializeAsync()
+    {
+{%- for store in testGuards.parentStores %}
+{%- for record in store.records %}
+        await {{ store.repository.field }}.AddAsync(new {{ store.entityType }}
+        {
+{%- for initializer in record %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, TestContext.Current.CancellationToken);
+{%- endfor %}
+{%- endfor %}
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
 {% endif %}    [Fact]
     public async Task StoresTheEntityThroughTheRepository()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.createProvider }}(repository);
+        var provider = new {{ names.createProvider }}(repository{{ testGuards.writeArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         var model = new {{ typeName }}
         {
@@ -53,7 +74,7 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
     public async Task RejectsAnIdentifierAlreadyStored()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.createProvider }}(repository);
+        var provider = new {{ names.createProvider }}(repository{{ testGuards.writeArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         var model = new {{ typeName }}
         {
@@ -79,7 +100,7 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
     public async Task {{ test.methodName }}()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.createProvider }}(repository);
+        var provider = new {{ names.createProvider }}(repository{{ testGuards.writeArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         await provider.ExecuteAsync(new {{ typeName }}
         {
@@ -111,7 +132,7 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
     public async Task {{ test.methodName }}()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.createProvider }}(repository);
+        var provider = new {{ names.createProvider }}(repository{{ testGuards.writeArguments }});
         var cancellationToken = TestContext.Current.CancellationToken;
         await provider.ExecuteAsync(new {{ typeName }}
         {
@@ -141,7 +162,7 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
     public async Task StoresNothingWhenCanceled()
     {
         var repository = {{ repositoryFactory }};
-        var provider = new {{ names.createProvider }}(repository);
+        var provider = new {{ names.createProvider }}(repository{{ testGuards.writeArguments }});
         var model = new {{ typeName }}
         {
 {%- for initializer in sampleInitializers %}

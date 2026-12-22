@@ -1,7 +1,13 @@
 import type { ApplicationModel, Entity } from "@corporate-code-generator/core";
 
 import { isValidCSharpName, toCSharpName, toFeatureName } from "../naming/CSharpNames.js";
-import { relationshipGeneratedTypeNames } from "../naming/GeneratedTypeNames.js";
+import {
+  entityTypeNames,
+  generatedTypeNames,
+  PERSISTENCE_TRANSACTION_TYPE_NAME,
+  relationshipGeneratedTypeNames,
+  type GeneratedTypeName,
+} from "../naming/GeneratedTypeNames.js";
 import { planRelationshipNames, type RelationshipNames } from "../naming/RelationshipNames.js";
 import {
   getByIdEndpointName,
@@ -36,6 +42,7 @@ export function relationshipIssues(
     ...propertyIssues(application, planned),
     ...operationIssues(application, planned),
     ...generatedTypeIssues(application, planned, context),
+    ...entityTypeNameIssues(application),
   ];
 }
 
@@ -192,5 +199,37 @@ function generatedTypeIssues(
       })),
       ...ambiguous,
     ];
+  });
+}
+
+/**
+ * The types the providers and the provider tests of a relationship import from
+ * another entity, next to the record of their own.
+ */
+function importedTypes(entity: Entity): readonly GeneratedTypeName[] {
+  const typeName = toCSharpName(entity.name);
+  const { repository, persistenceEntity } = entityTypeNames(typeName);
+
+  return generatedTypeNames(typeName).filter(({ name }) => name === repository || name === persistenceEntity);
+}
+
+/** An entity named like one of those types, only where relationships make the generated code import both. */
+function entityTypeNameIssues(application: ApplicationModel): readonly DotNetModelValidationIssue[] {
+  if (!application.entities.some((entity) => (entity.relationships ?? []).length > 0)) return [];
+
+  const imported = new Map<string, GeneratedTypeName>([
+    { name: PERSISTENCE_TRANSACTION_TYPE_NAME, location: "Infra.Persistence.Commons.Transactions" },
+    ...application.entities.filter(({ name }) => isValidCSharpName(name)).flatMap(importedTypes),
+  ].map((type) => [type.name, type]));
+
+  return application.entities.flatMap((entity, entityIndex) => {
+    const generated = isValidCSharpName(entity.name) ? imported.get(toCSharpName(entity.name)) : undefined;
+
+    return generated === undefined ? [] : [{
+      code: "DOTNET015",
+      message:
+        `Entity '${entity.name}' has the C# type name '${generated.name}', which is also the generated type '${generated.location}.${generated.name}'; the providers of a relationship refer to both and could not compile.`,
+      path: `entities[${entityIndex}].name`,
+    }];
   });
 }

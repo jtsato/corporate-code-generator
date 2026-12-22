@@ -64,6 +64,20 @@ describe("JsonSampleValueResolver", () => {
     }
   });
 
+  it.each<[PrimitiveType, string, string]>([
+    ["string", "\"sample-3\"", "sample-3"],
+    ["boolean", "true", "true"],
+    ["int32", "3", "3"],
+    ["int64", "3", "3"],
+    ["decimal", "3.5", "3.5"],
+    ["uuid", "\"00000000-0000-4000-8000-000000000003\"", "00000000-0000-4000-8000-000000000003"],
+    ["date", "\"2025-01-03\"", "2025-01-03"],
+    ["datetime", "\"2025-01-03T00:00:00+00:00\"", "2025-01-03T00%3A00%3A00%2B00%3A00"],
+  ])("gives %s the third JSON text %s and the third route text %s", (type, json, route) => {
+    expect(new JsonSampleValueResolver().resolveThird(type)).toBe(json);
+    expect(new JsonSampleValueResolver().resolveThirdRoute(type)).toBe(route);
+  });
+
   it("gives text where a value of any other type is expected, and an array where text is", () => {
     const resolver = new JsonSampleValueResolver();
 

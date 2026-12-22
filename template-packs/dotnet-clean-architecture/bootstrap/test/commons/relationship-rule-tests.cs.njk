@@ -1,0 +1,83 @@
+using {{ rootNamespace }};
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace {{ testNamespace }};
+
+/// <summary>The rules between {{ child.typeName }} and its {{ parent.typeName }} over HTTP, through the composed application.</summary>
+public sealed class {{ names.httpTests }}
+{
+    [Fact]
+    public async Task RejectsEveryWriteWhoseParentIsUnknownOrDeleted()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+
+        await SendAsync(client, HttpMethod.Post, "{{ child.route }}", """{{ child.body }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Put, "{{ child.path }}", """{{ child.body }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Put, "{{ child.path }}", """{{ child.otherBody }}""", 404, MissingChild);
+        await SendAsync(client, HttpMethod.Patch, "{{ child.path }}", """{{ child.patchBody }}""", 404, MissingChild);
+        await SendAsync(client, HttpMethod.Post, "{{ child.path }}/restore", null, 404, MissingChild);
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 404, MissingParent);
+
+        await SendAsync(client, HttpMethod.Post, "{{ child.route }}", """{{ child.otherBody }}""", 201);
+        await SendAsync(client, HttpMethod.Post, "{{ child.path }}/restore", null, 409);
+        await SendAsync(client, HttpMethod.Put, "{{ child.path }}", """{{ child.body }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Patch, "{{ child.path }}", """{{ child.patchBody }}""", 404, MissingParent);
+
+        await SendAsync(client, HttpMethod.Post, "{{ parent.route }}", """{{ parent.body }}""", 201);
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 204);
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 404, MissingParent);
+        // The identifier is taken too: the parent is reported first.
+        await SendAsync(client, HttpMethod.Post, "{{ child.route }}", """{{ child.body }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Put, "{{ child.path }}", """{{ child.body }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Patch, "{{ child.path }}", """{{ child.patchBody }}""", 404, MissingParent);
+        await SendAsync(client, HttpMethod.Patch, "{{ child.path }}", """{{ child.patchBody }}""", 404, """{"code":404,"message":"{{ missingParent.localizedMessage }}","fields":[]}""", "{{ localeTag }}");
+    }
+
+    [Fact]
+    public async Task KeepsAParentWithAnActiveChildAndAChildWithoutAnActiveParent()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+        await SendAsync(client, HttpMethod.Post, "{{ parent.route }}", """{{ parent.body }}""", 201);
+        await SendAsync(client, HttpMethod.Post, "{{ child.route }}", """{{ child.body }}""", 201);
+
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 409, """{"code":409,"message":"{{ hasChildren.message }}","fields":[]}""");
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 409, """{"code":409,"message":"{{ hasChildren.localizedMessage }}","fields":[]}""", "{{ localeTag }}");
+        await SendAsync(client, HttpMethod.Delete, "{{ child.path }}", null, 204);
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 204);
+
+        await SendAsync(client, HttpMethod.Post, "{{ child.path }}/restore", null, 409, """{"code":409,"message":"{{ deletedParent.message }}","fields":[]}""");
+        await SendAsync(client, HttpMethod.Post, "{{ child.path }}/restore", null, 409, """{"code":409,"message":"{{ deletedParent.localizedMessage }}","fields":[]}""", "{{ localeTag }}");
+        await SendAsync(client, HttpMethod.Post, "{{ parent.path }}/restore", null, 204);
+        await SendAsync(client, HttpMethod.Post, "{{ child.path }}/restore", null, 204);
+    }
+
+    private const string MissingChild = """{"code":404,"message":"{{ child.notFoundMessage }}","fields":[]}""";
+
+    private const string MissingParent = """{"code":404,"message":"{{ missingParent.message }}","fields":[]}""";
+
+    private static async Task StoreParentsAsync(HttpClient client)
+    {
+{%- for step in parentSteps %}
+        await SendAsync(client, HttpMethod.Post, "{{ step.route }}", """{{ step.body }}""", 201);
+{%- endfor %}
+    }
+
+    private static async Task SendAsync(HttpClient client, HttpMethod method, string path, string? body, int status, string? expected = null, string locale = "en")
+    {
+        using var request = new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : new StringContent(body, null, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("Accept-Language", locale);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal(expected ?? text, text);
+    }
+}

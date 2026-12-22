@@ -706,3 +706,35 @@ templates:
     module: bootstrap
     template: bootstrap/test/commons/time-provider-clock-tests.cs.njk
     output: src/test/IntegrationTest.Bootstrap/Commons/TimeProviderClockTests.cs
+  - id: infra-persistence-guarded-create-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/guarded-create-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-guarded-update-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/guarded-update-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-guarded-restore-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/guarded-restore-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-guarded-delete-provider
+    module: infra-persistence
+    template: infra-persistence/domains/providers/guarded-delete-provider.cs.njk
+    output: src/main/Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-transaction
+    module: infra-persistence
+    template: infra-persistence/commons/transactions/persistence-transaction.cs.njk
+    output: src/main/Infra.Persistence/Commons/Transactions/{{ className }}.cs
+  - id: infra-persistence-transaction-test
+    module: infra-persistence
+    template: infra-persistence/test/commons/transactions/persistence-transaction-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/Transactions/{{ className }}Tests.cs
+  - id: infra-persistence-relationship-guard-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/relationship-guard-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: bootstrap-relationship-rule-test
+    module: bootstrap
+    template: bootstrap/test/commons/relationship-rule-tests.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/{{ className }}.cs

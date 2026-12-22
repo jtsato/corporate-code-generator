@@ -10,7 +10,9 @@ import {
   alreadyExistsText,
   notFoundText,
   requiredText,
+  relationshipConflictText,
 } from "../src/rules/LocalizationRules.js";
+import { deletedParentConflict, hasChildrenConflict } from "../src/rules/RelationshipGuardRules.js";
 import type { LocalizationEntity } from "../src/rules/LocalizationRules.js";
 
 const WALLET: LocalizationEntity = {
@@ -133,6 +135,26 @@ describe("LocalizationRules", () => {
       ["ledger.not-found", "Ledger was not found."],
       ["ledger.already-exists", "Ledger already exists."],
     ]);
+  });
+
+  it("ends an entity with the conflicts of its relationships, in the sentences of the Java Golden Path", () => {
+    const relationshipConflicts = [
+      hasChildrenConflict("Customer", "Order", "Orders"),
+      deletedParentConflict("Order", "BillingCustomer", "Customer"),
+    ];
+    const conflictsOf = (tag: string): unknown => entries(catalogOf(tag, [{ typeName: "Order", requiredAttributes: [], relationshipConflicts }])).slice(-3);
+
+    expect(conflictsOf("en")).toEqual([
+      ["order.already-exists", "Order already exists."],
+      ["customer.has-orders", "Customer has active orders."],
+      ["order.billing-customer-deleted", "Order cannot be restored because its billing customer is deleted."],
+    ]);
+    expect(conflictsOf("pt-BR")).toEqual([
+      ["order.already-exists", "Recurso Order já existe."],
+      ["customer.has-orders", "Customer: existem registros ativos de Order."],
+      ["order.billing-customer-deleted", "Order: não é possível restaurar porque o registro de Customer foi excluído."],
+    ]);
+    expect(() => relationshipConflictText("fr", relationshipConflicts[0]!)).toThrow("Unsupported locale: fr");
   });
 
   it("contributes only the not-found and already-exists messages for an identifier-only entity and nothing for no entity", () => {

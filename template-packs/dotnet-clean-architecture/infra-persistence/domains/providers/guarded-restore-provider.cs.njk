@@ -1,0 +1,35 @@
+using {{ namespaces.commonsExceptions }};
+using {{ namespaces.gateways }};
+using {{ guards.transaction.namespace }};
+using {{ namespaces.persistenceRepositories }};
+{%- for parent in guards.parentRepositories %}
+using {{ parent.namespace }};
+{%- endfor %}
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.restoreProvider }}(
+    {{ names.repository }} repository,
+{%- for parent in guards.parentRepositories %}
+    {{ parent.typeName }} {{ parent.field }},
+{%- endfor %}
+    {{ guards.transaction.typeName }} transaction) : {{ names.restoreGateway }}
+{
+    public Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return transaction.ExecuteAsync(async () =>
+        {
+            // The repository reports an unknown record and one that is not deleted.
+            if (await repository.FindDeletedByIdAsync(id, cancellationToken) is { } current)
+            {
+{%- for check in guards.parentChecks %}
+                if ({{ check.restoreCondition }})
+                {
+                    throw new ConflictException("{{ check.restoreMessageKey }}", "{{ check.restoreMessage }}", []);
+                }
+{% endfor %}            }
+
+            return await repository.RestoreAsync(id, cancellationToken);
+        }, cancellationToken);
+    }
+}

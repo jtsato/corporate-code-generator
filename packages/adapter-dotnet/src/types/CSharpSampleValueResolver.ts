@@ -65,4 +65,33 @@ export class CSharpSampleValueResolver {
         return "new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero)";
     }
   }
+
+  /** A third fixed literal, for the parent a relationship test stores, deletes and restores on its own. */
+  public resolveThird(type: PrimitiveType): string {
+    switch (type) {
+      case "string":
+        return "\"sample-3\"";
+
+      case "boolean":
+        return "true";
+
+      case "int32":
+        return "3";
+
+      case "int64":
+        return "3L";
+
+      case "decimal":
+        return "3.5m";
+
+      case "uuid":
+        return "new Guid(\"00000000-0000-4000-8000-000000000003\")";
+
+      case "date":
+        return "new DateOnly(2025, 1, 3)";
+
+      case "datetime":
+        return "new DateTimeOffset(2025, 1, 3, 0, 0, 0, TimeSpan.Zero)";
+    }
+  }
 }

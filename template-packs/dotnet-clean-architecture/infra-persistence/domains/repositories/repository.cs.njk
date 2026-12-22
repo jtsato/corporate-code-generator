@@ -138,7 +138,17 @@ public sealed class {{ names.repository }}
         return Task.FromResult(slots.TryGetValue(id, out var slot) && slot.Entity.DeletedAt is not null ? slot.Entity : null);
     }
 
-    public Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+{% if guards %}{% for lookup in guards.foreignKeyLookups %}    public Task<bool> {{ lookup.methodName }}({{ lookup.type }} id, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<bool>(cancellationToken);
+        }
+
+        return Task.FromResult(slots.Values.Any(slot => slot.Entity.DeletedAt is null && slot.Entity.{{ lookup.property }} == id));
+    }
+
+{% endfor %}{% endif %}    public Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(filter);

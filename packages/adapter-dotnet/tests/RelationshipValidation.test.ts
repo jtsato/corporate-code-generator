@@ -214,6 +214,30 @@ describe("relationship validation", () => {
     expect(issuesOf(application, new DotNetModelValidator([withoutRelationships], new Map([[type, [endpoints.namespaces[0]!]]])))).toEqual([]);
   });
 
+  it.each([
+    ["PersistenceTransaction", "Infra.Persistence.Commons.Transactions"],
+    ["CustomerRepository", "Infra.Persistence.Domains.Customers.Repositories"],
+    ["customerEntity", "Infra.Persistence.Domains.Customers.Models"],
+  ])("DOTNET015: an entity named %s, only in a model with relationships", (name, location) => {
+    const named: Entity = { name, attributes: [id] };
+    const typeName = name.charAt(0).toUpperCase() + name.slice(1);
+
+    expect(issuesOf(model([customer, named, order([], relation("customer"))]))).toEqual([{
+      code: "DOTNET015",
+      message:
+        `Entity '${name}' has the C# type name '${typeName}', which is also the generated type '${location}.${typeName}'; the providers of a relationship refer to both and could not compile.`,
+      path: "entities[1].name",
+    }]);
+    expect(issuesOf(model([customer, named, order([])]))).toEqual([]);
+    expect(issuesOf(model([customer, named, { ...order([]), relationships: [] }]))).toEqual([]);
+  });
+
+  it("DOTNET015: accepts the names of the other types of an entity, which no provider of a relationship imports", () => {
+    const named: Entity = { name: "CustomerMapper", attributes: [id] };
+
+    expect(issuesOf(model([customer, named, order([], relation("customer"))]))).toEqual([]);
+  });
+
   it("reports an invalid parent once, where it is declared", () => {
     const headless: Entity = { name: "Customer", attributes: [text("name")] };
 

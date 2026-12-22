@@ -20,6 +20,7 @@ import type {
   DotNetPatchTestTemplateModel,
   DotNetPageTemplateModel,
   DotNetPagingTemplateModel,
+  DotNetPersistenceTransactionTemplateModel,
   DotNetPropertyTemplateModel,
   DotNetReadmeTemplateModel,
   DotNetReadmeApiTemplateModel,
@@ -142,9 +143,16 @@ import {
 import { CSharpSampleValueResolver } from "../types/CSharpSampleValueResolver.js";
 import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
 import { JsonSampleValueResolver } from "../types/JsonSampleValueResolver.js";
+import {
+  persistenceTransaction,
+  relationshipConflicts,
+  relationshipGuards,
+  relationshipGuardTests,
+} from "./createRelationshipGuardTemplateModel.js";
 import { subResourceModel } from "./createSubResourceTemplateModel.js";
+import type { ResolvedAttribute, ResolvedEntity } from "./ResolvedModel.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
-import type { PersistenceOption } from "../options/PersistenceOption.js";
+import { enforcesRelationships, type PersistenceOption } from "../options/PersistenceOption.js";
 
 const README_MODULES: Readonly<Record<string, {
   readonly responsibility: string;
@@ -166,6 +174,10 @@ const README_MODULES: Readonly<Record<string, {
   },
 };
 
+/** What the generated README says about the reach of the relationship rules of the in-memory adapter (ADR-135). */
+const RELATIONSHIP_SCOPE_WARNING =
+  "An active record always keeps an active parent, but only inside one running process: each instance has its own data and its own gate, so run a single instance.";
+
 const CORS_ALLOWED_ORIGINS_CONFIGURATION_KEY = "Cors:AllowedOrigins";
 
 function jsonAttribute(attribute: Attribute, value: string): string {
@@ -182,51 +194,6 @@ function jsonField(field: string, message: string): string {
 
 function jsonFields(fields: readonly string[], message: string): string {
   return `[${fields.map((field) => jsonField(field, message)).join(",")}]`;
-}
-
-/** An attribute with the facts every derived value needs, computed once. */
-interface ResolvedAttribute {
-  readonly attribute: Attribute;
-  readonly propertyName: string;
-  /** How a required-value message names it: the property of an attribute, the JSON name of a foreign key. */
-  readonly messageName: string;
-  /** The identifier is always required, whatever its own flag says. */
-  readonly required: boolean;
-  readonly baseType: string;
-  readonly valueType: boolean;
-  readonly sampleValue: string;
-  /** The sample's text in a JSON body. */
-  readonly jsonValue: string;
-  /** The second sample's text in a JSON body. */
-  readonly secondJsonValue: string;
-  /** The second sample's C# literal. */
-  readonly secondSampleValue: string;
-  /** The sample's text in a path or a query. */
-  readonly routeText: string;
-  /** The second sample's text in a path or a query. */
-  readonly secondRouteText: string;
-}
-
-/** A relationship of an entity: its planned names, its foreign key as a member, and the entity it points to. */
-interface ResolvedRelationship {
-  readonly names: RelationshipNames;
-  readonly foreignKey: ResolvedAttribute;
-  /** Whether the first sample of the foreign key is the second sample of the target. */
-  readonly pointsToSecondSample: boolean;
-  readonly target: ResolvedEntity;
-}
-
-/** An entity with what the models of other entities need of it, computed once. */
-interface ResolvedEntity {
-  readonly entity: Entity;
-  readonly typeName: string;
-  readonly featureName: string;
-  readonly identifier: ResolvedAttribute;
-  /** The declared attributes: all a tombstone, a filter and a sort expose. */
-  readonly attributes: readonly ResolvedAttribute[];
-  /** The attributes and then the foreign keys: what the record, its commands and its contract carry. */
-  readonly members: readonly ResolvedAttribute[];
-  readonly relationships: readonly ResolvedRelationship[];
 }
 
 export class DotNetApplicationTransformer {
@@ -248,7 +215,19 @@ export class DotNetApplicationTransformer {
     const rootNamespace = toCSharpRootNamespace(application.namespace as string);
 
     const resolvedEntities = this.resolveEntities(application);
-    const entities = resolvedEntities.map((resolved) => this.transformEntity(rootNamespace, resolved, persistence));
+    const entities = resolvedEntities.map((resolved) => {
+      const entity = this.transformEntity(rootNamespace, resolved, persistence);
+      const guards = enforcesRelationships(persistence)
+        ? relationshipGuards(rootNamespace, resolved, resolvedEntities)
+        : undefined;
+
+      return guards === undefined ? entity : {
+        ...entity,
+        guards,
+        guardTests: relationshipGuardTests(rootNamespace, resolved, resolvedEntities, entity.parentSteps, entity.web.localized.tag),
+      };
+    });
+    const transaction = entities.some(({ guards }) => guards !== undefined) ? persistenceTransaction(rootNamespace) : undefined;
 
     return {
       rootNamespace,
@@ -261,13 +240,13 @@ export class DotNetApplicationTransformer {
       bootstrapRootNamespace: `${rootNamespace}.Bootstrap`,
       bootstrapIntegrationTestRootNamespace: `${rootNamespace}.IntegrationTest.Bootstrap`,
       core: this.coreOf(rootNamespace),
-      infraPersistence: this.infraPersistenceOf(rootNamespace),
+      infraPersistence: this.infraPersistenceOf(rootNamespace, transaction),
       webApi: this.webApiOf(
         rootNamespace,
         entities,
         resolvedEntities.map((resolved) => this.localizationEntityOf(resolved)),
       ),
-      bootstrap: this.bootstrapOf(rootNamespace, entities, persistence),
+      bootstrap: this.bootstrapOf(rootNamespace, entities, persistence, transaction),
       entities,
     };
   }
@@ -294,7 +273,7 @@ export class DotNetApplicationTransformer {
     const hasProject = ["core", "infra-persistence", "web-api", "bootstrap"].some((id) => selected.has(id));
     const endpoints = this.readmeEndpoints(model.entities);
     const commands = this.readmeCommands(solutionFile, hasBootstrap, hasProject);
-    const persistence = this.readmePersistence(hasInfraPersistence, context.persistence);
+    const persistence = this.readmePersistence(hasInfraPersistence, context.persistence, model.infraPersistence.transaction !== undefined);
     const api = this.readmeApi(hasWebApi, hasInfraPersistence, context.persistence, endpoints);
     const host = this.readmeHost(hasBootstrap);
 
@@ -428,14 +407,20 @@ export class DotNetApplicationTransformer {
     return { restore: commands.restore, build: commands.build, test: commands.test, run: commands.run };
   }
 
-  private readmePersistence(hasInfraPersistence: boolean, persistence?: PersistenceOption): string | undefined {
+  private readmePersistence(
+    hasInfraPersistence: boolean,
+    persistence: PersistenceOption | undefined,
+    guarded: boolean,
+  ): string | undefined {
     if (!hasInfraPersistence) return undefined;
 
     if (persistence === "efcore") {
       return "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database.";
     }
 
-    return "The generated persistence adapter is in memory and needs no external service.";
+    const inMemory = "The generated persistence adapter is in memory and needs no external service.";
+
+    return guarded ? `${inMemory} ${RELATIONSHIP_SCOPE_WARNING}` : inMemory;
   }
 
   private readmeApi(
@@ -504,8 +489,12 @@ export class DotNetApplicationTransformer {
     };
   }
 
-  private infraPersistenceOf(rootNamespace: string): DotNetInfraPersistenceTemplateModel {
+  private infraPersistenceOf(
+    rootNamespace: string,
+    transaction?: DotNetPersistenceTransactionTemplateModel,
+  ): DotNetInfraPersistenceTemplateModel {
     return {
+      ...(transaction === undefined ? {} : { transaction }),
       namespaces: {
         coreFilters: `${rootNamespace}.Core.Commons.Filters`,
         filters: `${rootNamespace}.Infra.Persistence.Commons.Filters`,
@@ -558,6 +547,7 @@ export class DotNetApplicationTransformer {
     rootNamespace: string,
     entities: readonly DotNetEntityTemplateModel[],
     persistence: PersistenceOption = "memory",
+    transaction?: DotNetPersistenceTransactionTemplateModel,
   ): DotNetBootstrapTemplateModel {
     const bootstrap = `${rootNamespace}.Bootstrap`;
     const test = `${rootNamespace}.IntegrationTest.Bootstrap`;
@@ -571,6 +561,7 @@ export class DotNetApplicationTransformer {
       typeArguments: typeArguments.join(", "),
     });
     const hasAuditedEntities = entities.some((entity) => entity.audited);
+    const transactionUsings = transaction === undefined ? [] : [transaction.namespace];
 
     return {
       rootNamespace: bootstrap,
@@ -586,13 +577,17 @@ export class DotNetApplicationTransformer {
         ...namespacesOf((entity) => [entity.namespaces.useCases]),
         ...(hasAuditedEntities ? [`${rootNamespace}.Core.Commons.Time`] : []),
       ]),
-      infraPersistenceRegistrationsUsings: orderUsings(namespacesOf((entity) => [
-        entity.namespaces.gateways,
-        entity.namespaces.persistenceProviders,
-        entity.namespaces.persistenceRepositories,
-      ])),
+      infraPersistenceRegistrationsUsings: orderUsings([
+        ...transactionUsings,
+        ...namespacesOf((entity) => [
+          entity.namespaces.gateways,
+          entity.namespaces.persistenceProviders,
+          entity.namespaces.persistenceRepositories,
+        ]),
+      ]),
       compositionRootTestUsings: orderUsings([
         bootstrap,
+        ...transactionUsings,
         ...namespacesOf((entity) => [
           entity.namespaces.gateways,
           entity.namespaces.useCases,
@@ -628,17 +623,20 @@ export class DotNetApplicationTransformer {
         ...subResources.map((subResource) => registration(subResource.names.useCaseInterface, subResource.names.useCase)),
         ]),
       ],
-      infraPersistenceRegistrations: entities.flatMap(({ names }) => [
-        registration(names.repository),
-        registration(names.createGateway, names.createProvider),
-        registration(names.getByIdGateway, names.getByIdProvider),
-        registration(names.getPageGateway, names.getPageProvider),
-        registration(names.updateGateway, names.updateProvider),
-        registration(names.deleteGateway, names.deleteProvider),
-        registration(names.restoreGateway, names.restoreProvider),
-        registration(names.getDeletedByIdGateway, names.getDeletedByIdProvider),
-        registration(names.getDeletedPageGateway, names.getDeletedPageProvider),
-      ]),
+      infraPersistenceRegistrations: [
+        ...(transaction === undefined ? [] : [registration(transaction.typeName)]),
+        ...entities.flatMap(({ names }) => [
+          registration(names.repository),
+          registration(names.createGateway, names.createProvider),
+          registration(names.getByIdGateway, names.getByIdProvider),
+          registration(names.getPageGateway, names.getPageProvider),
+          registration(names.updateGateway, names.updateProvider),
+          registration(names.deleteGateway, names.deleteProvider),
+          registration(names.restoreGateway, names.restoreProvider),
+          registration(names.getDeletedByIdGateway, names.getDeletedByIdProvider),
+          registration(names.getDeletedPageGateway, names.getDeletedPageProvider),
+        ]),
+      ],
       entities: entities.map((entity) => ({
         typeName: entity.typeName,
         audited: entity.audited,
@@ -668,6 +666,10 @@ export class DotNetApplicationTransformer {
           { service: entity.names.getDeletedByIdGateway, implementation: entity.names.getDeletedByIdProvider },
           { service: entity.names.getDeletedPageGateway, implementation: entity.names.getDeletedPageProvider },
           { service: entity.names.repository, implementation: entity.names.repository },
+          ...(entity.guards === undefined ? [] : [{
+            service: entity.guards.transaction.typeName,
+            implementation: entity.guards.transaction.typeName,
+          }]),
           ...entity.subResources.map(({ names }) => ({ service: names.useCaseInterface, implementation: names.useCase })),
         ],
         parentSteps: entity.parentSteps,
@@ -802,13 +804,21 @@ export class DotNetApplicationTransformer {
     };
   }
 
-  /** What the catalog needs of an entity: the required attributes that contribute their own key, in model order. */
-  private localizationEntityOf({ typeName, members }: ResolvedEntity): LocalizationEntity {
+  /**
+   * What the catalog needs of an entity: the required attributes that contribute
+   * their own key, in model order, and the conflicts of its relationships. The web
+   * API does not know the persistence option, so an application that does not
+   * enforce them yet carries their texts too.
+   */
+  private localizationEntityOf(source: ResolvedEntity): LocalizationEntity {
+    const { typeName, members } = source;
+
     return {
       typeName,
       requiredAttributes: members
         .filter((resolved) => resolved.required && !resolved.attribute.identifier)
         .map((resolved) => ({ attribute: resolved.attribute.name, property: resolved.messageName })),
+      relationshipConflicts: relationshipConflicts(source),
     };
   }
 
@@ -1502,6 +1512,9 @@ export class DotNetApplicationTransformer {
       secondSampleValue: this.sampleResolver.resolveSecond(attribute.type),
       routeText: this.jsonResolver.resolveRoute(attribute.type),
       secondRouteText: this.jsonResolver.resolveSecondRoute(attribute.type),
+      thirdSampleValue: this.sampleResolver.resolveThird(attribute.type),
+      thirdJsonValue: this.jsonResolver.resolveThird(attribute.type),
+      thirdRouteText: this.jsonResolver.resolveThirdRoute(attribute.type),
     };
   }
 

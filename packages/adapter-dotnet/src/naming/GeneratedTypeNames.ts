@@ -1,5 +1,8 @@
 import { toFeatureName } from "./CSharpNames.js";
 
+/** The gate of the in-memory writes that depend on a relationship; one type per application (ADR-135). */
+export const PERSISTENCE_TRANSACTION_TYPE_NAME = "PersistenceTransaction";
+
 /** The names of the types the .NET Golden Path generates for one entity. */
 export interface EntityTypeNames {
   readonly createCommand: string;

@@ -1,0 +1,37 @@
+using {{ namespaces.commonsExceptions }};
+{%- if audited %}
+using {{ namespaces.commonsTime }};
+{%- endif %}
+using {{ namespaces.gateways }};
+using {{ guards.transaction.namespace }};
+using {{ namespaces.persistenceRepositories }};
+{%- for child in guards.childRepositories %}
+using {{ child.namespace }};
+{%- endfor %}
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.deleteProvider }}(
+    {{ names.repository }} repository,
+{%- if audited %}
+    IClock clock,
+{%- endif %}
+{%- for child in guards.childRepositories %}
+    {{ child.typeName }} {{ child.field }},
+{%- endfor %}
+    {{ guards.transaction.typeName }} transaction) : {{ names.deleteGateway }}
+{
+    public Task<bool> ExecuteAsync({{ identifier.type }} id, CancellationToken cancellationToken)
+    {
+        return transaction.ExecuteAsync(async () =>
+        {
+{%- for check in guards.childChecks %}
+            if ({{ check.condition }})
+            {
+                throw new ConflictException("{{ check.messageKey }}", "{{ check.message }}", []);
+            }
+{% endfor %}
+            return await repository.SoftDeleteAsync(id, {% if audited %}clock.GetUtcNow(){% else %}DateTimeOffset.UtcNow{% endif %}, cancellationToken);
+        }, cancellationToken);
+    }
+}

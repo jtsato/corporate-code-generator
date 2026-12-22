@@ -117,6 +117,15 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
         },
         outputVariables: { className: subResource.names.relationshipTests },
       }))),
+      ...application.entities.flatMap((entity) => (entity.guardTests ?? []).map((guardTest) => ({
+        templateId: "bootstrap-relationship-rule-test",
+        model: {
+          ...guardTest,
+          testNamespace: application.bootstrap.testCommonsNamespace,
+          rootNamespace: application.bootstrap.rootNamespace,
+        },
+        outputVariables: { className: guardTest.names.httpTests },
+      }))),
       ...(application.bootstrap.hasAuditedEntities
         ? [
           { templateId: "bootstrap-time-provider-clock-test", model: application.bootstrap, outputVariables: {} },

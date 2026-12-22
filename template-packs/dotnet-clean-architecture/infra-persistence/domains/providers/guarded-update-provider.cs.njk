@@ -1,0 +1,37 @@
+using {{ namespaces.commonsExceptions }};
+using {{ namespaces.gateways }};
+using {{ namespaces.models }};
+using {{ guards.transaction.namespace }};
+using {{ namespaces.persistenceMappers }};
+using {{ namespaces.persistenceRepositories }};
+{%- for parent in guards.parentRepositories %}
+using {{ parent.namespace }};
+{%- endfor %}
+
+namespace {{ namespaces.persistenceProviders }};
+
+public sealed class {{ names.updateProvider }}(
+    {{ names.repository }} repository,
+{%- for parent in guards.parentRepositories %}
+    {{ parent.typeName }} {{ parent.field }},
+{%- endfor %}
+    {{ guards.transaction.typeName }} transaction) : {{ names.updateGateway }}
+{
+    public Task<{{ typeName }}?> ExecuteAsync({{ typeName }} entity, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        return transaction.ExecuteAsync(async () =>
+        {
+{%- for check in guards.parentChecks %}
+            if ({{ check.condition }})
+            {
+                throw new NotFoundException("{{ check.messageKey }}", "{{ check.message }}");
+            }
+{% endfor %}
+            var replaced = await repository.ReplaceAsync({{ names.mapper }}.ToEntity(entity), cancellationToken);
+
+            return replaced is null ? null : {{ names.mapper }}.ToModel(replaced);
+        }, cancellationToken);
+    }
+}

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Milestone 8.22 implements the naming plan and its validation, and milestone 8.23 the Core and Web API contract. The parent checks, the EF Core mapping and the capability belong to milestones 8.24 to 8.26; until 8.26 `dotnet-clean-architecture` declares no `relationships.many-to-one` capability and rejects every relationship model with `GEN001` ([ADR-131](ADR-131-capability-driven-relationship-guard.md)).
+Accepted. Milestone 8.22 implements the naming plan and its validation, and milestone 8.23 the Core and Web API contract. The parent checks are milestone 8.24 for `memory` ([ADR-135](ADR-135-dotnet-relationship-rules.md)); those of `efcore`, the EF Core mapping and the capability belong to milestones 8.25 and 8.26; until 8.26 `dotnet-clean-architecture` declares no `relationships.many-to-one` capability and rejects every relationship model with `GEN001` ([ADR-131](ADR-131-capability-driven-relationship-guard.md)).
 
 ## Context
 
@@ -34,9 +34,9 @@ Accepted. Milestone 8.22 implements the naming plan and its validation, and mile
 - **The Core page query and the repositories accept a filter on the foreign key**, because the sub-resource needs it; the presenter rejects it from REST for active and deleted pages.
 - **The sub-resource is composed in Core.** `Get<Child>PageBy<Relationship>UseCase` validates the identifier, the page and the size (400), reads the parent through its get-by-id use case (404 when missing or deleted) and calls the page use case of the child. The parent condition goes last, so `filter[i]` keeps the position the caller gave it.
 - **The parent's own presenter parses the identifier in the path**, so its errors equal those of `GET /<parents>/{id}`.
-- **Generated HTTP tests store every ancestor first**, so none of them depends on a missing parent check. The two samples of every other relationship are swapped, so a test notices two foreign keys mixed up.
+- **Generated HTTP tests store every ancestor first**, as the parent checks require. The two samples of every other relationship are swapped, so a test notices two foreign keys mixed up.
 
-Until milestone 8.24 no write checks its parent: create, `PUT` and `PATCH` accept an unknown parent, and restore and parent delete do not answer 409. `GEN001` keeps this unreachable, and no HTTP test asserts it.
+With `memory`, every write checks its parent ([ADR-135](ADR-135-dotnet-relationship-rules.md)). With `efcore`, until milestone 8.25, none does: create, `PUT` and `PATCH` accept an unknown parent, and restore and parent delete do not answer 409. `GEN001` keeps this unreachable.
 
 The REST behaviour equals Java ([ADR-132](ADR-132-relationship-i18n-and-sub-resource.md)) except where the .NET contract already differed:
 
