@@ -606,7 +606,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.23 Validation
 
-Milestone 8.23 adds the Core and Web API contract of many-to-one relationships to the .NET Golden Path under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md): the foreign key as a member, its required message in both locales, and the read-only collection of the children of one parent. `dotnet-clean-architecture` still declares no relationship capability, so `GEN001` keeps rejecting relationship models; the output below was generated through the in-memory overlay `tests/support/DotNetRelationshipOverlay.ts`. No parent is checked on write before milestone 8.24. Run context: main workspace, Windows, base commit `2001edd`; date: 2026-12-22. CI is pending.
+Milestone 8.23 adds the Core and Web API contract of many-to-one relationships to the .NET Golden Path under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md): the foreign key as a member, its required message in both locales, and the read-only collection of the children of one parent. `dotnet-clean-architecture` still declares no relationship capability, so `GEN001` keeps rejecting relationship models; the output below was generated through the in-memory overlay `tests/support/DotNetRelationshipOverlay.ts`. No parent is checked on write before milestone 8.24. Run context: main workspace, Windows, base commit `2001edd`; date: 2026-12-22. CI passed on commit `deb4d06`: Continuous Integration (run 51149727736), .NET Golden Path (51149727946), NestJS Golden Path (51149727855) and Java Golden Paths (51149727744).
 
 | Model | `memory`: files / tests | `efcore`: files / tests | Files without relationships |
 | --- | --- | --- | --- |
