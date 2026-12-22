@@ -211,7 +211,7 @@ Future work remains outside the current release unless explicitly approved: opti
 
 **Generator mutation testing follow-ups ([ADR-133](docs/adr/ADR-133-sharded-generator-mutation-testing.md)).** Run 50916368924 is the first complete sharded run after the golden-tree tests moved inside the test body ([Current State](docs/project/CURRENT-STATE.md#maven-reactor-and-ci)); the following items are not scheduled:
 
-- revealed debt: the `nestjs` shard debt is paid (83.05% to 97.02%, above `break` 85, confirmed by run 50950423955); `java-generation-configuration` is paid locally (92.56% to 98.21%), pending CI; still open are `java-model` (205 survivors) and `core` (46 survivors), which also carry survivors that used to count as timeouts of static mutants;
+- revealed debt: the `nestjs` shard debt is paid (83.05% to 97.02%, above `break` 85, confirmed by run 50950423955); `java-generation-configuration` is paid (92.56% to 98.21%, confirmed by run 50955948428); still open are `java-model` (205 survivors) and `core` (46 survivors), which also carry survivors that used to count as timeouts of static mutants;
 - remaining static mutants: `dotnet` (64% of its mutants and 89% of its run time) and `java-model` (16% and 46%); trace their source as was done for the golden-tree tests;
 - dead code and equivalent guards: `ProfileLoader` lines 83, 121, 198 and 240; `ModuleResolver` lines 97-98; `TemplatePackLoader` lines 130-131; `SchemaValidator` line 30; in `JavaSpringCleanMultimoduleConfigurationArtifactProducer`, the unreachable namespace guard (line 108), six identifier guards and the `insertUriImport` fallback, which are kept for diagnostics.
 
