@@ -857,13 +857,13 @@ describe("dotnet clean architecture artifact producers", () => {
   });
 
   it.each([
-    ["build", new DotNetCleanArchitectureBuildArtifactProducer()],
-    ["web-api", new DotNetCleanArchitectureWebApiArtifactProducer()],
-    ["bootstrap", new DotNetCleanArchitectureBootstrapArtifactProducer()],
-    ["core", new DotNetCleanArchitectureCoreArtifactProducer()],
-    ["infra-persistence", new DotNetCleanArchitectureInfraPersistenceArtifactProducer()],
-  ])("rejects an invalid model in the %s producer", (_name, producer) => {
-    expect(() => producer.produce(requestWith(["build", "core"], "14", null))).toThrow(
+    ["build", () => new DotNetCleanArchitectureBuildArtifactProducer()],
+    ["web-api", () => new DotNetCleanArchitectureWebApiArtifactProducer()],
+    ["bootstrap", () => new DotNetCleanArchitectureBootstrapArtifactProducer()],
+    ["core", () => new DotNetCleanArchitectureCoreArtifactProducer()],
+    ["infra-persistence", () => new DotNetCleanArchitectureInfraPersistenceArtifactProducer()],
+  ])("rejects an invalid model in the %s producer", (_name, createProducer) => {
+    expect(() => createProducer().produce(requestWith(["build", "core"], "14", null))).toThrow(
       DotNetModelValidationError,
     );
   });

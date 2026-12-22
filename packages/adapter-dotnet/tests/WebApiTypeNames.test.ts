@@ -92,7 +92,7 @@ describe("WEB_API_TYPE_NAMES", () => {
 });
 
 // The usings of the registrations and of the Bootstrap files come from the template model, not from template text.
-const modelUsings = (() => {
+const modelUsings = () => {
   const model = new DotNetApplicationTransformer().transform({
     schemaVersion: "1.0",
     name: "wallet-service",
@@ -106,13 +106,13 @@ const modelUsings = (() => {
     ...model.bootstrap.compositionRootTestUsings,
     ...model.bootstrap.openApiDocumentTestUsings,
   ].filter((namespace) => /^(System|Microsoft)\./.test(namespace));
-})();
+};
 
 describe("the web API templates", () => {
   it("import or implicitly see exactly the sixteen framework namespaces the derived list covers", () => {
     const imported = new Set([
       ...DOTNET_WEB_SDK_IMPLICIT_USINGS,
-      ...modelUsings,
+      ...modelUsings(),
       ...templates.flatMap((template) =>
         [...template.matchAll(/^using ((?:System|Microsoft)\.[A-Za-z.]+);$/gm)].map((match) => match[1] as string)),
     ]);
