@@ -1,0 +1,80 @@
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using {{ namespaces.webApiEntryPoints }};
+using {{ namespaces.webApiTestCommons }};
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace {{ namespaces.webApiTests }};
+
+public sealed class {{ names.endpointTests }}
+{
+    [Fact]
+    public async Task ListsTheRecordsOfTheParentInThePathWithTheDefaultPaging()
+    {
+        var useCase = new FakeUseCase();
+        await using var host = await StartAsync(useCase);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("{{ samplePath }}", cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal("""{"items":[],"page":0,"size":20,"totalItems":0,"totalPages":0}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        var received = Assert.Single(useCase.Received);
+        Assert.Equal({{ sampleValue }}, received.{{ property }});
+        Assert.Null(received.Page);
+        Assert.Null(received.Size);
+        Assert.Empty(received.Filter!.Conditions);
+        Assert.Empty(received.Sort!);
+    }
+
+    [Fact]
+    public async Task PassesThePageTheFilterAndTheSortToTheUseCase()
+    {
+        var useCase = new FakeUseCase();
+        await using var host = await StartAsync(useCase);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("{{ samplePath }}?page=2&size=5&filter={{ childIdentifierJsonName }}:eq:{{ childSampleText }}&sort={{ childIdentifierJsonName }}:desc", cancellationToken);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        var received = Assert.Single(useCase.Received);
+        Assert.Equal(2, received.Page);
+        Assert.Equal(5, received.Size);
+        Assert.Equal("{{ childIdentifierJsonName }}", Assert.Single(received.Filter!.Conditions).Field);
+        Assert.Equal([new SortOrder("{{ childIdentifierJsonName }}", SortDirection.Descending)], received.Sort);
+    }
+{% for test in malformedIdentifierTests %}
+    [Fact]
+    public async Task RejectsAMalformedIdentifierWithoutEchoingIt()
+    {
+        var useCase = new FakeUseCase();
+        await using var host = await StartAsync(useCase);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await host.Client.GetAsync("{{ test.path }}", cancellationToken);
+
+        Assert.Equal(400, (int)response.StatusCode);
+        Assert.Equal("""{"code":400,"message":"{{ invalidRequestMessage }}","fields":[{"name":"{{ test.field }}","message":"{{ invalidValueMessage }}"}]}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Empty(useCase.Received);
+    }
+{% endfor %}
+    private static Task<WebApiTestHost> StartAsync(FakeUseCase useCase) =>
+        WebApiTestHost.StartAsync(
+            services => services.AddSingleton<{{ names.useCaseInterface }}>(useCase),
+            endpoints => endpoints.{{ mapMethodName }}());
+
+    private sealed class FakeUseCase : {{ names.useCaseInterface }}
+    {
+        public List<{{ names.query }}> Received { get; } = [];
+
+        public Task<PageResult<{{ typeName }}>> ExecuteAsync({{ names.query }} query, CancellationToken cancellationToken)
+        {
+            Received.Add(query);
+
+            return Task.FromResult(new PageResult<{{ typeName }}>([], PageRequest.DefaultPage, PageRequest.DefaultSize, 0));
+        }
+    }
+}

@@ -6,7 +6,7 @@ namespace {{ namespaces.queries }};
 
 internal static class {{ names.getPageQueryValidator }}
 {
-    private static readonly HashSet<string> FilterFields = new([{{ page.filterFieldNamesLiteral }}], StringComparer.Ordinal);
+    private static readonly HashSet<string> FilterFields = new([{{ page.queryFilterFieldNamesLiteral }}], StringComparer.Ordinal);
 
     private static readonly HashSet<string> SortFields = new([{{ page.sortFieldNamesLiteral }}], StringComparer.Ordinal);
 

@@ -62,6 +62,13 @@ public static class {{ names.endpoints }}
             .WithName("{{ web.deleteOperationName }}")
             .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
             .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+{%- for subResource in subResources %}
+
+        endpoints.MapGroup("{{ subResource.route }}").WithTags("{{ subResource.tag }}").MapGet(string.Empty, {{ subResource.handlerName }})
+            .WithName("{{ subResource.operationName }}")
+            .Produces<ResponseStatus>(StatusCodes.Status400BadRequest)
+            .Produces<ResponseStatus>(StatusCodes.Status404NotFound);
+{%- endfor %}
 
         return group;
     }
@@ -160,4 +167,20 @@ public static class {{ names.endpoints }}
         var result = await useCase.ExecuteAsync({{ names.presenter }}.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);
         return TypedResults.Ok({{ names.presenter }}.ToTombstonePageResponse(result));
     }
+{%- for subResource in subResources %}
+
+    private static async Task<Ok<{{ names.pageResponse }}>> {{ subResource.handlerName }}(
+        string id,
+        string? page,
+        string? size,
+        string[]? filter,
+        string[]? sort,
+        [Microsoft.AspNetCore.Mvc.FromServices] {{ subResource.names.useCaseInterface }} useCase,
+        CancellationToken cancellationToken)
+    {
+        var result = await useCase.ExecuteAsync({{ names.presenter }}.{{ subResource.presenterMethod }}(id, page, size, filter, sort), cancellationToken);
+
+        return TypedResults.Ok({{ names.presenter }}.ToPageResponse(result));
+    }
+{%- endfor %}
 }

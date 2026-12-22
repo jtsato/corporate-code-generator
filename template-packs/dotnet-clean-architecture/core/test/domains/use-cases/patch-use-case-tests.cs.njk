@@ -58,6 +58,10 @@ public sealed class {{ names.patchUseCaseTests }}
 {%- for initializer in test.expectedInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
+{%- if audited %}
+            CreatedAt = null,
+            UpdatedAt = FixedClock.Timestamp,
+{%- endif %}
         };
 
         var result = await useCase.ExecuteAsync(command, TestContext.Current.CancellationToken);

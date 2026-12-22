@@ -28,6 +28,7 @@ import type {
   DotNetReadmeEntityTemplateModel,
   DotNetReadmeHostTemplateModel,
   DotNetReadmeModuleTemplateModel,
+  DotNetRequestStepTemplateModel,
   DotNetSortMessagesTemplateModel,
   DotNetUniquenessScenarioTemplateModel,
   DotNetUniquenessTemplateModel,
@@ -56,6 +57,7 @@ import {
   restorePath,
   updateEndpointName,
 } from "../naming/RestNames.js";
+import { planRelationshipNames, type RelationshipNames } from "../naming/RelationshipNames.js";
 import { orderUsings } from "../naming/Usings.js";
 import {
   IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
@@ -140,6 +142,7 @@ import {
 import { CSharpSampleValueResolver } from "../types/CSharpSampleValueResolver.js";
 import { CSharpTypeResolver } from "../types/CSharpTypeResolver.js";
 import { JsonSampleValueResolver } from "../types/JsonSampleValueResolver.js";
+import { subResourceModel } from "./createSubResourceTemplateModel.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
 import type { PersistenceOption } from "../options/PersistenceOption.js";
 
@@ -185,6 +188,8 @@ function jsonFields(fields: readonly string[], message: string): string {
 interface ResolvedAttribute {
   readonly attribute: Attribute;
   readonly propertyName: string;
+  /** How a required-value message names it: the property of an attribute, the JSON name of a foreign key. */
+  readonly messageName: string;
   /** The identifier is always required, whatever its own flag says. */
   readonly required: boolean;
   readonly baseType: string;
@@ -200,6 +205,28 @@ interface ResolvedAttribute {
   readonly routeText: string;
   /** The second sample's text in a path or a query. */
   readonly secondRouteText: string;
+}
+
+/** A relationship of an entity: its planned names, its foreign key as a member, and the entity it points to. */
+interface ResolvedRelationship {
+  readonly names: RelationshipNames;
+  readonly foreignKey: ResolvedAttribute;
+  /** Whether the first sample of the foreign key is the second sample of the target. */
+  readonly pointsToSecondSample: boolean;
+  readonly target: ResolvedEntity;
+}
+
+/** An entity with what the models of other entities need of it, computed once. */
+interface ResolvedEntity {
+  readonly entity: Entity;
+  readonly typeName: string;
+  readonly featureName: string;
+  readonly identifier: ResolvedAttribute;
+  /** The declared attributes: all a tombstone, a filter and a sort expose. */
+  readonly attributes: readonly ResolvedAttribute[];
+  /** The attributes and then the foreign keys: what the record, its commands and its contract carry. */
+  readonly members: readonly ResolvedAttribute[];
+  readonly relationships: readonly ResolvedRelationship[];
 }
 
 export class DotNetApplicationTransformer {
@@ -220,7 +247,8 @@ export class DotNetApplicationTransformer {
     // Validation guarantees the namespace is present.
     const rootNamespace = toCSharpRootNamespace(application.namespace as string);
 
-    const entities = application.entities.map((entity) => this.transformEntity(rootNamespace, entity, persistence));
+    const resolvedEntities = this.resolveEntities(application);
+    const entities = resolvedEntities.map((resolved) => this.transformEntity(rootNamespace, resolved, persistence));
 
     return {
       rootNamespace,
@@ -237,7 +265,7 @@ export class DotNetApplicationTransformer {
       webApi: this.webApiOf(
         rootNamespace,
         entities,
-        application.entities.map((entity) => this.localizationEntityOf(entity)),
+        resolvedEntities.map((resolved) => this.localizationEntityOf(resolved)),
       ),
       bootstrap: this.bootstrapOf(rootNamespace, entities, persistence),
       entities,
@@ -364,6 +392,12 @@ export class DotNetApplicationTransformer {
             path: entity.web.restoreRoute,
             purpose: "Restore a tombstone",
           },
+          ...entity.subResources.map((subResource) => ({
+            operationName: subResource.operationName,
+            method: "GET",
+            path: subResource.route,
+            purpose: `List, filter, sort and page the records of one ${subResource.parent.typeName}`,
+          })),
         ],
       };
     });
@@ -544,6 +578,7 @@ export class DotNetApplicationTransformer {
       integrationTestRootNamespace: test,
       testCommonsNamespace: `${test}.Commons`,
       hasAuditedEntities,
+      hasParentSteps: entities.some((entity) => entity.parentSteps.length > 0),
       clockNamespace: `${rootNamespace}.Core.Commons.Time`,
       timeProviderClockTypeName: "TimeProviderClock",
       programUsings: orderUsings([`${bootstrap}.Commons`, webApiCommons]),
@@ -580,7 +615,7 @@ export class DotNetApplicationTransformer {
           { method: "AddSingleton", typeArguments: "TimeProvider", value: "TimeProvider.System" },
           { method: "AddSingleton", typeArguments: "IClock, TimeProviderClock" },
         ] : []),
-        ...entities.flatMap(({ names }) => [
+        ...entities.flatMap(({ names, subResources }) => [
         registration(names.createUseCaseInterface, names.createUseCase),
         registration(names.getByIdUseCaseInterface, names.getByIdUseCase),
         registration(names.getPageUseCaseInterface, names.getPageUseCase),
@@ -590,6 +625,7 @@ export class DotNetApplicationTransformer {
         registration(names.restoreUseCaseInterface, names.restoreUseCase),
         registration(names.getDeletedByIdUseCaseInterface, names.getDeletedByIdUseCase),
         registration(names.getDeletedPageUseCaseInterface, names.getDeletedPageUseCase),
+        ...subResources.map((subResource) => registration(subResource.names.useCaseInterface, subResource.names.useCase)),
         ]),
       ],
       infraPersistenceRegistrations: entities.flatMap(({ names }) => [
@@ -632,7 +668,10 @@ export class DotNetApplicationTransformer {
           { service: entity.names.getDeletedByIdGateway, implementation: entity.names.getDeletedByIdProvider },
           { service: entity.names.getDeletedPageGateway, implementation: entity.names.getDeletedPageProvider },
           { service: entity.names.repository, implementation: entity.names.repository },
+          ...entity.subResources.map(({ names }) => ({ service: names.useCaseInterface, implementation: names.useCase })),
         ],
+        parentSteps: entity.parentSteps,
+        subResources: entity.subResources.map(({ operationName, route }) => ({ operationName, route })),
         route: entity.web.route,
         sampleRouteValue: entity.web.sampleRouteValue,
         sampleBody: entity.web.sampleBody,
@@ -668,6 +707,7 @@ export class DotNetApplicationTransformer {
           entity.web.deletedByIdRoute,
           entity.web.restoreRoute,
           `${entity.web.route}/{id}`,
+          ...entity.subResources.map(({ route }) => route),
         ])
         .map((path) => `"${path}"`)
         .join(", "),
@@ -763,13 +803,12 @@ export class DotNetApplicationTransformer {
   }
 
   /** What the catalog needs of an entity: the required attributes that contribute their own key, in model order. */
-  private localizationEntityOf(entity: Entity): LocalizationEntity {
+  private localizationEntityOf({ typeName, members }: ResolvedEntity): LocalizationEntity {
     return {
-      typeName: toCSharpName(entity.name),
-      requiredAttributes: entity.attributes
-        .map((attribute) => this.resolveAttribute(attribute))
+      typeName,
+      requiredAttributes: members
         .filter((resolved) => resolved.required && !resolved.attribute.identifier)
-        .map((resolved) => ({ attribute: resolved.attribute.name, property: resolved.propertyName })),
+        .map((resolved) => ({ attribute: resolved.attribute.name, property: resolved.messageName })),
     };
   }
 
@@ -789,7 +828,7 @@ export class DotNetApplicationTransformer {
         .map(({ resolved }) => {
           const text = resolved.attribute.identifier
             ? commonText(IDENTIFIER_REQUIRED_MESSAGE_KEY)
-            : requiredText(tag, resolved.propertyName);
+            : requiredText(tag, resolved.messageName);
 
           return `"${resolved.attribute.name}|${text}"`;
         })
@@ -801,19 +840,102 @@ export class DotNetApplicationTransformer {
     };
   }
 
-  private transformEntity(rootNamespace: string, entity: Entity, persistence: PersistenceOption): DotNetEntityTemplateModel {
-    const typeName = toCSharpName(entity.name);
-    const featureName = toFeatureName(entity.name, entity.plural);
+  /** Core rejects relationship cycles, so resolving a target before the entity that points to it always ends. */
+  private resolveEntities(application: ApplicationModel): readonly ResolvedEntity[] {
+    const planned = planRelationshipNames(application);
+    const resolved = new Map<string, ResolvedEntity>();
+    const resolve = (entity: Entity): ResolvedEntity => {
+      const known = resolved.get(entity.name);
+
+      if (known !== undefined) return known;
+
+      const attributes = entity.attributes.map((attribute) => this.resolveAttribute(attribute));
+      const relationships = planned
+        .filter(({ entityIndex }) => application.entities[entityIndex] === entity)
+        .map((names, index) => ({
+          names,
+          foreignKey: this.resolveForeignKey(names, index % 2 === 1),
+          pointsToSecondSample: index % 2 === 1,
+          target: resolve(application.entities.find(({ name }) => name === names.targetName) as Entity),
+        }));
+      const result: ResolvedEntity = {
+        entity,
+        typeName: toCSharpName(entity.name),
+        featureName: toFeatureName(entity.name, entity.plural),
+        // Validation guarantees exactly one identifier.
+        identifier: attributes.find((candidate) => candidate.attribute.identifier) as ResolvedAttribute,
+        attributes,
+        members: [...attributes, ...relationships.map(({ foreignKey }) => foreignKey)],
+        relationships,
+      };
+
+      resolved.set(entity.name, result);
+
+      return result;
+    };
+
+    return application.entities.map(resolve);
+  }
+
+  /**
+   * A foreign key is a member like an attribute, typed by the target's identifier.
+   * Every other relationship takes the two samples in reverse, so two consecutive
+   * foreign keys of one type hold different values and a generated test notices a swap.
+   */
+  private resolveForeignKey(names: RelationshipNames, pointsToSecondSample: boolean): ResolvedAttribute {
+    const resolved: ResolvedAttribute = {
+      ...this.resolveAttribute({ name: names.jsonName, type: names.identifierType, required: names.required, identifier: false }),
+      propertyName: names.property,
+      messageName: names.jsonName,
+    };
+
+    return !pointsToSecondSample ? resolved : {
+      ...resolved,
+      sampleValue: resolved.secondSampleValue,
+      secondSampleValue: resolved.sampleValue,
+      jsonValue: resolved.secondJsonValue,
+      secondJsonValue: resolved.jsonValue,
+      routeText: resolved.secondRouteText,
+      secondRouteText: resolved.routeText,
+    };
+  }
+
+  private bodyOf(members: readonly ResolvedAttribute[], second: boolean): string {
+    return jsonObject(members, (resolved) => (second ? resolved.secondJsonValue : resolved.jsonValue));
+  }
+
+  /** The requests that store both samples of every ancestor of the entity, each after its own ancestors. */
+  private parentStepsOf(
+    entity: ResolvedEntity,
+    visited: Set<string> = new Set(),
+  ): readonly DotNetRequestStepTemplateModel[] {
+    return entity.relationships.flatMap(({ target }) => {
+      if (visited.has(target.typeName)) return [];
+
+      visited.add(target.typeName);
+
+      return [
+        ...this.parentStepsOf(target, visited),
+        ...[false, true].map((second) => ({
+          route: collectionPath(target.typeName, target.featureName),
+          body: this.bodyOf(target.members, second),
+        })),
+      ];
+    });
+  }
+
+  private transformEntity(rootNamespace: string, source: ResolvedEntity, persistence: PersistenceOption): DotNetEntityTemplateModel {
+    const { entity, typeName, featureName, identifier, attributes, members, relationships } = source;
     const namespaces = this.namespacesOf(rootNamespace, featureName);
-    const attributes = entity.attributes.map((attribute) => this.resolveAttribute(attribute));
-    // Validation guarantees exactly one identifier.
-    const identifier = attributes.find((resolved) => resolved.attribute.identifier) as ResolvedAttribute;
     const identifierViolation = this.violation(typeName, identifier, "query");
-    const mutable = attributes.filter((resolved) => resolved !== identifier);
-    const sampleInitializers = this.initializers(attributes);
-    const createViolations = attributes
+    const mutable = members.filter((resolved) => resolved !== identifier);
+    const sampleInitializers = this.initializers(members);
+    const createViolations = members
       .filter((resolved) => resolved.required)
       .map((resolved) => ({ resolved, violation: this.violation(typeName, resolved, "command") }));
+
+    const web = this.webOf(typeName, namespaces, attributes, members, identifier, createViolations, mutable, featureName);
+    const parentSteps = this.parentStepsOf(source);
 
     return {
       name: entity.name,
@@ -823,7 +945,9 @@ export class DotNetApplicationTransformer {
       namespace: namespaces.models,
       namespaces,
       names: this.namesOf(typeName),
-      properties: attributes.map((resolved) => this.transformProperty(resolved)),
+      properties: members.map((resolved) => this.transformProperty(resolved)),
+      tombstoneProperties: attributes.map((resolved) => this.transformProperty(resolved)),
+      tombstoneInitializers: this.initializers(attributes),
       identifier: this.transformIdentifier(identifier),
       validationMessageKey: VALIDATION_MESSAGE_KEY,
       createViolations: createViolations.map(({ violation }) => violation),
@@ -832,11 +956,11 @@ export class DotNetApplicationTransformer {
       deleteViolations: [this.violation(typeName, identifier, "command")],
       patchViolations: this.patchViolations(typeName, identifier, mutable),
       mutableProperties: mutable.map((resolved) => this.transformMutableProperty(resolved)),
-      updatedInitializers: attributes.map((resolved) => ({
+      updatedInitializers: members.map((resolved) => ({
         name: resolved.propertyName,
         value: resolved === identifier ? resolved.sampleValue : resolved.secondSampleValue,
       })),
-      ...this.patchTestsOf(typeName, attributes, identifier, mutable),
+      ...this.patchTestsOf(typeName, members, identifier, mutable),
       sampleInitializers,
       auditTestInitializers: entity.audited === true
         ? [
@@ -846,7 +970,7 @@ export class DotNetApplicationTransformer {
         : [],
       createMissingValueTests: createViolations.map(({ resolved, violation }) => ({
         methodName: `RejectsAMissing${resolved.propertyName}`,
-        initializers: this.initializers(attributes, resolved),
+        initializers: this.initializers(members, resolved),
         violation: this.expectation(violation),
       })),
       getByIdMissingValueTest: {
@@ -858,9 +982,56 @@ export class DotNetApplicationTransformer {
         defaultMessage: notFoundDefaultMessage(typeName),
       },
       alreadyExistsMessage: alreadyExistsMessage(typeName),
-      uniqueness: this.uniquenessOf(typeName, entity, attributes, identifier, persistence),
-      page: this.pageOf(attributes, identifier, this.uniqueAttributesOf(attributes, identifier)),
-      web: this.webOf(typeName, namespaces, attributes, identifier, createViolations, mutable, toFeatureName(entity.name, entity.plural)),
+      uniqueness: this.uniquenessOf(typeName, entity, attributes, members, identifier, persistence),
+      page: this.pageOf(attributes, members, identifier, this.uniqueAttributesOf(attributes, identifier)),
+      web,
+      parentSteps,
+      subResources: relationships.map(({ names, foreignKey, pointsToSecondSample, target }) => {
+        const targetBody = this.bodyOf(target.members, pointsToSecondSample);
+
+        return subResourceModel({
+          names,
+          child: { typeName, names: this.namesOf(typeName), namespaces, route: web.route, tag: web.tag, mapMethodName: web.mapMethodName, parentSteps },
+          parent: {
+            typeName: target.typeName,
+            names: this.namesOf(target.typeName),
+            namespaces: this.namespacesOf(rootNamespace, target.featureName),
+            identifierName: target.identifier.propertyName,
+            identifierJsonName: target.identifier.attribute.name,
+            sampleInitializers: target.members.map((member) => ({
+              name: member.propertyName,
+              value: pointsToSecondSample ? member.secondSampleValue : member.sampleValue,
+            })),
+            notFoundKey: notFoundMessageKey(target.typeName),
+            notFoundMessage: notFoundDefaultMessage(target.typeName),
+            route: collectionPath(target.typeName, target.featureName),
+            steps: [
+              ...this.parentStepsOf(target),
+              { route: collectionPath(target.typeName, target.featureName), body: targetBody },
+            ],
+          },
+          foreignKey: {
+            inputType: `${foreignKey.baseType}?`,
+            queryValue: this.valueOf("query", foreignKey.propertyName, true, foreignKey.valueType),
+            violation: {
+              condition: this.violation(typeName, foreignKey, "query").condition,
+              field: foreignKey.attribute.name,
+              messageKey: IDENTIFIER_REQUIRED_MESSAGE_KEY,
+              defaultMessage: IDENTIFIER_REQUIRED_DEFAULT_MESSAGE,
+            },
+            sampleValue: foreignKey.sampleValue,
+            routeText: foreignKey.routeText,
+            secondJsonValue: foreignKey.secondJsonValue,
+            secondRouteText: foreignKey.secondRouteText,
+            parsed: foreignKey.valueType,
+          },
+          paging: this.pagingOf(),
+          childSampleBody: this.bodyOf(members, false),
+          childSecondBody: this.bodyOf(members, true),
+          childIdentifier: { jsonName: identifier.attribute.name, routeText: identifier.routeText, secondRouteText: identifier.secondRouteText },
+          validationMessageKey: VALIDATION_MESSAGE_KEY,
+        });
+      }),
     };
   }
 
@@ -868,15 +1039,17 @@ export class DotNetApplicationTransformer {
     typeName: string,
     namespaces: DotNetEntityNamespacesTemplateModel,
     attributes: readonly ResolvedAttribute[],
+    members: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
     createViolations: readonly { readonly resolved: ResolvedAttribute; readonly violation: DotNetViolationTemplateModel }[],
     mutable: readonly ResolvedAttribute[],
     plural?: string,
   ): DotNetEntityWebTemplateModel {
     const route = collectionPath(typeName, plural);
-    const body = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(attributes, valueOf);
+    const body = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(members, valueOf);
     const parsers = identifier.valueType ? [{ type: identifier.baseType }] : [];
     const sampleBody = body((resolved) => resolved.jsonValue);
+    const tombstoneBody = `${this.bodyOf(attributes, false).slice(0, -1)},"deletedAt":"2024-01-01T00:00:00+00:00"}`;
     const bodyWith = (replacement: ResolvedAttribute, value: string): string =>
       body((resolved) => (resolved === replacement ? value : resolved.jsonValue));
     const updated = (resolved: ResolvedAttribute): string =>
@@ -903,7 +1076,7 @@ export class DotNetApplicationTransformer {
       deletedByIdRoute: deletedByIdPath(typeName, plural),
       restoreRoute: restorePath(typeName, plural),
       mapMethodName: mapEndpointsMethodName(typeName),
-      requestUsings: attributes.some((resolved) => resolved.attribute.type === "datetime")
+      requestUsings: members.some((resolved) => resolved.attribute.type === "datetime")
         ? [namespaces.webApiCommonsPresenters]
         : [],
       identifierParsers: parsers,
@@ -913,8 +1086,8 @@ export class DotNetApplicationTransformer {
       sampleRouteValue: this.jsonResolver.resolveRoute(identifier.attribute.type),
       sampleBody,
       samplePageBody: `{"items":[${sampleBody}],"page":${DEFAULT_PAGE},"size":${DEFAULT_SIZE},"totalItems":1,"totalPages":1}`,
-      sampleTombstoneBody: `${sampleBody.slice(0, -1)},"deletedAt":"2024-01-01T00:00:00+00:00"}`,
-      sampleTombstonePageBody: `{"items":[${sampleBody.slice(0, -1)},"deletedAt":"2024-01-01T00:00:00+00:00"}],"page":${DEFAULT_PAGE},"size":${DEFAULT_SIZE},"totalItems":1,"totalPages":1}`,
+      sampleTombstoneBody: tombstoneBody,
+      sampleTombstonePageBody: `{"items":[${tombstoneBody}],"page":${DEFAULT_PAGE},"size":${DEFAULT_SIZE},"totalItems":1,"totalPages":1}`,
       mistypedBody: body((resolved) =>
         resolved === identifier
           ? this.jsonResolver.resolveMistyped(resolved.attribute.type)
@@ -973,6 +1146,7 @@ export class DotNetApplicationTransformer {
 
   private pageOf(
     attributes: readonly ResolvedAttribute[],
+    members: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
     unique: readonly ResolvedAttribute[],
   ): DotNetPageTemplateModel {
@@ -1003,14 +1177,14 @@ export class DotNetApplicationTransformer {
         ? []
         : [{
           field: tied.attribute.name,
-          tiedInitializers: attributes.map((resolved) => ({
+          tiedInitializers: members.map((resolved) => ({
             name: resolved.propertyName,
             value: resolved === tied ? resolved.sampleValue : resolved.secondSampleValue,
           })),
         }],
       nullSortTests: optional === undefined
         ? []
-        : [{ field: optional.attribute.name, absentInitializers: this.initializers(attributes, optional) }],
+        : [{ field: optional.attribute.name, absentInitializers: this.initializers(members, optional) }],
       unknownFieldMessage: UNKNOWN_FIELD_MESSAGE,
       filterFields: attributes.map((resolved) => ({
         name: resolved.attribute.name,
@@ -1021,6 +1195,15 @@ export class DotNetApplicationTransformer {
           .join(", "),
       })),
       filterFieldNamesLiteral: attributes.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
+      queryFilterFieldNamesLiteral: members.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
+      persistenceFields: members.map((resolved) => ({ name: resolved.attribute.name, property: resolved.propertyName })),
+      unexposedFieldTests: members
+        .filter((resolved) => !attributes.includes(resolved))
+        .map((resolved) => ({
+          methodName: `RejectsAFilterAndASortOn${resolved.propertyName}`,
+          field: resolved.attribute.name,
+          text: resolved.routeText,
+        })),
       sample: {
         field,
         value: identifier.sampleValue,
@@ -1028,7 +1211,7 @@ export class DotNetApplicationTransformer {
         secondValue: identifier.secondSampleValue,
         secondText: identifier.secondRouteText,
       },
-      secondSampleInitializers: attributes.map((resolved) => ({
+      secondSampleInitializers: members.map((resolved) => ({
         name: resolved.propertyName,
         value: resolved.secondSampleValue,
       })),
@@ -1058,6 +1241,7 @@ export class DotNetApplicationTransformer {
     typeName: string,
     entity: Entity,
     attributes: readonly ResolvedAttribute[],
+    members: readonly ResolvedAttribute[],
     identifier: ResolvedAttribute,
     persistence: PersistenceOption,
   ): DotNetUniquenessTemplateModel {
@@ -1093,11 +1277,11 @@ export class DotNetApplicationTransformer {
       absent: readonly ResolvedAttribute[] = [],
     ): DotNetUniquenessScenarioTemplateModel => ({
       methodName,
-      storedInitializers: attributes.map((resolved) => ({
+      storedInitializers: members.map((resolved) => ({
         name: resolved.propertyName,
         value: absent.includes(resolved) ? "null" : resolved.sampleValue,
       })),
-      candidateInitializers: attributes.map((resolved) => ({
+      candidateInitializers: members.map((resolved) => ({
         name: resolved.propertyName,
         value: resolved === identifier ? resolved.secondSampleValue : candidateValue(resolved, equal, absent),
       })),
@@ -1130,7 +1314,7 @@ export class DotNetApplicationTransformer {
     const first = conflictTests[0];
     const tag = (SUPPORTED_LOCALES.find((locale) => locale.tag !== DEFAULT_LOCALE) as { readonly tag: string }).tag;
     const localizedField = (commonMessages(tag).find(({ key }) => key === CONFLICT_FIELD_MESSAGE_KEY) as { readonly text: string }).text;
-    const jsonBody = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(attributes, valueOf);
+    const jsonBody = (valueOf: (resolved: ResolvedAttribute) => string): string => jsonObject(members, valueOf);
     const fieldsJson = (fields: readonly string[], message: string): string => jsonFields(fields, message);
     const duplicateFields = fieldsOf(attributes);
     const firstEqual = [
@@ -1308,6 +1492,7 @@ export class DotNetApplicationTransformer {
     return {
       attribute,
       propertyName: toCSharpName(attribute.name),
+      messageName: toCSharpName(attribute.name),
       required: attribute.required || attribute.identifier,
       baseType: this.typeResolver.resolve(attribute.type),
       valueType: this.typeResolver.isValueType(attribute.type),
@@ -1447,6 +1632,7 @@ export class DotNetApplicationTransformer {
       toEntityValue: `model.${propertyName}`,
       toModelValue: `entity.${propertyName}`,
       jsonName: resolved.attribute.name,
+      primitiveType: resolved.attribute.type,
       requestConverterAttributes:
         resolved.attribute.type === "datetime" ? ["[JsonConverter(typeof(DateTimeOffsetJsonConverter))]"] : [],
       toCommandValue: `request.${propertyName}`,
@@ -1506,7 +1692,7 @@ export class DotNetApplicationTransformer {
       condition,
       field,
       messageKey: requiredMessageKey(typeName, field),
-      defaultMessage: requiredDefaultMessage(resolved.propertyName),
+      defaultMessage: requiredDefaultMessage(resolved.messageName),
     };
   }
 

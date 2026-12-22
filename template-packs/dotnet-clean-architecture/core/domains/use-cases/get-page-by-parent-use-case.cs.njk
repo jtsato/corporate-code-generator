@@ -1,0 +1,39 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ parent.namespaces.queries }};
+using {{ parent.namespaces.useCases }};
+
+namespace {{ namespaces.useCases }};
+
+/// <summary>
+/// Lists the {{ typeName }} records of one {{ parent.typeName }}. The parent is read first, so a missing or deleted one is
+/// reported as not found instead of as an empty page.
+/// </summary>
+public sealed class {{ names.useCase }} : {{ names.useCaseInterface }}
+{
+    private readonly {{ parent.names.getByIdUseCaseInterface }} getParentUseCase;
+
+    private readonly {{ childNames.getPageUseCaseInterface }} getPageUseCase;
+
+    public {{ names.useCase }}({{ parent.names.getByIdUseCaseInterface }} getParentUseCase, {{ childNames.getPageUseCaseInterface }} getPageUseCase)
+    {
+        this.getParentUseCase = getParentUseCase;
+        this.getPageUseCase = getPageUseCase;
+    }
+
+    public async Task<PageResult<{{ typeName }}>> ExecuteAsync({{ names.query }} query, CancellationToken cancellationToken)
+    {
+        {{ names.queryValidator }}.Validate(query);
+
+        await getParentUseCase.ExecuteAsync(new {{ parent.names.getByIdQuery }} { {{ parent.identifierName }} = query.{{ property }} }, cancellationToken);
+
+        // The parent condition goes last, so a rejected filter keeps the position the caller gave it.
+        var ofParent = new FilterCondition("{{ field }}", FilterOperator.Equal, [{{ queryValue }}]);
+        var filter = new FilterExpression([.. (query.Filter ?? FilterExpression.Empty).Conditions, ofParent]);
+        var pageQuery = new {{ childNames.getPageQuery }} { Page = query.Page, Size = query.Size, Filter = filter, Sort = query.Sort };
+
+        return await getPageUseCase.ExecuteAsync(pageQuery, cancellationToken);
+    }
+}

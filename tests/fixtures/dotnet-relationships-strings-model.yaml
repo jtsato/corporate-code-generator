@@ -1,0 +1,15 @@
+schemaVersion: "1.1"
+application:
+  name: country-service
+  namespace: io.example.places
+entities:
+  - name: Country
+    attributes:
+      - { name: code, type: string, identifier: true, required: true }
+      - { name: label, type: string, required: true }
+  - name: City
+    attributes:
+      - { name: id, type: string, identifier: true, required: true }
+      - { name: founded, type: date }
+    relationships:
+      - { name: ship_to, target: Country, cardinality: many-to-one }

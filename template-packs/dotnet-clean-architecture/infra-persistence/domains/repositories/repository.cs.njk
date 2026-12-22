@@ -253,7 +253,7 @@ public sealed class {{ names.repository }}
     {
         return field switch
         {
-{%- for filterField in page.filterFields %}
+{%- for filterField in page.persistenceFields %}
             "{{ filterField.name }}" => entity.{{ filterField.property }},
 {%- endfor %}
             _ => throw new InvalidOperationException("{{ page.unknownFieldMessage }}"),

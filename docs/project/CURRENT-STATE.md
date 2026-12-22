@@ -25,7 +25,7 @@ npm run build
 
 ### Model schema versions
 
-The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals; plural naming is shared by schema 1.0 and 1.1 (ADR-126). `java-spring-clean-multimodule` generates relationships when `core`, `entrypoints-rest`, `infra-database` and `configuration` are selected ([Relationships](#relationships-many-to-one-java-multimodule)); every other profile and any partial selection is rejected with `GEN001` before the adapter runs (ADR-131). `dotnet-clean-architecture` has an internal relationship naming plan and its validation (ADR-134), which `GEN001` keeps unreachable from the CLI. Schema 1.0 itself remains unchanged.
+The registry supports schema versions `1.0` and `1.1`. Schema 1.1 validates `many-to-one` relationships and explicit entity plurals; plural naming is shared by schema 1.0 and 1.1 (ADR-126). `java-spring-clean-multimodule` generates relationships when `core`, `entrypoints-rest`, `infra-database` and `configuration` are selected ([Relationships](#relationships-many-to-one-java-multimodule)); every other profile and any partial selection is rejected with `GEN001` before the adapter runs (ADR-131). `dotnet-clean-architecture` has the relationship naming plan, its validation and the Core and Web API contract (ADR-134), without parent checks on write; `GEN001` keeps all of it unreachable from the CLI until milestone 8.26. Schema 1.0 itself remains unchanged.
 
 ### Profiles, versions, and modules
 
@@ -169,7 +169,7 @@ The root `package.json` declares 57 scripts:
 - `generate:schema-validator` (regenerates the committed standalone model schema validator, [ADR-098](../adr/ADR-098-startup-performance.md));
 - 46 smoke scripts.
 
-`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 473 templates in 4 packs, including 169 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
+`npm run build` also precompiles every pack template into `packages/template-engine-nunjucks/dist/precompiled` ([ADR-098](../adr/ADR-098-startup-performance.md)): 490 templates in 4 packs, including 176 in `dotnet-clean-architecture`, used at run time only when the template file still matches the hash it was compiled from.
 
 The repository contains:
 
@@ -603,6 +603,24 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 - Every full profile contains the expected `8` `.csproj` paths and `.slnx` project list. The gate compares the exact allowed `ProjectReference` graph, forbids outward production imports from Core, Infra.Persistence, and WebApi, allows EF Core imports only in EF Core Infra.Persistence, and rejects `TimeProvider` outside Bootstrap.
 - Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
 - `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
+
+## Milestone 8.23 Validation
+
+Milestone 8.23 adds the Core and Web API contract of many-to-one relationships to the .NET Golden Path under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md): the foreign key as a member, its required message in both locales, and the read-only collection of the children of one parent. `dotnet-clean-architecture` still declares no relationship capability, so `GEN001` keeps rejecting relationship models; the output below was generated through the in-memory overlay `tests/support/DotNetRelationshipOverlay.ts`. No parent is checked on write before milestone 8.24. Run context: main workspace, Windows, base commit `2001edd`; date: 2026-12-22. CI is pending.
+
+| Model | `memory`: files / tests | `efcore`: files / tests | Files without relationships |
+| --- | --- | --- | --- |
+| `examples/customer-order-service` (one relationship) | 250 / 305 | 253 / 303 | 243 / 246 |
+| `dotnet-relationships-rich-model.yaml` (four) | 454 / 562 | 457 / 558 | 426 / 429 |
+| `dotnet-relationships-strings-model.yaml` (one) | 250 / 280 | 253 / 278 | 243 / 246 |
+| `dotnet-relationships-audited-model.yaml` (one) | 253 / 310 | 256 / 308, 4 fail | 246 / 249 |
+
+- Each relationship adds seven files: four Core types, one Core test, one Web API test and one Bootstrap HTTP test. Every solution builds with 0 warnings.
+- The 4 failures, all in `GetTicketPageProviderTests`, also occur at the base commit without relationships: `ReturnsThePageInInsertionOrder` and `SlicesThePageByItsIndexAndSize` (no `ORDER BY` without a sort), `KeepsTheInsertionOrderOfEqualValuesInBothDirections` and `PlacesAnAbsentValueLastInBothDirections` (SQLite cannot order by `DateTimeOffset`). Both causes are [ROADMAP](../../ROADMAP.md) follow-ups to be resolved before 8.26.
+- Output without relationships: 11 models in both options (22 variants, 4,869 files) against a clean build of `2001edd`. 18 are byte-identical; the other 4 differ only in one PATCH use case test each, by the two lines that expect the audit timestamps when an optional value is cleared. That test failed before for an audited entity with an optional attribute.
+- `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`166` files, `2,052` passed, `1` skipped), 36 tests of them new. The golden integration tests passed unmodified; no golden, example, profile or Core package file changed. `npm run smoke:dotnet` passed (`15/15`).
+- `CODEGEN_REQUIRE_DOTNET_SMOKE=true npm run smoke:generated-project:dotnet` passed (`24/24`, 88 s); the two relationship builds are new and take about 45 s when run alone.
+- Stryker on the seven changed source files with mutants: 98.50% with no timeouts (1,712 killed, 24 survived, 2 without coverage). The two survivors in new code are the cache of `resolveEntities`, which only avoids repeated work, so they are equivalent. The whole `dotnet` shard was not run.
 
 ## Milestone 8.22 Validation
 

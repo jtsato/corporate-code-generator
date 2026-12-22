@@ -107,6 +107,16 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
         outputVariables: {},
       },
       ...sharedInvocations(persistence === "efcore" ? EFCORE_BOOTSTRAP_TEST_TEMPLATE_IDS : BOOTSTRAP_TEST_TEMPLATE_IDS),
+      ...application.entities.flatMap((entity) => entity.subResources.map((subResource) => ({
+        templateId: "bootstrap-relationship-test",
+        model: {
+          ...subResource,
+          testNamespace: application.bootstrap.testCommonsNamespace,
+          rootNamespace: application.bootstrap.rootNamespace,
+          webApplicationFactory: persistence === "efcore" ? "EfCoreWebApplicationFactory" : "WebApplicationFactory<Program>",
+        },
+        outputVariables: { className: subResource.names.relationshipTests },
+      }))),
       ...(application.bootstrap.hasAuditedEntities
         ? [
           { templateId: "bootstrap-time-provider-clock-test", model: application.bootstrap, outputVariables: {} },

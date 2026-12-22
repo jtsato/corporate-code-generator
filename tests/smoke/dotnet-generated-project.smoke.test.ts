@@ -42,6 +42,7 @@ import {
   stopGeneratedNodeServer,
   type GeneratedServer,
 } from "./support/NpmSmokeSupport.js";
+import { writeDotNetRelationships } from "../support/DotNetRelationshipOverlay.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -64,6 +65,16 @@ const compositeRootNamespace = "Io.Github.Jtsato.Compositeuniqueservice";
 
 /** The whole composite profile, measured on a fresh generation. */
 const COMPOSITE_TEST_COUNT = 181;
+
+/**
+ * Two relationships to one parent, one of them optional, a chain of parents and audited children.
+ * The profile declares no relationship capability before milestone 8.26, so the overlay adds it in memory.
+ */
+const relationshipModelPath = "tests/fixtures/dotnet-relationships-rich-model.yaml";
+const relationshipSolutionFile = "rich-service.slnx";
+
+/** The whole relationship profile per persistence option, measured on a fresh generation. */
+const RELATIONSHIP_TEST_COUNTS = [["memory", 562], ["efcore", 558]] as const;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -999,4 +1010,18 @@ describe(".NET generated project smoke test, composite unique group", () => {
     expect(await idsOf("sort=balance:asc")).toEqual([first, second, third]);
     expect(await idsOf("sort=balance:desc")).toEqual([third, first, second]);
   }, 30_000);
+});
+
+/** The relationship contract (ADR-134): its HTTP behaviour is asserted by the generated tests this gate runs. */
+describe(".NET generated project smoke test, relationships", () => {
+  it.for(RELATIONSHIP_TEST_COUNTS)("builds without warnings and passes every generated test with %s", async ([persistence, tests], { skip }) => {
+    const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-relationships-"));
+
+    try {
+      await writeDotNetRelationships(relationshipModelPath, persistence, root);
+      if (!await prepare(root, relationshipSolutionFile, tests)) skip(skipReason);
+    } finally {
+      await removeGeneratedProject(root);
+    }
+  }, 1_320_000);
 });

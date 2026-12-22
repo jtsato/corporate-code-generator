@@ -1,3 +1,5 @@
+import type { PrimitiveType } from "@corporate-code-generator/core";
+
 export interface DotNetPropertyTemplateModel {
   readonly name: string;
   /** Full C# type, including the `?` of an optional attribute. */
@@ -17,6 +19,8 @@ export interface DotNetPropertyTemplateModel {
   readonly toModelValue: string;
   /** The JSON member name of this property in a request and a response: the model's attribute name. */
   readonly jsonName: string;
+  /** The semantic type, for the persistence mapping. */
+  readonly primitiveType: PrimitiveType;
   /** Attribute lines a request property needs besides its name; at most one, empty for most types. */
   readonly requestConverterAttributes: readonly string[];
   /** How the presenter reads this property from `request`, for example `request.Balance`. */
@@ -492,6 +496,12 @@ export interface DotNetPageTemplateModel {
   readonly filterFields: readonly DotNetFilterFieldTemplateModel[];
   /** The C# elements of the set of filter field names, for example `"id", "balance"`. */
   readonly filterFieldNamesLiteral: string;
+  /** The set of the page query: the filter fields and the foreign keys, which only a sub-resource filters by. */
+  readonly queryFilterFieldNamesLiteral: string;
+  /** Every field a repository reads: the filter fields and the foreign keys. */
+  readonly persistenceFields: readonly { readonly name: string; readonly property: string }[];
+  /** One test per foreign key: the REST contract does not filter or sort by it. */
+  readonly unexposedFieldTests: readonly { readonly methodName: string; readonly field: string; readonly text: string }[];
   readonly sample: DotNetFilterSampleTemplateModel;
   /** Every property with its second sample value: a second entity that differs from the sample entity. */
   readonly secondSampleInitializers: readonly DotNetInitializerTemplateModel[];
@@ -500,6 +510,74 @@ export interface DotNetPageTemplateModel {
   readonly disallowedOperator: DotNetDisallowedOperatorTestTemplateModel;
   /** One test when the identifier is not text: a value of the wrong type. At most one. */
   readonly wrongTypeFilterTests: readonly { readonly field: string }[];
+}
+
+/** A POST a generated test sends before the request it is about. */
+export interface DotNetRequestStepTemplateModel {
+  readonly route: string;
+  readonly body: string;
+}
+
+/** The records of one parent, `GET /customers/{id}/orders`: everything its Core types, endpoint and tests render from. */
+export interface DotNetSubResourceTemplateModel {
+  readonly typeName: string;
+  readonly childNames: DotNetEntityNamesTemplateModel;
+  readonly namespaces: DotNetEntityNamespacesTemplateModel;
+  readonly names: {
+    readonly query: string;
+    readonly queryValidator: string;
+    readonly useCaseInterface: string;
+    readonly useCase: string;
+    readonly useCaseTests: string;
+    readonly endpointTests: string;
+    readonly relationshipTests: string;
+  };
+  readonly route: string;
+  readonly tag: string;
+  readonly operationName: string;
+  readonly handlerName: string;
+  readonly presenterMethod: string;
+  readonly childRoute: string;
+  readonly mapMethodName: string;
+  /** What must be stored before a sample of the child. */
+  readonly childParentSteps: readonly DotNetRequestStepTemplateModel[];
+  readonly invalidRequestMessage: string;
+  readonly invalidValueMessage: string;
+  readonly property: string;
+  readonly field: string;
+  readonly inputType: string;
+  /** How the use case reads the parent's identifier, for example `query.CustomerId!.Value`. */
+  readonly queryValue: string;
+  readonly violations: readonly DotNetViolationTemplateModel[];
+  readonly validationMessageKey: string;
+  readonly paging: DotNetPagingTemplateModel;
+  readonly sampleValue: string;
+  readonly samplePath: string;
+  readonly otherSamplePath: string;
+  /** One test when the parent's identifier is not text. */
+  readonly malformedIdentifierTests: readonly { readonly path: string; readonly field: string }[];
+  readonly parent: {
+    readonly typeName: string;
+    readonly names: DotNetEntityNamesTemplateModel;
+    readonly namespaces: DotNetEntityNamespacesTemplateModel;
+    readonly identifierName: string;
+    readonly sampleInitializers: readonly DotNetInitializerTemplateModel[];
+    readonly notFoundKey: string;
+    readonly notFoundMessage: string;
+    readonly path: string;
+    readonly steps: readonly DotNetRequestStepTemplateModel[];
+  };
+  readonly childSampleBody: string;
+  readonly childSecondBody: string;
+  readonly childIdentifierJsonName: string;
+  readonly childPath: string;
+  readonly childSampleText: string;
+  readonly childSecondText: string;
+  readonly movedPatchBody: string;
+  readonly nullPatchBody: string;
+  /** Exactly one of the two is non-empty: an optional parent is removed, a required one is kept. */
+  readonly clearTests: readonly { readonly methodName: string }[];
+  readonly rejectNullTests: readonly { readonly methodName: string; readonly message: string }[];
 }
 
 export interface DotNetEntityTemplateModel {
@@ -516,7 +594,15 @@ export interface DotNetEntityTemplateModel {
   readonly repositoryTestMode?: "efcore";
   readonly repositoryFactory?: string;
   readonly repositoryTestCommonsNamespace?: string;
+  /** The attributes in model order, then the foreign key of every relationship. */
   readonly properties: readonly DotNetPropertyTemplateModel[];
+  /** The attributes alone: a tombstone does not expose the foreign keys. */
+  readonly tombstoneProperties: readonly DotNetPropertyTemplateModel[];
+  readonly tombstoneInitializers: readonly DotNetInitializerTemplateModel[];
+  /** What must be stored before a sample of this entity: both samples of every ancestor. Empty without relationships. */
+  readonly parentSteps: readonly DotNetRequestStepTemplateModel[];
+  /** One read-only collection per relationship of this entity. */
+  readonly subResources: readonly DotNetSubResourceTemplateModel[];
   readonly identifier: DotNetIdentifierTemplateModel;
   /** Message key of the ValidationException every validation failure throws. */
   readonly validationMessageKey: string;
@@ -751,6 +837,8 @@ export interface DotNetBootstrapEntityTemplateModel {
   readonly localeTag: string;
   /** One test when the entity has a uniqueness check: another entity that repeats a unique value is rejected. At most one. */
   readonly uniqueConflictTests: readonly DotNetBootstrapUniqueConflictTestTemplateModel[];
+  readonly parentSteps: readonly DotNetRequestStepTemplateModel[];
+  readonly subResources: readonly { readonly operationName: string; readonly route: string }[];
 }
 
 export interface DotNetBootstrapUniqueConflictTestTemplateModel {
@@ -769,6 +857,8 @@ export interface DotNetBootstrapTemplateModel {
   /** Namespace of the IntegrationTest.Bootstrap tests. */
   readonly testCommonsNamespace: string;
   readonly hasAuditedEntities: boolean;
+  /** Whether a test stores a parent first, and so needs the helper that does it. */
+  readonly hasParentSteps: boolean;
   readonly clockNamespace: string;
   readonly timeProviderClockTypeName: string;
   readonly programUsings: readonly string[];

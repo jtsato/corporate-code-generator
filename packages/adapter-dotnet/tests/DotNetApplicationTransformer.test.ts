@@ -122,6 +122,7 @@ describe("DotNetApplicationTransformer", () => {
         toEntityValue: "model.Mandatory",
         toModelValue: "entity.Mandatory",
         jsonName: "mandatory",
+        primitiveType: type,
         requestConverterAttributes: converters,
         toCommandValue: "request.Mandatory",
         toResponseValue: "model.Mandatory",
@@ -137,6 +138,7 @@ describe("DotNetApplicationTransformer", () => {
         toEntityValue: "model.Optional",
         toModelValue: "entity.Optional",
         jsonName: "optional",
+        primitiveType: type,
         requestConverterAttributes: converters,
         toCommandValue: "request.Optional",
         toResponseValue: "model.Optional",
@@ -167,6 +169,7 @@ describe("DotNetApplicationTransformer", () => {
         toEntityValue: "model.Id",
         toModelValue: "entity.Id",
         jsonName: "id",
+        primitiveType: "int64",
         requestConverterAttributes: [],
         toCommandValue: "request.Id",
         toResponseValue: "model.Id",
@@ -599,6 +602,13 @@ describe("DotNetApplicationTransformer", () => {
         },
       ],
       filterFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
+      queryFilterFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
+      persistenceFields: [
+        { name: "id", property: "Id" },
+        { name: "balance", property: "Balance" },
+        { name: "note", property: "Note" },
+      ],
+      unexposedFieldTests: [],
       sample: {
         field: "id",
         value: "new Guid(\"00000000-0000-4000-8000-000000000001\")",
@@ -980,6 +990,8 @@ describe("DotNetApplicationTransformer Bootstrap", () => {
         '{"code":409,"message":"Recurso Wallet já existe.","fields":[{"name":"id","message":"O valor já está em uso."}]}',
       localeTag: "pt-BR",
       uniqueConflictTests: [],
+      parentSteps: [],
+      subResources: [],
     });
     expect(bootstrap.entities[1]).toMatchObject({ typeName: "Account", route: "/accounts", sampleRouteValue: "sample" });
     expect(bootstrap.openApiPathsLiteral).toBe('"/wallets", "/wallets/deleted", "/wallets/deleted/{id}", "/wallets/{id}/restore", "/wallets/{id}", "/accounts", "/accounts/deleted", "/accounts/deleted/{id}", "/accounts/{id}/restore", "/accounts/{id}"');

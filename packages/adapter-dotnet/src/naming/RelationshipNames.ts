@@ -26,6 +26,8 @@ export interface RelationshipNames {
   /** The operation name of that route: `GetOrderPageByCustomer`. */
   readonly operationName: string;
   readonly types: RelationshipTypeNames;
+  /** The target entity as the model spells it. */
+  readonly targetName: string;
   readonly targetTypeName: string;
   readonly identifierType: PrimitiveType;
   readonly required: boolean;
@@ -84,6 +86,7 @@ export function planRelationshipNames(application: ApplicationModel): readonly R
         route: relationshipCollectionPath(parentPath, childPath, siblings.length > 1 ? toKebabCase(segment) : undefined),
         operationName: getPageByRelationshipEndpointName(typeName, segment),
         types: relationshipTypeNames(typeName, segment),
+        targetName: target.name,
         targetTypeName,
         identifierType: identifier.type,
         required: relationship.required,

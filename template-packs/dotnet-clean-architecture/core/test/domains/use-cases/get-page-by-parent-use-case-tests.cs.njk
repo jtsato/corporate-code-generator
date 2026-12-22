@@ -1,0 +1,136 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+using {{ namespaces.models }};
+using {{ namespaces.queries }};
+using {{ namespaces.useCases }};
+using {{ parent.namespaces.models }};
+using {{ parent.namespaces.queries }};
+using {{ parent.namespaces.useCases }};
+using Xunit;
+
+namespace {{ namespaces.unitTests }};
+
+public sealed class {{ names.useCaseTests }}
+{
+    private static readonly PageResult<{{ typeName }}> Page = new([], 1, 5, 0);
+
+    [Fact]
+    public async Task ReadsTheParentThenListsItsRecords()
+    {
+        var useCases = new FakeUseCases(found: true);
+        var useCase = new {{ names.useCase }}(useCases, useCases);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var result = await useCase.ExecuteAsync(new {{ names.query }} { {{ property }} = {{ sampleValue }}, Page = 1, Size = 5 }, cancellationToken);
+
+        Assert.Same(Page, result);
+        Assert.Equal({{ sampleValue }}, Assert.Single(useCases.ParentQueries).{{ parent.identifierName }});
+        var received = Assert.Single(useCases.PageQueries);
+        Assert.Equal(1, received.Page);
+        Assert.Equal(5, received.Size);
+        AssertIsOfParent(Assert.Single(received.Filter!.Conditions));
+        Assert.Equal([cancellationToken, cancellationToken], useCases.CancellationTokens);
+    }
+
+    [Fact]
+    public async Task KeepsTheFilterAndTheSortOfTheCallerBeforeTheParentCondition()
+    {
+        var useCases = new FakeUseCases(found: true);
+        var useCase = new {{ names.useCase }}(useCases, useCases);
+        var condition = new FilterCondition("{{ childIdentifierJsonName }}", FilterOperator.IsNotNull, []);
+        SortOrder[] sort = [new SortOrder("{{ childIdentifierJsonName }}", SortDirection.Descending)];
+
+        await useCase.ExecuteAsync(
+            new {{ names.query }} { {{ property }} = {{ sampleValue }}, Filter = new FilterExpression([condition]), Sort = sort },
+            TestContext.Current.CancellationToken);
+
+        var received = Assert.Single(useCases.PageQueries);
+        Assert.Equal(2, received.Filter!.Conditions.Count);
+        Assert.Same(condition, received.Filter.Conditions[0]);
+        AssertIsOfParent(received.Filter.Conditions[1]);
+        Assert.Same(sort, received.Sort);
+    }
+
+    [Fact]
+    public async Task ReportsAMissingParentWithoutListingRecords()
+    {
+        var useCases = new FakeUseCases(found: false);
+        var useCase = new {{ names.useCase }}(useCases, useCases);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => useCase.ExecuteAsync(new {{ names.query }} { {{ property }} = {{ sampleValue }} }, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ parent.notFoundKey }}", exception.MessageKey);
+        Assert.Empty(useCases.PageQueries);
+    }
+
+    [Fact]
+    public async Task RejectsAMissingIdentifierAndAnInvalidPageBeforeReadingTheParent()
+    {
+        var useCases = new FakeUseCases(found: true);
+        var useCase = new {{ names.useCase }}(useCases, useCases);
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => useCase.ExecuteAsync(new {{ names.query }} { Page = -1 }, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ validationMessageKey }}", exception.MessageKey);
+        Assert.Equal(
+            [
+{%- for violation in violations %}
+                new FieldViolation("{{ violation.field }}", "{{ violation.messageKey }}", "{{ violation.defaultMessage }}"),
+{%- endfor %}
+                new FieldViolation("{{ paging.pageInvalid.field }}", "{{ paging.pageInvalid.key }}", "{{ paging.pageInvalid.message }}"),
+            ],
+            exception.Violations);
+        Assert.Empty(useCases.ParentQueries);
+    }
+
+    [Fact]
+    public async Task RejectsANullQuery()
+    {
+        var useCases = new FakeUseCases(found: true);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            () => new {{ names.useCase }}(useCases, useCases).ExecuteAsync(null!, TestContext.Current.CancellationToken));
+    }
+
+    private static void AssertIsOfParent(FilterCondition condition)
+    {
+        Assert.Equal("{{ field }}", condition.Field);
+        Assert.Equal(FilterOperator.Equal, condition.Operator);
+        Assert.Equal([{{ sampleValue }}], condition.Values);
+    }
+
+    private sealed class FakeUseCases(bool found) : {{ parent.names.getByIdUseCaseInterface }}, {{ childNames.getPageUseCaseInterface }}
+    {
+        public List<{{ parent.names.getByIdQuery }}> ParentQueries { get; } = [];
+
+        public List<{{ childNames.getPageQuery }}> PageQueries { get; } = [];
+
+        public List<CancellationToken> CancellationTokens { get; } = [];
+
+        public Task<{{ parent.typeName }}> ExecuteAsync({{ parent.names.getByIdQuery }} query, CancellationToken cancellationToken)
+        {
+            ParentQueries.Add(query);
+            CancellationTokens.Add(cancellationToken);
+
+            return found
+                ? Task.FromResult(new {{ parent.typeName }}
+                {
+{%- for initializer in parent.sampleInitializers %}
+                    {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+                })
+                : Task.FromException<{{ parent.typeName }}>(new NotFoundException("{{ parent.notFoundKey }}", "{{ parent.notFoundMessage }}"));
+        }
+
+        public Task<PageResult<{{ typeName }}>> ExecuteAsync({{ childNames.getPageQuery }} query, CancellationToken cancellationToken)
+        {
+            PageQueries.Add(query);
+            CancellationTokens.Add(cancellationToken);
+
+            return Task.FromResult(Page);
+        }
+    }
+}

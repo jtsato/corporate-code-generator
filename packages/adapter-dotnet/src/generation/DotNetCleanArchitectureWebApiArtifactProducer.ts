@@ -123,6 +123,11 @@ export class DotNetCleanArchitectureWebApiArtifactProducer
       },
       ...sharedInvocations(SHARED_TEST_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_TEST_FILES),
+      ...application.entities.flatMap((entity) => entity.subResources.map((subResource) => ({
+        templateId: "web-api-get-page-by-parent-endpoint-test",
+        model: subResource,
+        outputVariables: { featureName: entity.featureName, className: subResource.names.endpointTests },
+      }))),
     ];
   }
 }

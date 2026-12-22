@@ -151,7 +151,7 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
           identifier: entity.identifier.name,
           properties: entity.properties.map((property) => ({
             name: property.name,
-            primitiveType: attributes.find((attribute) => attribute.name === property.jsonName)?.type ?? "string",
+            primitiveType: property.primitiveType,
             required: property.required,
             unique: attributes.some((attribute) => attribute.name === property.jsonName && attribute.unique === true),
           })),

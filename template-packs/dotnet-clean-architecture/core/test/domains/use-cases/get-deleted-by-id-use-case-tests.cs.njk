@@ -13,7 +13,7 @@ public sealed class {{ names.getDeletedByIdUseCaseTests }}
     {
         var tombstone = new {{ typeName }}Tombstone
         {
-{%- for initializer in sampleInitializers %}
+{%- for initializer in tombstoneInitializers %}
             {{ initializer.name }} = {{ initializer.value }},
 {%- endfor %}
             DeletedAt = DateTimeOffset.UtcNow,

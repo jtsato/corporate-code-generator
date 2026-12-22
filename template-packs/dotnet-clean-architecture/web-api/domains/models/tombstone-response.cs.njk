@@ -4,7 +4,7 @@ namespace {{ namespaces.webApiModels }};
 
 public sealed record {{ names.tombstoneResponse }}
 {
-{%- for property in properties %}
+{%- for property in tombstoneProperties %}
     [JsonPropertyName("{{ property.jsonName }}")]
     {{ property.modifiers }} {{ property.type }} {{ property.name }} { get; init; }
 {%- endfor %}

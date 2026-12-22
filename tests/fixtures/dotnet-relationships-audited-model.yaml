@@ -1,0 +1,17 @@
+schemaVersion: "1.1"
+application:
+  name: audit-service
+  namespace: io.example.audit
+entities:
+  - name: Project
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: title, type: string, required: true, unique: true }
+  - name: Ticket
+    audited: true
+    attributes:
+      - { name: id, type: int64, identifier: true, required: true }
+      - { name: code, type: string, required: true, unique: true }
+      - { name: dueAt, type: datetime }
+    relationships:
+      - { name: project, target: Project, cardinality: many-to-one, required: true }

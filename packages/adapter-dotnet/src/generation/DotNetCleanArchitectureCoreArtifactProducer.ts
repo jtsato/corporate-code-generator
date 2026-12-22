@@ -4,7 +4,7 @@ import type {
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 
-import type { DotNetEntityTemplateModel } from "../model/DotNetTemplateModels.js";
+import type { DotNetEntityTemplateModel, DotNetSubResourceTemplateModel } from "../model/DotNetTemplateModels.js";
 import { UNIT_TEST_PACKAGE_REFERENCES } from "../platform/DotNetPlatform.js";
 import { VALIDATION_DEFAULT_MESSAGE, VALIDATION_MESSAGE_KEY } from "../rules/CoreMessageRules.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
@@ -93,6 +93,19 @@ const ENTITY_TEST_FILES: readonly (readonly [string, (entity: DotNetEntityTempla
   ["core-get-deleted-page-use-case-test", (entity) => entity.names.getDeletedPageUseCaseTests],
 ];
 
+/** The Core files of one relationship, in producer order. */
+const SUB_RESOURCE_CORE_FILES: readonly (readonly [string, (subResource: DotNetSubResourceTemplateModel) => string])[] = [
+  ["core-get-page-by-parent-query", ({ names }) => names.query],
+  ["core-get-page-by-parent-query-validator", ({ names }) => names.queryValidator],
+  ["core-get-page-by-parent-use-case-interface", ({ names }) => names.useCaseInterface],
+  ["core-get-page-by-parent-use-case", ({ names }) => names.useCase],
+];
+
+/** The UnitTest.Core files of one relationship, in producer order. */
+const SUB_RESOURCE_TEST_FILES: typeof SUB_RESOURCE_CORE_FILES = [
+  ["core-get-page-by-parent-use-case-test", ({ names }) => names.useCaseTests],
+];
+
 export class DotNetCleanArchitectureCoreArtifactProducer
   implements GenerationArtifactProducer {
 
@@ -124,6 +137,13 @@ export class DotNetCleanArchitectureCoreArtifactProducer
         model: entity,
         outputVariables: { featureName: entity.featureName, className: className(entity) },
       })));
+    const subResourceInvocations = (files: typeof SUB_RESOURCE_CORE_FILES): readonly TemplateInvocation[] =>
+      application.entities.flatMap((entity) => entity.subResources.flatMap((subResource) =>
+        files.map(([templateId, className]) => ({
+          templateId,
+          model: subResource,
+          outputVariables: { featureName: entity.featureName, className: className(subResource) },
+        }))));
 
     return [
       {
@@ -146,6 +166,7 @@ export class DotNetCleanArchitectureCoreArtifactProducer
         : []),
       ...sharedInvocations(SHARED_CORE_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_CORE_FILES),
+      ...subResourceInvocations(SUB_RESOURCE_CORE_FILES),
       {
         templateId: "core-unit-test-project",
         model: {
@@ -158,6 +179,7 @@ export class DotNetCleanArchitectureCoreArtifactProducer
       },
       ...sharedInvocations(SHARED_TEST_TEMPLATE_IDS),
       ...entityInvocations(ENTITY_TEST_FILES),
+      ...subResourceInvocations(SUB_RESOURCE_TEST_FILES),
     ];
   }
 }

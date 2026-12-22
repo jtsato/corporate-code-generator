@@ -23,6 +23,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
 
         using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
@@ -40,6 +43,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
 
         using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
@@ -56,6 +62,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
 
         using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
@@ -74,6 +83,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
         using var replaced = await client.PutAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", new StringContent("""{{ entity.updatedBody }}""", null, "application/json"), cancellationToken);
         using var read = await client.GetAsync("{{ entity.route }}/{{ entity.sampleRouteValue }}", cancellationToken);
@@ -95,6 +107,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json");
 
         using var created = await client.PostAsync("{{ entity.route }}", content, cancellationToken);
@@ -121,6 +136,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
         using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "{{ entity.route }}")
@@ -143,6 +161,9 @@ public sealed class CompositionRootTests
         await using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
+{%- for step in entity.parentSteps %}
+        await StoreAsync(client, "{{ step.route }}", """{{ step.body }}""", cancellationToken);
+{%- endfor %}
         using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
         using var rejected = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ test.requestBody }}""", null, "application/json"), cancellationToken);
 
@@ -151,6 +172,15 @@ public sealed class CompositionRootTests
         Assert.Equal("""{{ test.responseBody }}""", await rejected.Content.ReadAsStringAsync(cancellationToken));
     }
 {% endfor %}{% endfor %}
+{%- if hasParentSteps %}
+    private static async Task StoreAsync(HttpClient client, string route, string body, CancellationToken cancellationToken)
+    {
+        using var content = new StringContent(body, null, "application/json");
+        using var response = await client.PostAsync(route, content, cancellationToken);
+
+        Assert.Equal(201, (int)response.StatusCode);
+    }
+{% endif %}
 {%- if hasAuditedEntities %}
     private static void AssertAuditedResponse(HttpResponseMessage response)
     {

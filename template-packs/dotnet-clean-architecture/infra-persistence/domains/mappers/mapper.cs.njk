@@ -39,7 +39,7 @@ internal static class {{ names.mapper }}
 
         return new {{ typeName }}Tombstone
         {
-{%- for property in properties %}
+{%- for property in tombstoneProperties %}
             {{ property.name }} = {{ property.toModelValue }},
 {%- endfor %}
             DeletedAt = entity.DeletedAt ?? throw new InvalidOperationException("A deleted entity must have DeletedAt."),

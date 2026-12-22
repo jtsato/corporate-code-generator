@@ -1,0 +1,133 @@
+using System.Text.Json;
+using {{ rootNamespace }};
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace {{ testNamespace }};
+
+/// <summary>The {{ typeName }} records of one {{ parent.typeName }} over HTTP, through the composed application.</summary>
+public sealed class {{ names.relationshipTests }}
+{
+    [Fact]
+    public async Task ListsOnlyTheRecordsOfTheParentInThePath()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+        await SendAsync(client, HttpMethod.Post, "{{ childRoute }}", """{{ childSampleBody }}""", 201);
+        await SendAsync(client, HttpMethod.Post, "{{ childRoute }}", """{{ childSecondBody }}""", 201);
+
+        using var first = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 200);
+        using var second = await SendAsync(client, HttpMethod.Get, "{{ otherSamplePath }}", null, 200);
+        using var nextPage = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}?page=1&size=1", null, 200);
+        using var filtered = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}?filter={{ childIdentifierJsonName }}:eq:{{ childSecondText }}", null, 200);
+
+        Assert.Equal(["{{ childSampleText }}"], IdentifiersOf(first));
+        Assert.Equal(["{{ childSecondText }}"], IdentifiersOf(second));
+        Assert.Empty(IdentifiersOf(nextPage));
+        Assert.Equal(1, nextPage.RootElement.GetProperty("totalItems").GetInt64());
+        Assert.Empty(IdentifiersOf(filtered));
+    }
+
+    [Fact]
+    public async Task AnswersNotFoundForAMissingParentAndForADeletedOne()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+
+        using var missing = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 404);
+{%- for step in parent.steps %}
+        await SendAsync(client, HttpMethod.Post, "{{ step.route }}", """{{ step.body }}""", 201);
+{%- endfor %}
+        await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 200);
+        await SendAsync(client, HttpMethod.Delete, "{{ parent.path }}", null, 204);
+        using var deleted = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 404);
+
+        Assert.Equal("{{ parent.notFoundMessage }}", missing.RootElement.GetProperty("message").GetString());
+        Assert.Equal("{{ parent.notFoundMessage }}", deleted.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task RejectsAnInvalidPageBeforeReadingTheParent()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+
+        await SendAsync(client, HttpMethod.Get, "{{ samplePath }}?page=-1", null, 400);
+    }
+
+    [Fact]
+    public async Task MovesTheRecordWhenAPatchSendsAnotherParent()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+        await SendAsync(client, HttpMethod.Post, "{{ childRoute }}", """{{ childSampleBody }}""", 201);
+
+        await SendAsync(client, HttpMethod.Patch, "{{ childPath }}", """{{ movedPatchBody }}""", 200);
+
+        using var before = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 200);
+        using var after = await SendAsync(client, HttpMethod.Get, "{{ otherSamplePath }}", null, 200);
+        Assert.Empty(IdentifiersOf(before));
+        Assert.Equal(["{{ childSampleText }}"], IdentifiersOf(after));
+    }
+{% for test in clearTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+        await SendAsync(client, HttpMethod.Post, "{{ childRoute }}", """{{ childSampleBody }}""", 201);
+
+        await SendAsync(client, HttpMethod.Patch, "{{ childPath }}", """{{ nullPatchBody }}""", 200);
+
+        using var read = await SendAsync(client, HttpMethod.Get, "{{ childPath }}", null, 200);
+        using var page = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 200);
+        Assert.Equal("null", read.RootElement.GetProperty("{{ field }}").GetRawText());
+        Assert.Empty(IdentifiersOf(page));
+    }
+{% endfor %}
+{%- for test in rejectNullTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        await using var factory = new {{ webApplicationFactory }}();
+        using var client = factory.CreateClient();
+        await StoreParentsAsync(client);
+        await SendAsync(client, HttpMethod.Post, "{{ childRoute }}", """{{ childSampleBody }}""", 201);
+
+        using var rejected = await SendAsync(client, HttpMethod.Patch, "{{ childPath }}", """{{ nullPatchBody }}""", 400);
+
+        using var page = await SendAsync(client, HttpMethod.Get, "{{ samplePath }}", null, 200);
+        var field = Assert.Single(rejected.RootElement.GetProperty("fields").EnumerateArray());
+        Assert.Equal("{{ field }}", field.GetProperty("name").GetString());
+        Assert.Equal("{{ test.message }}", field.GetProperty("message").GetString());
+        Assert.Equal(["{{ childSampleText }}"], IdentifiersOf(page));
+    }
+{% endfor %}
+    private static async Task StoreParentsAsync(HttpClient client)
+    {
+{%- for step in childParentSteps %}
+        await SendAsync(client, HttpMethod.Post, "{{ step.route }}", """{{ step.body }}""", 201);
+{%- endfor %}
+    }
+
+    private static async Task<JsonDocument> SendAsync(HttpClient client, HttpMethod method, string path, string? body, int status)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var request = new HttpRequestMessage(method, path)
+        {
+            Content = body is null ? null : new StringContent(body, null, "application/json"),
+        };
+        using var response = await client.SendAsync(request, cancellationToken);
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        Assert.Equal(status, (int)response.StatusCode);
+
+        return JsonDocument.Parse(text.Length == 0 ? "null" : text);
+    }
+
+    private static string[] IdentifiersOf(JsonDocument page) =>
+        [.. page.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("{{ childIdentifierJsonName }}").ToString())];
+}

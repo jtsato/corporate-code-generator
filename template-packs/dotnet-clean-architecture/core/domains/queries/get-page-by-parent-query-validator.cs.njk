@@ -1,0 +1,27 @@
+using {{ namespaces.commons }};
+using {{ namespaces.commonsPaging }};
+
+namespace {{ namespaces.queries }};
+
+internal static class {{ names.queryValidator }}
+{
+    // Paging is checked before the parent is read; the page use case checks the filter and the sort.
+    public static void Validate({{ names.query }} query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var violations = new List<FieldViolation>();
+{% for violation in violations %}
+        if ({{ violation.condition }})
+        {
+            violations.Add(new FieldViolation("{{ violation.field }}", "{{ violation.messageKey }}", "{{ violation.defaultMessage }}"));
+        }
+{% endfor %}
+        violations.AddRange(PageRequest.Violations(query.Page ?? PageRequest.DefaultPage, query.Size ?? PageRequest.DefaultSize));
+
+        if (violations.Count > 0)
+        {
+            throw new ValidationException(violations);
+        }
+    }
+}

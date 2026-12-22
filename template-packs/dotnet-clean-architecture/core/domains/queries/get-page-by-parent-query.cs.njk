@@ -1,0 +1,18 @@
+using {{ namespaces.commonsFilters }};
+using {{ namespaces.commonsPaging }};
+
+namespace {{ namespaces.queries }};
+
+/// <summary>The {{ typeName }} records of one {{ parent.typeName }}.</summary>
+public sealed record {{ names.query }}
+{
+    public {{ inputType }} {{ property }} { get; init; }
+
+    public int? Page { get; init; }
+
+    public int? Size { get; init; }
+
+    public FilterExpression? Filter { get; init; }
+
+    public IReadOnlyList<SortOrder>? Sort { get; init; }
+}

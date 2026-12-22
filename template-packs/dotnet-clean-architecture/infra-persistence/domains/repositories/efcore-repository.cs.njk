@@ -142,7 +142,7 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
     {
         return condition.Field switch
         {
-{% for filterField in page.filterFields %}
+{% for filterField in page.persistenceFields %}
             "{{ filterField.name }}" => ApplyFilter(query, condition, value => value.{{ filterField.property }}),
 {% endfor %}
             _ => throw new InvalidOperationException("{{ page.unknownFieldMessage }}"),
@@ -222,7 +222,7 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
         {
             ordered = order.Field switch
             {
-{% for filterField in page.filterFields %}
+{% for filterField in page.persistenceFields %}
                 "{{ filterField.name }}" => ApplyOrder(query, ordered, order, value => value.{{ filterField.property }}),
 {% endfor %}
                 _ => throw new InvalidOperationException("{{ page.unknownFieldMessage }}"),

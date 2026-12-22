@@ -178,6 +178,34 @@ templates:
     module: core
     template: core/domains/use-cases/get-page-use-case.cs.njk
     output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-by-parent-query
+    module: core
+    template: core/domains/queries/get-page-by-parent-query.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-page-by-parent-query-validator
+    module: core
+    template: core/domains/queries/get-page-by-parent-query-validator.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/Queries/{{ className }}.cs
+  - id: core-get-page-by-parent-use-case-interface
+    module: core
+    template: core/domains/use-cases/get-page-by-parent-use-case-interface.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-by-parent-use-case
+    module: core
+    template: core/domains/use-cases/get-page-by-parent-use-case.cs.njk
+    output: src/main/Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: core-get-page-by-parent-use-case-test
+    module: core
+    template: core/test/domains/use-cases/get-page-by-parent-use-case-tests.cs.njk
+    output: src/test/UnitTest.Core/Domains/{{ featureName }}/UseCases/{{ className }}.cs
+  - id: web-api-get-page-by-parent-endpoint-test
+    module: web-api
+    template: web-api/test/domains/entrypoints/get-page-by-parent-endpoint-tests.cs.njk
+    output: src/test/IntegrationTest.EntryPoint.WebApi/Domains/{{ featureName }}/EntryPoints/{{ className }}.cs
+  - id: bootstrap-relationship-test
+    module: bootstrap
+    template: bootstrap/test/commons/relationship-tests.cs.njk
+    output: src/test/IntegrationTest.Bootstrap/Commons/{{ className }}.cs
   - id: core-update-command
     module: core
     template: core/domains/commands/update-command.cs.njk

@@ -73,6 +73,7 @@ describe("planRelationshipNames", () => {
       route: "/customers/{id}/orders",
       operationName: "GetOrderPageByCustomer",
       types: relationshipTypeNames("Order", "Customer"),
+      targetName: "Customer",
       targetTypeName: "Customer",
       identifierType: "uuid",
       required: true,

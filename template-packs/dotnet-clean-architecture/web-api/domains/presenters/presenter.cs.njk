@@ -112,6 +112,23 @@ internal static class {{ names.presenter }}
             Sort = orders,
         };
     }
+{%- for subResource in subResources %}
+
+    public static {{ subResource.names.query }} {{ subResource.presenterMethod }}(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
+    {
+        var parent = {{ subResource.parent.namespaces.webApiPresenters }}.{{ subResource.parent.names.presenter }}.ToQuery(id);
+        var query = ToPageQuery(page, size, filter, sort);
+
+        return new {{ subResource.names.query }}
+        {
+            {{ subResource.property }} = parent.{{ subResource.parent.identifierName }},
+            Page = query.Page,
+            Size = query.Size,
+            Filter = query.Filter,
+            Sort = query.Sort,
+        };
+    }
+{%- endfor %}
 
     public static {{ names.getDeletedPageQuery }} ToDeletedPageQuery(string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
@@ -161,7 +178,7 @@ internal static class {{ names.presenter }}
 
         return new {{ names.tombstoneResponse }}
         {
-{%- for property in properties %}
+{%- for property in tombstoneProperties %}
             {{ property.name }} = {{ property.toResponseValue }},
 {%- endfor %}
             DeletedAt = model.DeletedAt,
