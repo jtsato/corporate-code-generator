@@ -168,10 +168,8 @@ export function createJavaRestControllerTestModel(
     .map((relationship, index) => ({ relationship, field: relationshipFields[index]! }))
     .filter(({ relationship }) => !relationship.required)
     .map(({ relationship, field }) => {
-      const otherRelationshipEntries = relationshipFields
-        .filter((candidate) => candidate !== field)
-        .map((candidate) => ({ name: candidate.jsonName, jsonLiteral: candidate.jsonLiteral }));
-      const hasOtherPatchField = nonIdentifierAttributeEntries.length > 0 || otherRelationshipEntries.length > 0;
+      const otherRelationshipFields = relationshipFields.filter((candidate) => candidate !== field);
+      const hasOtherPatchField = nonIdentifierAttributeEntries.length > 0 || otherRelationshipFields.length > 0;
       const relationshipEntriesWith = (targetLiteral: string | undefined) => relationshipFields.flatMap((candidate) => {
         if (candidate !== field) return [{ name: candidate.jsonName, jsonLiteral: candidate.jsonLiteral }];
         return targetLiteral === undefined ? [] : [{ name: field.jsonName, jsonLiteral: targetLiteral }];
