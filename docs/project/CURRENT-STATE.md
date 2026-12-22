@@ -606,7 +606,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.22 Validation
 
-Milestone 8.22 adds the .NET relationship naming plan and its validation under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md). It generates nothing new: `dotnet-clean-architecture` declares no relationship capability, so `examples/customer-order-service` is rejected with `GEN001` under both persistence options. Run context: main workspace, Windows; date: 2026-12-22. CI has not run for this milestone yet.
+Milestone 8.22 adds the .NET relationship naming plan and its validation under [ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md). It generates nothing new: `dotnet-clean-architecture` declares no relationship capability, so `examples/customer-order-service` is rejected with `GEN001` under both persistence options. Run context: main workspace, Windows; date: 2026-12-22. CI passed on commit `2b99711`: Continuous Integration (run 51131039288), .NET Golden Path (51131039237), NestJS Golden Path (51131039195) and Java Golden Paths (51131039275).
 
 - `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`164` files, `2,016` passed, `1` skipped), 58 tests of them new. The golden integration tests passed unmodified (`10` files, `11` tests); no golden, template, manifest, profile or Core file changed.
 - Dry-run counts are unchanged for the wallet, audited wallet and composite models, in the order full, `build`, `core`, `infra-persistence`, `web-api`, `bootstrap`: `153/10/72/97/108/142` (memory) and `156/10/72/99/108/145` (EF Core); audited `156/10/73/98/109/145` and `159/10/73/100/109/148`.
