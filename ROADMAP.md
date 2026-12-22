@@ -211,7 +211,7 @@ Future work remains outside the current release unless explicitly approved: opti
 
 **Generator mutation testing follow-ups ([ADR-133](docs/adr/ADR-133-sharded-generator-mutation-testing.md)).** Run 50916368924 is the first complete sharded run after the golden-tree tests moved inside the test body ([Current State](docs/project/CURRENT-STATE.md#maven-reactor-and-ci)); the following items are not scheduled:
 
-- revealed debt: the `nestjs` shard is at 83.05%, below `break` 85, and keeps the mutation workflow red (86 survivors); `java-generation-configuration` (92.56%, 69 survivors), `java-model` (205 survivors) and `core` (46 survivors) also carry survivors that used to count as timeouts of static mutants;
+- revealed debt: the `nestjs` shard debt is paid locally (83.05% to 97.02%, above `break` 85), pending confirmation in CI; still open are `java-generation-configuration` (92.56%, 69 survivors), `java-model` (205 survivors) and `core` (46 survivors), which also carry survivors that used to count as timeouts of static mutants;
 - remaining static mutants: `dotnet` (64% of its mutants and 89% of its run time) and `java-model` (16% and 46%); trace their source as was done for the golden-tree tests;
 - measure the Stryker incremental mode in CI with a run over an unchanged commit, to record the real gain (locally the `platform` shard went from 1 min 19 s to 21 s);
 - dead code and equivalent guards: `ProfileLoader` lines 83, 121, 198 and 240; `ModuleResolver` lines 97-98; `TemplatePackLoader` lines 130-131; `SchemaValidator` line 30.
