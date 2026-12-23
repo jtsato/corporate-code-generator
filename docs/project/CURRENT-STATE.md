@@ -621,7 +621,7 @@ Milestone 8.30 makes the Test step of the generated .NET workflow name the confi
 
 ## Milestone 8.25 Validation
 
-Milestone 8.25 makes the `efcore` persistence of the .NET Golden Path keep an active parent for every active record under [ADR-135](../adr/ADR-135-dotnet-relationship-rules.md): the checks of milestone 8.24 in one database transaction with row locks, a foreign key with its index, and race tests on PostgreSQL in the generated application. `GEN001` still rejects relationship models, so the models below are generated through the overlay. Run context: main workspace, Windows, base commit `188602f`; date: 2026-12-22. Validated locally; CI is pending.
+Milestone 8.25 makes the `efcore` persistence of the .NET Golden Path keep an active parent for every active record under [ADR-135](../adr/ADR-135-dotnet-relationship-rules.md): the checks of milestone 8.24 in one database transaction with row locks, a foreign key with its index, and race tests on PostgreSQL in the generated application. `GEN001` still rejects relationship models, so the models below are generated through the overlay. Run context: main workspace, Windows, base commit `188602f`; date: 2026-12-22. CI passed on commit `744646c`: Continuous Integration (run 51235146520), .NET Golden Path (51235146309), NestJS Golden Path (51235146727) and Java Golden Paths (51235146396).
 
 | Model (`efcore`) | Files before | Files after | Tests before | Passed without a server | Skipped | Passed with PostgreSQL |
 | --- | --- | --- | --- | --- | --- | --- |
