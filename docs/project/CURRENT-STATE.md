@@ -606,7 +606,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.30 Validation
 
-Milestone 8.30 makes the Test step of the generated .NET workflow name the configuration its Build step compiles, under [ADR-119](../adr/ADR-119-dotnet-generated-continuous-integration.md#build-configuration), and adds the native gate that was missing. Run context: main workspace, Windows, base commit `744646c`; date: 2026-12-23. Validated locally; CI is pending.
+Milestone 8.30 makes the Test step of the generated .NET workflow name the configuration its Build step compiles, under [ADR-119](../adr/ADR-119-dotnet-generated-continuous-integration.md#build-configuration), and adds the native gate that was missing. Run context: main workspace, Windows, base commit `744646c`; date: 2026-12-23. CI passed on commit `6484636`, which adds only documentation to the milestone commit `2b173b5`: Continuous Integration (run 51256063710) and .NET Golden Path (51256063862). The path filters of the Java and NestJS workflows exclude this change.
 
 | Test command on a clean checkout | `memory` | `efcore` |
 | --- | --- | --- |
