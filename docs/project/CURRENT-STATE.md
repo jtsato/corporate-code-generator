@@ -609,7 +609,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.31 Validation
 
-Milestone 8.31 makes the names that the .NET validator accepts compile, or rejects them ([ADR-136](../adr/ADR-136-dotnet-compilable-names.md)). Run context: main workspace, Windows, base commit `a782b1f`; date: 2026-12-23. CI has not run on this change.
+Milestone 8.31 makes the names that the .NET validator accepts compile, or rejects them ([ADR-136](../adr/ADR-136-dotnet-compilable-names.md)). Run context: main workspace, Windows, base commit `a782b1f`; date: 2026-12-23. CI passed on commit `9282ebf`: Continuous Integration (run 51371359711), .NET Golden Path (51371359713), NestJS Golden Path (51371359886) and Java Golden Paths (51371359787).
 
 | Golden tree | Files | Files changed | Lines changed |
 | --- | --- | --- | --- |
@@ -626,7 +626,8 @@ Milestone 8.31 makes the names that the .NET validator accepts compile, or rejec
 - **Gates.** With `DbCommand` or `Database` removed from the rejected names, the native gate and the integration test failed, each naming the conflict.
 - `npm run build` (503 templates precompiled), `npm run typecheck`, `npm run lint` and `npm test` passed (`177` files, `2,489` passed, `1` skipped); coverage passed its thresholds (statements 99.53%, branches 97.4%, functions 99.93%, lines 99.69%). The golden (`16/16`), persistence (`2/2`), auditing (`3/3`), build (`8/8`) and generated project (`27/27`) smokes passed with the SDK required; the container smoke passed without its Docker case.
 - Mutation testing of the four changed or new adapter sources detects 1,309 of 1,318 (99.32%), none by timeout; `NameCollisionValidation.ts`, changed after the first run, was measured again alone. None of the 9 survivors changes a result: three checks for an absent `plural` in `DotNetModelValidator.ts`, which the name check accepts anyway, three empty lists that would receive an unknown name, and three anchors of the patterns that select namespaces.
-- Not verified: Linux, PostgreSQL and the Docker image; the names of framework packages in entity position are covered by a manual audit, not by a gate.
+- Verified only in CI, on Linux: the PostgreSQL smoke (`2/2`) and the container smoke with its Docker case (`2/2`). The build (`8/8`) and generated project (`27/27`) smokes passed there too.
+- Not covered by a gate: the names of framework packages in entity position, which need the manual audit.
 
 ## Milestone 8.26 Validation
 
