@@ -219,7 +219,8 @@ public class {{ className }} implements {{ gatewayType }} {
             {{ pageRequestParameterName }},
             Map.ofEntries(
 {% for mapping in sortPropertyMapping %}                Map.entry("{{ mapping.domainName }}", "{{ mapping.persistenceName }}"){% if not loop.last %},{% endif %}
-{% endfor %}            )
+{% endfor %}            ),
+            "{{ identifierPersistenceFieldName }}"
         );
 
         {{ pageType }}<{{ persistenceEntityType }}> {{ pageVariableName }} = {{ repositoryFieldName }}.{{ repositoryFindAllMethodName }}({{ activePredicateMethodName }}(), {{ pageableVariableName }});
@@ -244,7 +245,8 @@ public class {{ className }} implements {{ gatewayType }} {
             {{ pageRequestParameterName }},
             Map.ofEntries(
 {% for mapping in sortPropertyMapping %}                Map.entry("{{ mapping.domainName }}", "{{ mapping.persistenceName }}"){% if not loop.last %},{% endif %}
-{% endfor %}            )
+{% endfor %}            ),
+            "{{ identifierPersistenceFieldName }}"
         );
         {{ pageType }}<{{ persistenceEntityType }}> {{ pageVariableName }} = {{ repositoryFieldName }}.{{ repositoryFindAllMethodName }}(predicate, {{ pageableVariableName }});
 
@@ -268,7 +270,8 @@ public class {{ className }} implements {{ gatewayType }} {
             {{ pageRequestParameterName }},
             Map.ofEntries(
 {% for mapping in sortPropertyMapping %}                Map.entry("{{ mapping.domainName }}", "{{ mapping.persistenceName }}"){% if not loop.last %},{% endif %}
-{% endfor %}            )
+{% endfor %}            ),
+            "{{ identifierPersistenceFieldName }}"
         );
         {{ pageType }}<{{ persistenceEntityType }}> {{ pageVariableName }} = {{ repositoryFieldName }}.{{ repositoryFindAllMethodName }}(predicate, {{ pageableVariableName }});
 

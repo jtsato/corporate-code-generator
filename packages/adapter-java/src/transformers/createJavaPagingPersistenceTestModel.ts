@@ -1,11 +1,12 @@
 import type { Entity } from "@corporate-code-generator/core";
 import { JavaTestFixtureValueResolver } from "../fixtures/JavaTestFixtureValueResolver.js";
 import { JavaImportCollector } from "../model/JavaImportCollector.js";
-import type { JavaPagingPersistenceTestScenario, JavaPagingPersistenceTestTemplateModel } from "../model/JavaPagingPersistenceTestTemplateModel.js";
+import type { JavaPagingPersistenceTestOrderScenario, JavaPagingPersistenceTestScenario, JavaPagingPersistenceTestTemplateModel } from "../model/JavaPagingPersistenceTestTemplateModel.js";
 import { toJavaFieldName } from "../naming/JavaFieldName.js";
 import { toJavaPackageSegment } from "../naming/JavaPackageSegment.js";
 import { toJavaPluralTypeName } from "../naming/JavaPluralTypeName.js";
 import { toJavaTypeName } from "../naming/JavaTypeName.js";
+import { selectTiedSortAttribute } from "../rules/JavaTiedSortAttributeRule.js";
 import { JavaTypeResolver } from "../types/JavaTypeResolver.js";
 
 const recordCount = 5;
@@ -13,10 +14,10 @@ const pageSize = 2;
 const totalPages = Math.ceil(recordCount / pageSize);
 
 /**
- * Builds the model for `<Entity>PagingPersistenceTests` (Milestone 6.16). Every attribute varies
- * per record so the identifier is always distinct, but scenarios only assert page metadata and
- * item counts, never content order — `findAll(Pageable)` without an explicit `Sort` does not
- * guarantee a stable order.
+ * Builds the model for `<Entity>PagingPersistenceTests` (Milestone 6.16). The identifier is distinct
+ * in every record. `scenarios` assert page metadata and item counts; `orderScenarios` walk every
+ * page and compare the exact identifiers (Milestone 6.52): without a sort, and with a sort on an
+ * attribute that has the same value in every record.
  */
 export function createJavaPagingPersistenceTestModel(
   entity: Entity,
@@ -46,11 +47,22 @@ export function createJavaPagingPersistenceTestModel(
   if (entity.audited === true) {
     imports.add("java.time.LocalDateTime");
   }
-  const records = Array.from({ length: recordCount }, (unused, index) => {
+  const identifier = entity.attributes.find((attribute) => attribute.identifier);
+  if (identifier === undefined) throw new Error(`Cannot generate paging persistence test for entity '${entity.name}' without an identifier.`);
+  const tied = selectTiedSortAttribute(entity);
+  const orderScenarios: JavaPagingPersistenceTestOrderScenario[] = [{ methodName: "shouldOrderByIdentifierWithoutSort", pageRequestArguments: `page, ${pageSize}` }];
+  if (tied !== undefined) {
+    imports.add(`${namespace}.core.common.paging.SortOrder`);
+    orderScenarios.push({ methodName: "shouldOrderTiedRecordsByIdentifier", pageRequestArguments: `page, ${pageSize}, List.of(SortOrder.asc(${JSON.stringify(tied.name)}))` });
+  }
+  imports.add("java.util.ArrayList");
+  // Saved from the last identifier to the first, so the insertion order never passes for the identifier order.
+  const records = Array.from({ length: recordCount }, (unused, position) => {
+    const index = recordCount - 1 - position;
     const attributeConstructorArguments = entity.attributes.map((attribute) => {
       const javaType = typeResolver.resolve(attribute.type);
       imports.add(javaType.import);
-      return fixtureResolver.resolve(attribute.type, index).javaExpression;
+      return fixtureResolver.resolve(attribute.type, attribute === tied ? 0 : index).javaExpression;
     });
     return {
       constructorArguments: entity.audited === true
@@ -83,6 +95,12 @@ export function createJavaPagingPersistenceTestModel(
     pageResultType: "PageResult",
     records,
     scenarios,
+
+    walkTotalPages: totalPages,
+    identifierJavaType: typeResolver.resolve(identifier.type).name,
+    identifierAccessorName: `get${toJavaTypeName(identifier.name)}`,
+    orderedIdentifiers: Array.from({ length: recordCount }, (unused, index) => fixtureResolver.resolve(identifier.type, index).javaExpression),
+    orderScenarios,
   };
 }
 

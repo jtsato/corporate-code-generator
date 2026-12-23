@@ -81,6 +81,11 @@ describe("Java persistence test models", () => {
       "Cannot generate filtered paging persistence test for 'Ghost' without an identifier.",
     ],
     [
+      "paging",
+      createJavaPagingPersistenceTestModel,
+      "Cannot generate paging persistence test for entity 'Ghost' without an identifier.",
+    ],
+    [
       "provider",
       createJavaPersistenceProviderTestModel,
       "Cannot generate the persistence provider test for entity 'Ghost' without an identifier.",

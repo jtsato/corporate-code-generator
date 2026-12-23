@@ -37,4 +37,14 @@ class {{ className }} {
         assertThat(result.size()).isEqualTo({{ scenario.size }});
     }
 
+{% endfor %}{% for scenario in orderScenarios %}    @Test
+    void {{ scenario.methodName }}() {
+        var identifiers = new ArrayList<{{ identifierJavaType }}>();
+        for (int page = 0; page < {{ walkTotalPages }}; page++) {
+            {{ useCaseFieldName }}.{{ executeMethodName }}({{ pageRequestType }}.{{ pageRequestFactoryMethodName }}({{ scenario.pageRequestArguments }})).items().forEach(item -> identifiers.add(item.{{ identifierAccessorName }}()));
+        }
+
+        assertThat(identifiers).containsExactly({% for value in orderedIdentifiers %}{{ value }}{% if not loop.last %}, {% endif %}{% endfor %});
+    }
+
 {% endfor %}}

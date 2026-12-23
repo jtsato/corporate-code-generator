@@ -195,7 +195,8 @@ public class OrderGatewayProvider implements OrderGateway {
                 Map.entry("total", "total"),
                 Map.entry("status", "status"),
                 Map.entry("customerId", "customer.id")
-            )
+            ),
+            "id"
         );
 
         Page<OrderEntity> page = orderRepository.findAll(activePredicate(), pageable);
@@ -223,7 +224,8 @@ public class OrderGatewayProvider implements OrderGateway {
                 Map.entry("total", "total"),
                 Map.entry("status", "status"),
                 Map.entry("customerId", "customer.id")
-            )
+            ),
+            "id"
         );
         Page<OrderEntity> page = orderRepository.findAll(predicate, pageable);
 
@@ -250,7 +252,8 @@ public class OrderGatewayProvider implements OrderGateway {
                 Map.entry("total", "total"),
                 Map.entry("status", "status"),
                 Map.entry("customerId", "customer.id")
-            )
+            ),
+            "id"
         );
         Page<OrderEntity> page = orderRepository.findAll(predicate, pageable);
 

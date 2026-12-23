@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted — Milestone 6.16.
+Accepted — Milestone 6.16. Since milestone 6.52
+[ADR-137](ADR-137-java-stable-page-order.md) defines the order of a page.
 
 ## Context
 
@@ -76,9 +77,9 @@ the existing HTTP and Querydsl-filter persistence tests. It uses
 and the repository, and persists five deterministic records (every attribute
 varies per record, so identifiers are always distinct). Four scenarios
 (`page=0,1,2,10`, `size=2`) assert only `items().size()`, `totalItems()`,
-`totalPages()`, `page()`, and `size()` — never content by position or order,
-since `findAll(Pageable)` without an explicit `Sort` gives no order
-guarantee. The expected item counts and total pages are derived from the
+`totalPages()`, `page()`, and `size()`. Since milestone 6.52 the test also walks
+every page and compares the exact identifiers, because every page has a total
+order ([ADR-137](ADR-137-java-stable-page-order.md)). The expected item counts and total pages are derived from the
 record count and page size in the generator, not hand-computed literals.
 
 ## Consequences

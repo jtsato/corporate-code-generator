@@ -159,7 +159,8 @@ public class CustomerGatewayProvider implements CustomerGateway {
                 Map.entry("id", "id"),
                 Map.entry("name", "name"),
                 Map.entry("email", "email")
-            )
+            ),
+            "id"
         );
 
         Page<CustomerEntity> page = customerRepository.findAll(activePredicate(), pageable);
@@ -186,7 +187,8 @@ public class CustomerGatewayProvider implements CustomerGateway {
                 Map.entry("id", "id"),
                 Map.entry("name", "name"),
                 Map.entry("email", "email")
-            )
+            ),
+            "id"
         );
         Page<CustomerEntity> page = customerRepository.findAll(predicate, pageable);
 
@@ -212,7 +214,8 @@ public class CustomerGatewayProvider implements CustomerGateway {
                 Map.entry("id", "id"),
                 Map.entry("name", "name"),
                 Map.entry("email", "email")
-            )
+            ),
+            "id"
         );
         Page<CustomerEntity> page = customerRepository.findAll(predicate, pageable);
 

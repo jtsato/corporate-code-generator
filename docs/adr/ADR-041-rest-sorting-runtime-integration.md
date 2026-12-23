@@ -22,7 +22,9 @@ size behavior remains unchanged.
 
 The current Wallet allowlist is generated from its attributes: `id` and
 `balance`. Sorting does not support nested properties, joins, computed fields,
-null ordering, or case-insensitive behavior.
+null ordering, or case-insensitive behavior. The database decides the position
+of nulls and the order of text, and every page ends its order with the
+identifier ([ADR-137](ADR-137-java-stable-page-order.md)).
 
 ## Consequences
 

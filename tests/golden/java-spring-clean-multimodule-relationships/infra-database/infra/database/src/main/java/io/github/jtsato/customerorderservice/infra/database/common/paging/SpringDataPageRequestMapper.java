@@ -7,6 +7,7 @@ import io.github.jtsato.customerorderservice.core.common.paging.SortDirection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
@@ -14,7 +15,8 @@ public final class SpringDataPageRequestMapper {
     private SpringDataPageRequestMapper() {
     }
 
-    public static Pageable toPageable(PageRequest pageRequest, Map<String, String> sortPropertyMapping) {
+    public static Pageable toPageable(PageRequest pageRequest, Map<String, String> sortPropertyMapping, String identifierProperty) {
+        Objects.requireNonNull(identifierProperty, "identifierProperty");
         var fields = new ArrayList<FieldViolation>();
         if (pageRequest == null) fields.add(new FieldViolation("pageRequest", "common.paging.page-request.required", "Page request is required."));
         if (sortPropertyMapping == null) fields.add(new FieldViolation("sortPropertyMapping", "common.paging.sort.mapping.required", "Sort property mapping is required."));
@@ -27,6 +29,7 @@ public final class SpringDataPageRequestMapper {
             else orders.add(new Sort.Order(sortOrder.direction() == SortDirection.ASC ? Sort.Direction.ASC : Sort.Direction.DESC, persistenceProperty));
         }
         if (!fields.isEmpty()) throw validationException(fields);
+        if (orders.stream().noneMatch(order -> order.getProperty().equals(identifierProperty))) orders.add(Sort.Order.asc(identifierProperty));
         return org.springframework.data.domain.PageRequest.of(pageRequest.page(), pageRequest.size(), Sort.by(orders));
     }
 

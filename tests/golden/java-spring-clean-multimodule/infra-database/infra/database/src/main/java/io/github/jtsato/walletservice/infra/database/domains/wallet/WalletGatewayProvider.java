@@ -148,7 +148,8 @@ public class WalletGatewayProvider implements WalletGateway {
             Map.ofEntries(
                 Map.entry("id", "id"),
                 Map.entry("balance", "balance")
-            )
+            ),
+            "id"
         );
 
         Page<WalletEntity> page = walletRepository.findAll(activePredicate(), pageable);
@@ -174,7 +175,8 @@ public class WalletGatewayProvider implements WalletGateway {
             Map.ofEntries(
                 Map.entry("id", "id"),
                 Map.entry("balance", "balance")
-            )
+            ),
+            "id"
         );
         Page<WalletEntity> page = walletRepository.findAll(predicate, pageable);
 
@@ -199,7 +201,8 @@ public class WalletGatewayProvider implements WalletGateway {
             Map.ofEntries(
                 Map.entry("id", "id"),
                 Map.entry("balance", "balance")
-            )
+            ),
+            "id"
         );
         Page<WalletEntity> page = walletRepository.findAll(predicate, pageable);
 

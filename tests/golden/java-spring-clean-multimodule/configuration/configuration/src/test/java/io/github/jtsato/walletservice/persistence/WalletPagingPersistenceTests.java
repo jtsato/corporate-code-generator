@@ -9,6 +9,7 @@ import io.github.jtsato.walletservice.core.domains.wallet.usecase.find.FindWalle
 import io.github.jtsato.walletservice.infra.database.domains.wallet.entity.WalletEntity;
 import io.github.jtsato.walletservice.infra.database.domains.wallet.repository.WalletRepository;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -31,11 +32,11 @@ class WalletPagingPersistenceTests {
     void arrange() {
         walletRepository.deleteAll();
         walletRepository.saveAllAndFlush(List.of(
-            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111111"), new BigDecimal("123.45")),
-            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111112"), new BigDecimal("124.45")),
-            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111113"), new BigDecimal("125.45")),
+            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111115"), new BigDecimal("127.45")),
             new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111114"), new BigDecimal("126.45")),
-            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111115"), new BigDecimal("127.45"))
+            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111113"), new BigDecimal("125.45")),
+            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111112"), new BigDecimal("124.45")),
+            new WalletEntity(UUID.fromString("11111111-1111-1111-1111-111111111111"), new BigDecimal("123.45"))
         ));
     }
 
@@ -86,6 +87,16 @@ class WalletPagingPersistenceTests {
         assertThat(result.totalPages()).isEqualTo(3);
         assertThat(result.page()).isEqualTo(10);
         assertThat(result.size()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldOrderByIdentifierWithoutSort() {
+        var identifiers = new ArrayList<UUID>();
+        for (int page = 0; page < 3; page++) {
+            findWalletsPageUseCase.execute(PageRequest.of(page, 2)).items().forEach(item -> identifiers.add(item.getId()));
+        }
+
+        assertThat(identifiers).containsExactly(UUID.fromString("11111111-1111-1111-1111-111111111111"), UUID.fromString("11111111-1111-1111-1111-111111111112"), UUID.fromString("11111111-1111-1111-1111-111111111113"), UUID.fromString("11111111-1111-1111-1111-111111111114"), UUID.fromString("11111111-1111-1111-1111-111111111115"));
     }
 
 }

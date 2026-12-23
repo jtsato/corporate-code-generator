@@ -82,6 +82,7 @@ export type {
 } from "./model/JavaQuerydslFilterPersistenceTestTemplateModel.js";
 
 export type {
+  JavaPagingPersistenceTestOrderScenario,
   JavaPagingPersistenceTestRecord,
   JavaPagingPersistenceTestScenario,
   JavaPagingPersistenceTestTemplateModel,

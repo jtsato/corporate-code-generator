@@ -11,6 +11,12 @@ export interface JavaPagingPersistenceTestScenario {
   readonly expectedTotalPages: number;
 }
 
+export interface JavaPagingPersistenceTestOrderScenario {
+  readonly methodName: string;
+  /** Java arguments of the page request, with the page in the variable page. */
+  readonly pageRequestArguments: string;
+}
+
 export interface JavaPagingPersistenceTestTemplateModel {
   readonly packageName: string;
   readonly imports: readonly string[];
@@ -28,4 +34,9 @@ export interface JavaPagingPersistenceTestTemplateModel {
   readonly pageResultType: string;
   readonly records: readonly JavaPagingPersistenceTestRecord[];
   readonly scenarios: readonly JavaPagingPersistenceTestScenario[];
+  readonly walkTotalPages: number;
+  readonly identifierJavaType: string;
+  readonly identifierAccessorName: string;
+  readonly orderedIdentifiers: readonly string[];
+  readonly orderScenarios: readonly JavaPagingPersistenceTestOrderScenario[];
 }

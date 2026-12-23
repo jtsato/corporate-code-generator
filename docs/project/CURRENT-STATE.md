@@ -607,6 +607,20 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 - Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
 - `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
 
+## Milestone 6.52 Validation
+
+Milestone 6.52 gives every page of `java-spring-clean-multimodule` a total order ([ADR-137](../adr/ADR-137-java-stable-page-order.md)). Run context: main workspace, Windows, base commit `1c47c9d`; date: 2026-12-23. CI is pending.
+
+- **Effect on clients.** Without a `sort`, a regenerated application returns the records in the order of their identifiers. On H2 it returned them in insertion order before, which no contract promised. With a `sort`, records that tie are now ordered by the identifier. The schema does not change.
+- **Defect.** In `customer-order-service` generated from `1c47c9d`, with 100 records and three distinct values in the sorted attribute, page walks on H2 repeated 16 to 36 records and missed as many: active, deleted and by-parent pages. Generated from this change, they repeat and miss none. Without a `sort` the defect was not reproduced on H2.
+- **Output.** The 17 models of `examples` and `tests/fixtures` were generated from `1c47c9d` and from this change, for every profile, persistence option and .NET single module: 31,193 files with the same names, of which 87 differ, all of `java-spring-clean-multimodule`: gateway providers, the page request mapper, its tests and the paging persistence tests. The other profiles are byte-identical. In the goldens 9 files change, 84 lines added and 28 removed, written by the CLI. The dry-run counts and the 503 templates do not change.
+- **Generated tests.** The complete suites pass: `wallet-service` 230 (225 before) and `customer-order-service` 341 (335 before, derived from the 6 new tests). The new page tests fail with the previous mapper and provider.
+- **Types.** The page tests pass for identifiers of type uuid, string, int32, int64, decimal, date and datetime, and with a tied attribute of each of the eight types. An entity with a boolean identifier cannot hold the five records of the test, so all 6 of its tests fail; the 4 older ones already failed.
+- `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`179` files, `2,508` passed, `1` skipped); coverage passed its thresholds (statements 99.53%, branches 97.41%, functions 99.93%, lines 99.69%). With Maven required, the Java multi-module smokes `maven-reactor` (`6/6`), `paging-runtime`, `querydsl-filter-paging-runtime`, `jpa-paging`, `http-relationship` (`2/2`), `archunit` and `mutation` passed.
+- Mutation testing of the two changed sources detects 99 of 100: all 82 mutants of `createJavaPagingPersistenceTestModel.ts` and 17 of 18 in `JavaTiedSortAttributeRule.ts`. The survivor replaces the empty default of `uniqueGroups` with a group that names no attribute, which changes nothing.
+- Left for CI: the other Java smokes, including the Testcontainers one with PostgreSQL, and Linux.
+- Not verified: the page order, the text order, the position of nulls and the query plans on PostgreSQL.
+
 ## Milestone 8.29 Validation
 
 Milestone 8.29 gives a `sort` on text one order with `efcore`, whatever the collation of the PostgreSQL database ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md#text-order), [ADR-111](../adr/ADR-111-dotnet-sorting.md)). Run context: main workspace, Windows, base commit `74493ae`; date: 2026-12-23. CI passed on commit `9a06d31`: Continuous Integration (run 51416688445), .NET Golden Path (51416688308), NestJS Golden Path (51416688668) and Java Golden Paths (51416688761).
