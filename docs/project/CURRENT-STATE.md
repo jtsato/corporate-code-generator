@@ -609,7 +609,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.29 Validation
 
-Milestone 8.29 gives a `sort` on text one order with `efcore`, whatever the collation of the PostgreSQL database ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md#text-order), [ADR-111](../adr/ADR-111-dotnet-sorting.md)). Run context: main workspace, Windows, base commit `74493ae`; date: 2026-12-23. CI has not run on this change.
+Milestone 8.29 gives a `sort` on text one order with `efcore`, whatever the collation of the PostgreSQL database ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md#text-order), [ADR-111](../adr/ADR-111-dotnet-sorting.md)). Run context: main workspace, Windows, base commit `74493ae`; date: 2026-12-23. CI passed on commit `9a06d31`: Continuous Integration (run 51416688445), .NET Golden Path (51416688308), NestJS Golden Path (51416688668) and Java Golden Paths (51416688761).
 
 - **Effect on clients.** An `efcore` application on a database with a linguistic collation returns another text order after it is regenerated: `B` before `a`, and punctuation by its code. A database that compares bytes, such as the default one of `postgres:18-alpine`, returns the same order as before. The schema does not change.
 - **Output.** The 17 models of `examples` and `tests/fixtures` were generated from `74493ae` and from this change, for every profile, persistence option and .NET single module: 31,193 files with the same names, of which 68 differ, all of them `efcore` repositories of entities with text or READMEs of models with text. The `memory`, Java and NestJS files are byte-identical. In the goldens only `dotnet-clean-architecture-efcore-relationships` changes: 3 of 382 files, 11 lines added and 5 removed, written by the CLI.
@@ -618,7 +618,8 @@ Milestone 8.29 gives a `sort` on text one order with `efcore`, whatever the coll
 - **Indexes,** on 20,000 rows of an ICU database: the default page of a text identifier reads its primary key index (less than 0.1 ms), and would sort the table if the query named `C` there (4.9 ms). A `sort` on a required `unique` text used its index before (less than 0.1 ms) and now sorts the rows (5.1 ms; the count of the page takes 1.9 ms); with the index the README describes it uses that one. An optional text is sorted in every case.
 - `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`178` files, `2,499` passed, `1` skipped); coverage passed its thresholds (statements 99.53%, branches 97.4%, functions 99.93%, lines 99.69%). The golden (`16/16`), persistence (`2/2`), auditing (`3/3`), build (`8/8`) and generated project (`27/27`) smokes passed with the SDK required; the container smoke passed without its Docker case.
 - Mutation testing of the two changed sources detects 1,095 of 1,111 (98.56%), none by timeout: all 10 mutants of `TextOrderRules.ts`, and 1,085 of 1,101 in `DotNetApplicationTransformer.ts`. Its 15 survivors and the one mutant without coverage are in lines this milestone did not change.
-- Left for CI: the PostgreSQL job and the .NET smokes on Linux, and the Java and NestJS pipelines. Not verified: the text order of NestJS with TypeORM and of Java, read in their generated code only.
+- Verified in CI, on Linux: the PostgreSQL smoke (`2/2`) and the other .NET smokes. The container smoke with its Docker case (`2/2`) ran only there.
+- Not verified: the text order of NestJS with TypeORM and of Java, read in their generated code only.
 
 ## Milestone 8.31 Validation
 
