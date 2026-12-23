@@ -45,7 +45,7 @@ jobs:
         run: dotnet build wallet-service.slnx --no-restore --configuration Release -p:AuditPipeline=true
 
       - name: Test
-        run: dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi
+        run: dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi --configuration Release
 
       - name: Build container image
         run: docker build -t wallet-service:ci .

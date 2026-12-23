@@ -107,8 +107,11 @@ const RACE_DATABASE = {
   connection: "Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Username=test;Password=test",
 };
 
-/** The configuration the workflow builds, and a skipped race test fails it. */
-const RACE_TEST_ARGUMENTS = " --configuration Release --fail-skips on";
+/** What the workflow and the image compile. `dotnet test --no-build` runs no test unless it names the configuration of the build. */
+const RELEASE_ARGUMENTS = "--configuration Release";
+
+/** A skipped race test fails the workflow. */
+const RACE_TEST_ARGUMENTS = " --fail-skips on";
 
 export class DotNetCleanArchitectureBuildArtifactProducer
   implements GenerationArtifactProducer {
@@ -148,7 +151,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
       restoreProject: bootstrapProject,
       restoreCommand: `dotnet restore ${bootstrapProject} -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
       publishProject: bootstrapProject,
-      publishCommand: `dotnet publish ${bootstrapProject} --configuration Release --no-restore --output ${DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH}`,
+      publishCommand: `dotnet publish ${bootstrapProject} ${RELEASE_ARGUMENTS} --no-restore --output ${DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH}`,
       publishOutputPath: DOTNET_CONTAINER_PUBLISH_OUTPUT_PATH,
       runtimePublishPath: DOTNET_CONTAINER_RUNTIME_PUBLISH_PATH,
       runtimeUserName: DOTNET_CONTAINER_USER_NAME,
@@ -271,8 +274,8 @@ export class DotNetCleanArchitectureBuildArtifactProducer
         globalJsonFile: "global.json",
         solutionFile: `${request.application.name}.slnx`,
         restoreCommand: `dotnet restore ${request.application.name}.slnx -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
-        buildCommand: `dotnet build ${request.application.name}.slnx --no-restore --configuration Release -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
-        testCommand: `dotnet test --solution ${request.application.name}.slnx --no-build --no-restore --no-ansi${runsRaceTests ? RACE_TEST_ARGUMENTS : ""}`,
+        buildCommand: `dotnet build ${request.application.name}.slnx --no-restore ${RELEASE_ARGUMENTS} -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
+        testCommand: `dotnet test --solution ${request.application.name}.slnx --no-build --no-restore --no-ansi ${RELEASE_ARGUMENTS}${runsRaceTests ? RACE_TEST_ARGUMENTS : ""}`,
         ...(runsRaceTests ? { raceDatabases: [RACE_DATABASE] } : {}),
         containerBuildCommand: `docker build -t ${imageName}:ci .`,
         containerRunCommand: `docker run --rm -d --name ${imageName}-ci -p 127.0.0.1:${DOTNET_CONTAINER_PORT}:${DOTNET_CONTAINER_PORT} ${imageName}:ci`,

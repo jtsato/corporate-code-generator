@@ -92,7 +92,7 @@ describe(".NET container packaging smoke", () => {
       }
       expect(workflow).toContain("dotnet restore wallet-service.slnx -p:AuditPipeline=true");
       expect(workflow).toContain("dotnet build wallet-service.slnx --no-restore --configuration Release -p:AuditPipeline=true");
-      expect(workflow).toContain("dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi");
+      expect(workflow).toContain("dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi --configuration Release\n");
       expect(workflow).toContain("docker run --rm -d --name wallet-service-ci -p 127.0.0.1:8080:8080 wallet-service:ci");
       expect(workflow).toContain("http://127.0.0.1:8080/health-check/ready");
       expect(workflow).toContain("trap cleanup EXIT");

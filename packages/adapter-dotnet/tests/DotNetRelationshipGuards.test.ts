@@ -618,10 +618,10 @@ describe("the artifacts of the rules", () => {
     const workflowOf = (persistence: PersistenceOption, application: ApplicationModel) =>
       produce(new DotNetCleanArchitectureBuildArtifactProducer(), persistence, application)
         .find(({ templateId }) => templateId.startsWith("build-github-actions-dotnet-ci"))?.model;
-    const plain = "dotnet test --solution orders.slnx --no-build --no-restore --no-ansi";
+    const plain = "dotnet test --solution orders.slnx --no-build --no-restore --no-ansi --configuration Release";
 
     expect(workflowOf("efcore", diamond)).toMatchObject({
-      testCommand: `${plain} --configuration Release --fail-skips on`,
+      testCommand: `${plain} --fail-skips on`,
       raceDatabases: [{
         image: "postgres:18-alpine",
         username: "test",

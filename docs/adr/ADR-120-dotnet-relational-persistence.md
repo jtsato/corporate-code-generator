@@ -174,10 +174,9 @@ workflow also has a PostgreSQL service for the generated race tests (ADR-135).
 It takes a free port of the runner, and the Compose database publishes none, so
 the two servers never compete for one; the Compose steps and their cleanup are
 unchanged. The Test step names the service in `POSTGRES_TEST_CONNECTION` and runs
-with `--fail-skips on`, so a missing server fails the build. It also names the
-`Release` configuration of the Build step, without which `dotnet test --no-build`
-finds no test on a clean checkout. Every other generated workflow still has that
-defect; it is recorded in the [ROADMAP](../../ROADMAP.md#future-optional-work).
+with `--fail-skips on`, so a missing server fails the build. Like every generated
+workflow, it tests the configuration it builds
+([ADR-119](ADR-119-dotnet-generated-continuous-integration.md#build-configuration)).
 
 The repository smoke is conditional on
 `CODEGEN_REQUIRE_DOTNET_SMOKE`/Docker availability according to the existing

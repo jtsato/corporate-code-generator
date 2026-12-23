@@ -34,6 +34,21 @@ The generated workflow:
   `/health-check/ready` for a bounded period, prints logs on timeout and
   always removes the container.
 
+### Build configuration
+
+The Build and Test steps name the same configuration, `Release`, from one
+constant of the adapter. `dotnet test --no-build` looks for the binaries of the
+configuration it is given, `Debug` by default. Until milestone 8.30 the Test step
+named none, so on a clean checkout it ran no test and failed with exit code 1.
+No gate had noticed, because the repository smokes ran their own commands, all in
+`Debug`. `smoke:build:dotnet` now reads the `dotnet` commands from the generated
+workflow and runs them, unchanged and in order, on a clean directory with both
+persistence options, requiring the exact number of tests.
+
+The commands of the generated README name no configuration, neither to build nor
+to test, so they agree on `Debug`. The container image publishes `Release` and
+runs no test.
+
 ### NuGet Audit policy
 
 Generated projects enable:

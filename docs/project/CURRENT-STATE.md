@@ -604,6 +604,21 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 - Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
 - `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
 
+## Milestone 8.30 Validation
+
+Milestone 8.30 makes the Test step of the generated .NET workflow name the configuration its Build step compiles, under [ADR-119](../adr/ADR-119-dotnet-generated-continuous-integration.md#build-configuration), and adds the native gate that was missing. Run context: main workspace, Windows, base commit `744646c`; date: 2026-12-23. Validated locally; CI is pending.
+
+| Test command on a clean checkout | `memory` | `efcore` |
+| --- | --- | --- |
+| before, no configuration | 0 tests, exit 1 | 0 tests, exit 1 |
+| after, `--configuration Release` | 174 passed | 178 passed |
+
+- Against `744646c`, 9 models in both options and the partial selections of the 4 models without relationships were generated (6,371 files). Only `dotnet-ci.yml` of a complete selection differs, by that one argument. The `efcore` output of the 5 relationship models, which named the configuration already, is byte-identical. The 4 workflow goldens were regenerated from the built CLI.
+- `smoke:build:dotnet` gains one test per persistence option (`7/7`), about 32 s together. It runs the commands of the generated workflow file itself. With the previous generator both fail, with `Zero tests ran`.
+- Checked and correct: the commands of the generated README, which build and test in `Debug`; the Dockerfile, which publishes `Release` and runs no test; and the partial selections, which get no workflow.
+- `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`172` files, `2,157` passed, `1` skipped), 2 tests of them new. The golden (`15/15`), persistence (`2/2`), auditing (`3/3`) and generated project (`24/24`) smokes passed; the container smoke passed without its Docker case. Mutation testing of the changed producer detects 168 of 185 (90.81%), with no survivor in the changed lines.
+- Not verified: GitHub Actions did not run a generated workflow, and its container steps were not run.
+
 ## Milestone 8.25 Validation
 
 Milestone 8.25 makes the `efcore` persistence of the .NET Golden Path keep an active parent for every active record under [ADR-135](../adr/ADR-135-dotnet-relationship-rules.md): the checks of milestone 8.24 in one database transaction with row locks, a foreign key with its index, and race tests on PostgreSQL in the generated application. `GEN001` still rejects relationship models, so the models below are generated through the overlay. Run context: main workspace, Windows, base commit `188602f`; date: 2026-12-22. Validated locally; CI is pending.
@@ -623,7 +638,7 @@ Milestone 8.25 makes the `efcore` persistence of the .NET Golden Path keep an ac
 - Controls on PostgreSQL: without `FOR UPDATE`, 5 of the 6 interleavings of a child and the deletion of its parent leave an orphan and the sixth does not wait, and 4 of the 10 generated race tests fail; with the rows of one table unsorted, or two tables in the opposite order, PostgreSQL reports `40P01`. The generated race tests find a wrong order in the creation of a child or the update of its parent, but not in the update of a child; the fixed interleavings do.
 - Controls on SQLite, over the 146 persistence tests of the diamond that run without a server: no parent check fails 6, no child check 2, no cleared change tracker 4, no transaction 2, no foreign key 4, the former catch of every database error 7, and **no locks 0**, which is why the PostgreSQL tests exist.
 - The SQL of the generated README was run on 4 generated schemas after dropping every foreign key column. The columns, indexes and constraints were then the same as EF Core creates.
-- Found and not corrected, because it changes every workflow golden: the generated CI workflow tests without the `Release` configuration it builds, so on a clean checkout it runs no test and fails ([ROADMAP](../../ROADMAP.md#future-optional-work)). Only applications with generated race tests name the configuration.
+- Found in this milestone: the generated CI workflow tested without the `Release` configuration it builds, so on a clean checkout it ran no test and failed. This milestone corrected it only for applications with generated race tests; [milestone 8.30](#milestone-830-validation) corrected the others.
 - `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`172` files, `2,155` passed, `1` skipped), 30 tests of them new. The golden integration tests passed unmodified. `npm run smoke:dotnet` (`15/15`), `npm run smoke:persistence:dotnet` (`2/2`), and, with `CODEGEN_REQUIRE_DOTNET_SMOKE=true`, `npm run smoke:auditing:dotnet` (`3/3`), `npm run smoke:build:dotnet` (`5/5`) and `npm run smoke:generated-project:dotnet` (`24/24`) passed. Mutation testing of the 8 changed adapter files with mutants detects 2,051 of 2,096 (97.85%); in the changed lines only equivalent mutants remain.
 - The restore, build and test commands of the generated workflow passed in order on a clean diamond application (514 passed), and its test command fails without a server (10 failed). Not verified: the workflow itself was not run by GitHub Actions, only parsed as YAML, and the Compose stack of a relationship model was not started; its file is identical to that of `188602f`.
 

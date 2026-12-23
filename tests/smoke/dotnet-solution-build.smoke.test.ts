@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { IMPLICIT_USING_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/ImplicitUsingTypeNames.js";
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/TestFrameworkTypeNames.js";
 import { WEB_API_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/WebApiTypeNames.js";
@@ -242,6 +243,9 @@ const WALLET_TEST_COUNTS: Readonly<Record<string, number>> = {
   bootstrap: BOOTSTRAP_SHARED_TESTS + (WALLET_PER_ENTITY["bootstrap"] as number),
 };
 
+/** The whole wallet profile with `persistence=efcore`, measured on a fresh generation. */
+const WALLET_EFCORE_TEST_COUNT = 178;
+
 /**
  * `build` owns no project; every other module of the profile owns one, and the
  * modules it requires are selected with it.
@@ -349,8 +353,9 @@ async function generate(
   moduleIds: readonly string[],
   outputRoot: string,
   model: string = modelPath,
+  options: readonly string[] = [],
 ): Promise<void> {
-  const args = [cliEntryPoint, "generate", model, "--profile", profileId, "--output", outputRoot];
+  const args = [cliEntryPoint, "generate", model, "--profile", profileId, "--output", outputRoot, ...options];
   for (const moduleId of moduleIds) args.push("--module", moduleId);
   await execFileAsync(process.execPath, args, { cwd: repoRoot });
 }
@@ -458,6 +463,17 @@ async function runTests(
     failed: 0,
     succeeded: expectedTests,
   });
+}
+
+/** The arguments of every `dotnet` command the generated workflow runs, in its order. */
+async function workflowCommands(outputRoot: string): Promise<readonly (readonly string[])[]> {
+  const workflow = parse(await readFile(join(outputRoot, ".github", "workflows", "dotnet-ci.yml"), "utf8")) as {
+    readonly jobs: Readonly<Record<string, { readonly steps: readonly { readonly run?: string }[] }>>;
+  };
+
+  return Object.values(workflow.jobs)
+    .flatMap(({ steps }) => steps)
+    .flatMap(({ run }) => (run?.startsWith("dotnet ") === true ? [run.trim().split(/\s+/).slice(1)] : []));
 }
 
 /** Type names declared in `namespace` by the C# files a build generated under `obj`. */
@@ -582,6 +598,44 @@ describe("dotnet solution build smoke test", () => {
       });
     }
   }, dotnetSmokeTimeoutMs * 24);
+
+  // Every other test builds and tests in Debug, as the generated README does. Only this one runs what the generated CI runs.
+  it.for([
+    ["memory", Object.values(WALLET_TEST_COUNTS).reduce((sum, count) => sum + count, 0)],
+    ["efcore", WALLET_EFCORE_TEST_COUNT],
+  ] as const)("passes every test with the commands of the generated workflow on a clean checkout with %s", async ([persistence, expectedTests], { skip }) => {
+    await withTemporaryRoot(async (outputRoot) => {
+      await generate(["build", "bootstrap", "core", "infra-persistence", "web-api"], outputRoot, modelPath, ["--option", `persistence=${persistence}`]);
+      const commands = await workflowCommands(outputRoot);
+      expect(commands.map(([verb]) => verb)).toEqual(["restore", "build", "test"]);
+
+      if (await resolveSdk(outputRoot) === undefined) {
+        skip(unavailableMessage("the SDK is unavailable", false));
+
+        return;
+      }
+
+      for (const command of commands) {
+        // The command stays as generated: a variable, not an argument, keeps the compiler server from outliving the test.
+        const result = await runDotNet(outputRoot, command, dotnetSmokeTimeoutMs, { UseSharedCompilation: "false" });
+        const label = `${persistence}: dotnet ${command.join(" ")}\n${outputOf(result)}`;
+        if (isFeedUnavailable(result)) {
+          const message = unavailableMessage("the NuGet feed could not be reached", dotnetSmokeRequired());
+          if (dotnetSmokeRequired()) throw new Error(label);
+          console.warn(message);
+          skip(message);
+
+          return;
+        }
+
+        expect(result.code, label).toBe(0);
+        expect(codedDiagnostics(outputOf(result)), label).toEqual([]);
+        if (command[0] === "test") {
+          expect(parseTestSummary(result.stdout), label).toEqual({ total: expectedTests, failed: 0, succeeded: expectedTests });
+        }
+      }
+    });
+  }, dotnetSmokeTimeoutMs * 4);
 
   it("builds and tests an entity of every primitive type, required and optional", async ({ skip }) => {
     expect(PRIMITIVES_TEST_COUNT).toBe(457);

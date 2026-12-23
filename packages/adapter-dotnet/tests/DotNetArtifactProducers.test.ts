@@ -183,6 +183,16 @@ describe("dotnet clean architecture artifact producers", () => {
     });
   });
 
+  it.each(["memory", "efcore"] as const)("tests the configuration the workflow builds, because --no-build runs no test of another one: %s", (persistence) => {
+    const workflow = new DotNetCleanArchitectureBuildArtifactProducer().produce(
+      requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"], undefined, undefined, persistence),
+    ).find(({ templateId }) => templateId.startsWith("build-github-actions-dotnet-ci"))?.model as Readonly<Record<"buildCommand" | "testCommand", string>>;
+    const configurationOf = (command: string): string | undefined => / --configuration (\S+)/.exec(command)?.[1];
+
+    expect(configurationOf(workflow.buildCommand)).toBe("Release");
+    expect(configurationOf(workflow.testCommand)).toBe(configurationOf(workflow.buildCommand));
+  });
+
   it("prepares the pinned CI workflow only for an executable build and bootstrap selection", () => {
     const invocations = new DotNetCleanArchitectureBuildArtifactProducer().produce(
       requestWith(["build", "core", "infra-persistence", "web-api", "bootstrap"]),
@@ -196,7 +206,7 @@ describe("dotnet clean architecture artifact producers", () => {
       solutionFile: "wallet-service.slnx",
       restoreCommand: "dotnet restore wallet-service.slnx -p:AuditPipeline=true",
       buildCommand: "dotnet build wallet-service.slnx --no-restore --configuration Release -p:AuditPipeline=true",
-      testCommand: "dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi",
+      testCommand: "dotnet test --solution wallet-service.slnx --no-build --no-restore --no-ansi --configuration Release",
       containerBuildCommand: "docker build -t wallet-service:ci .",
       containerRunCommand: "docker run --rm -d --name wallet-service-ci -p 127.0.0.1:8080:8080 wallet-service:ci",
       containerName: "wallet-service-ci",
