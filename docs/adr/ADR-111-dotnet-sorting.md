@@ -7,7 +7,7 @@ Accepted — Milestone 8.11. Closes gap X5 of the [.NET Parity Gap Plan](../proj
 cites [ADR-109](ADR-109-dotnet-localization.md) (the message catalog) and
 [ADR-106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) D11 (the curated framework type-name lists).
 Release 3 stays open (see D11). Milestone 8.27 corrects D1 and D2 for `efcore`, whose default order and tiebreak are the
-identifier.
+identifier. Milestone 8.29 states what D2 promises for text in each persistence option.
 
 ## Context
 
@@ -58,6 +58,12 @@ out of scope.
   `IComparable.CompareTo` on a string is culture-sensitive, so it is not used. Booleans order false before true, numbers
   numerically (`1.50` equals `1.5`), dates by day, date times by instant, uuids by their canonical text order (the
   `Guid.CompareTo` order).
+* The order of text does not depend on a locale or, with `efcore`, on the collation of the database: the query names one
+  that compares bytes ([ADR-120](ADR-120-dotnet-relational-persistence.md#text-order)). That is the order of the code
+  points, for a database whose encoding is UTF-8. `memory` compares UTF-16 code units, so the two options agree for every
+  text without a character outside the Basic Multilingual Plane. Such a character (an emoji, a rare ideograph) goes after
+  every other one with `efcore`, and before U+E000 to U+FFFF (private use, compatibility ideographs, full-width forms)
+  with `memory`. Changing `memory` was rejected: the case is rare, and its output would change for every application.
 * Values of different types, or that are not comparable, throw `InvalidOperationException`; a REST request cannot reach it.
 * With `memory` the tiebreak is the insertion sequence of ADR-107 D3, ascending in both directions: the matches are
   already in that order and `Enumerable.Order` is stable (native probe), so descending does not reverse equal keys. With

@@ -148,11 +148,12 @@ describe("foreign key of a relationship", () => {
 
     expect(page.queryFilterFieldNamesLiteral).toBe('"id", "total", "billingCustomerId", "shippingCustomerId"');
     expect(page.persistenceFields).toEqual([
-      { name: "id", property: "Id" },
-      { name: "total", property: "Total" },
-      { name: "billingCustomerId", property: "BillingCustomerId" },
-      { name: "shippingCustomerId", property: "ShippingCustomerId" },
+      { name: "id", property: "Id", orderExpression: "value.Id" },
+      { name: "total", property: "Total", orderExpression: "value.Total" },
+      { name: "billingCustomerId", property: "BillingCustomerId", orderExpression: "value.BillingCustomerId" },
+      { name: "shippingCustomerId", property: "ShippingCustomerId", orderExpression: "value.ShippingCustomerId" },
     ]);
+    expect(page.ordersText).toBe(false);
     expect(page.filterFields.map(({ name }) => name)).toEqual(["id", "total"]);
     expect(page.filterFieldNamesLiteral).toBe('"id", "total"');
     expect(page.sortFieldNamesLiteral).toBe('"id", "total"');

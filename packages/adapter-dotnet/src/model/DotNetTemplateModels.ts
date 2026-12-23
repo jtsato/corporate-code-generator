@@ -476,6 +476,13 @@ export interface DotNetDisallowedOperatorTestTemplateModel {
   readonly text: string;
 }
 
+export interface DotNetPersistenceFieldTemplateModel {
+  readonly name: string;
+  readonly property: string;
+  /** What a sort of the relational repository orders by, over an entity named `value`. */
+  readonly orderExpression: string;
+}
+
 export interface DotNetPageTemplateModel {
   readonly paging: DotNetPagingTemplateModel;
   readonly filterMessages: DotNetFilterMessagesTemplateModel;
@@ -501,7 +508,9 @@ export interface DotNetPageTemplateModel {
   /** The set of the page query: the filter fields and the foreign keys, which only a sub-resource filters by. */
   readonly queryFilterFieldNamesLiteral: string;
   /** Every field a repository reads: the filter fields and the foreign keys. */
-  readonly persistenceFields: readonly { readonly name: string; readonly property: string }[];
+  readonly persistenceFields: readonly DotNetPersistenceFieldTemplateModel[];
+  /** Whether a sort of the relational repository needs the collation that compares character codes. */
+  readonly ordersText: boolean;
   /** One test per foreign key: the REST contract does not filter or sort by it. */
   readonly unexposedFieldTests: readonly { readonly methodName: string; readonly field: string; readonly text: string }[];
   readonly sample: DotNetFilterSampleTemplateModel;

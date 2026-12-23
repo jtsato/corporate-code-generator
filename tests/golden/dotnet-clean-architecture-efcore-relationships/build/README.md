@@ -43,7 +43,7 @@ dotnet run --project src/main/Bootstrap/Bootstrap.csproj
 ```
 ## Persistence
 
-The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database. An active record always keeps an active parent, also with several instances: a write that depends on a relationship locks the rows it relies on in one PostgreSQL transaction. A deadlock or a lost connection answers HTTP 500 and is not retried. Do not turn on `EnableRetryOnFailure`: it rejects these transactions.
+The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database. A sort on text follows the character codes (`COLLATE "C"`), so `B` comes before `a`, whatever the collation of the database. No index is generated for it: a table that needs one for a required attribute can have `CREATE INDEX ON <table> ("<Attribute>" COLLATE "C", "<Identifier>")`. An active record always keeps an active parent, also with several instances: a write that depends on a relationship locks the rows it relies on in one PostgreSQL transaction. A deadlock or a lost connection answers HTTP 500 and is not retried. Do not turn on `EnableRetryOnFailure`: it rejects these transactions.
 
 ### Relationships in an existing database
 

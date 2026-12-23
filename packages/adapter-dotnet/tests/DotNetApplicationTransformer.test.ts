@@ -604,10 +604,15 @@ describe("DotNetApplicationTransformer", () => {
       filterFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
       queryFilterFieldNamesLiteral: "\"id\", \"balance\", \"note\"",
       persistenceFields: [
-        { name: "id", property: "Id" },
-        { name: "balance", property: "Balance" },
-        { name: "note", property: "Note" },
+        { name: "id", property: "Id", orderExpression: "value.Id" },
+        { name: "balance", property: "Balance", orderExpression: "value.Balance" },
+        {
+          name: "note",
+          property: "Note",
+          orderExpression: "global::Microsoft.EntityFrameworkCore.EF.Functions.Collate(value.Note, collation)",
+        },
       ],
+      ordersText: true,
       unexposedFieldTests: [],
       sample: {
         field: "id",
@@ -646,6 +651,7 @@ describe("DotNetApplicationTransformer", () => {
     expect(marker?.page.tieSortTests).toEqual([]);
     expect(marker?.page.nullSortTests).toEqual([]);
     expect(marker?.page.sortFieldNamesLiteral).toBe("\"id\"");
+    expect(marker?.page.ordersText).toBe(false);
   });
 
   it("derives the paging model of a string identifier: no wrong-type filter test, and the ordering alias it disallows", () => {

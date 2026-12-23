@@ -12,6 +12,9 @@ public sealed class CustomerRepository(global::Io.Example.Diamond.Infra.Persiste
 {
     private readonly DbSet<CustomerEntity> entities = context.Set<CustomerEntity>();
 
+    /// <summary>The collation that orders text by its character codes, whatever the default of the database.</summary>
+    private readonly string collation = context.Database.IsNpgsql() ? "C" : "BINARY";
+
     public async Task<CustomerEntity> AddAsync(CustomerEntity entity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -233,7 +236,7 @@ public sealed class CustomerRepository(global::Io.Example.Diamond.Infra.Persiste
 
     private static bool CanBeNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
 
-    private static IQueryable<CustomerEntity> ApplySort(
+    private IQueryable<CustomerEntity> ApplySort(
         IQueryable<CustomerEntity> query,
         IReadOnlyList<SortOrder> sort)
     {
@@ -245,7 +248,7 @@ public sealed class CustomerRepository(global::Io.Example.Diamond.Infra.Persiste
 
                 "id" => ApplyOrder(query, ordered, order, value => value.Id),
 
-                "name" => ApplyOrder(query, ordered, order, value => value.Name),
+                "name" => ApplyOrder(query, ordered, order, value => global::Microsoft.EntityFrameworkCore.EF.Functions.Collate(value.Name, collation)),
 
                 "regionId" => ApplyOrder(query, ordered, order, value => value.RegionId),
 

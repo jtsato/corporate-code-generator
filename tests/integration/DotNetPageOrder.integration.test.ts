@@ -7,11 +7,13 @@ const INFRA = "src/main/Infra.Persistence";
 const INFRA_TEST = "src/test/IntegrationTest.Infra.Persistence/Domains";
 /** Identifiers of the fixture: SQLite cannot show a missing last sort key for the integer one, so it is pinned here. */
 const IDENTIFIERS = [["Counter", "Number"], ["Flag", "Value"], ["Moment", "At"]] as const;
+/** Entities whose identifier is text. */
+const STRINGS = "tests/fixtures/dotnet-relationships-strings-model.yaml";
 
-async function generate(persistence: "memory" | "efcore"): Promise<(path: string) => string> {
+async function generate(persistence: "memory" | "efcore", model = "tests/fixtures/dotnet-page-order-model.yaml"): Promise<(path: string) => string> {
   let captured: FilePlan | undefined;
   await new GenerateCommand(async (plan) => { captured = plan; }).generate({
-    modelPath: resolve("tests/fixtures/dotnet-page-order-model.yaml"),
+    modelPath: resolve(model),
     profileId: "dotnet-clean-architecture",
     moduleIds: [],
     optionAssignments: new Map([["persistence", persistence]]),
@@ -48,6 +50,21 @@ describe("order of a .NET page", () => {
 
     expect(content.match(/query = ApplySort\(query, page\.Sort\);\n {8}var items = page\.Offset >= totalItems \? \[\] : await query\.Skip\(\(int\)page\.Offset\)/g)).toHaveLength(2);
     expect(content.match(/query\.Skip\(/g)).toHaveLength(2);
+  });
+
+  it("orders text by its character codes in efcore, and leaves the identifier as the last key to the index", async () => {
+    const [memory, efcore] = [await generate("memory", STRINGS), await generate("efcore", STRINGS)];
+    const content = efcore(`${INFRA}/Domains/Countries/Repositories/CountryRepository.cs`);
+
+    expect(content).toContain('private readonly string collation = context.Database.IsNpgsql() ? "C" : "BINARY";');
+    expect(content).toContain('"code" => ApplyOrder(query, ordered, order, value => global::Microsoft.EntityFrameworkCore.EF.Functions.Collate(value.Code, collation)),');
+    expect(content).toContain("    private IQueryable<CountryEntity> ApplySort(");
+    expect(content).toContain("            ? query.OrderBy(value => value.Code)\n            : ordered.ThenBy(value => value.Code);");
+    expect(memory(`${INFRA}/Domains/Countries/Repositories/CountryRepository.cs`)).not.toContain("ollat");
+    // An entity without text keeps its repository as it was.
+    const moment = (await generate("efcore"))(repository("Moment"));
+    expect(moment).not.toContain("ollat");
+    expect(moment).toContain("    private static IQueryable<MomentEntity> ApplySort(");
   });
 
   it("stores every date and time in UTC, by one convention of the DbContext", async () => {

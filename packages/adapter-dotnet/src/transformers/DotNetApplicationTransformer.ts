@@ -100,6 +100,7 @@ import {
   SORT_FORMAT_INVALID,
   isSortable,
 } from "../rules/SortRules.js";
+import { TEXT_ORDER_NOTE, orderExpression, ordersByCollation } from "../rules/TextOrderRules.js";
 import {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
@@ -280,7 +281,12 @@ export class DotNetApplicationTransformer {
     const hasProject = ["core", "infra-persistence", "web-api", "bootstrap"].some((id) => selected.has(id));
     const endpoints = this.readmeEndpoints(model.entities);
     const commands = this.readmeCommands(solutionFile, hasBootstrap, hasProject);
-    const persistence = this.readmePersistence(hasInfraPersistence, context.persistence, model.infraPersistence.transaction !== undefined);
+    const persistence = this.readmePersistence(
+      hasInfraPersistence,
+      context.persistence,
+      model.infraPersistence.transaction !== undefined,
+      model.entities.some(({ page }) => page.ordersText),
+    );
     const api = this.readmeApi(hasWebApi, hasInfraPersistence, context.persistence, endpoints);
     const host = this.readmeHost(hasBootstrap);
 
@@ -426,13 +432,14 @@ export class DotNetApplicationTransformer {
     hasInfraPersistence: boolean,
     persistence: PersistenceOption | undefined,
     guarded: boolean,
+    ordersText: boolean,
   ): string | undefined {
     if (!hasInfraPersistence) return undefined;
 
     if (persistence === "efcore") {
       const relational = "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database.";
 
-      return guarded ? `${relational} ${RELATIONSHIP_LOCKS_NOTE}` : relational;
+      return [relational, ...(ordersText ? [TEXT_ORDER_NOTE] : []), ...(guarded ? [RELATIONSHIP_LOCKS_NOTE] : [])].join(" ");
     }
 
     const inMemory = "The generated persistence adapter is in memory and needs no external service.";
@@ -1223,7 +1230,12 @@ export class DotNetApplicationTransformer {
       })),
       filterFieldNamesLiteral: attributes.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
       queryFilterFieldNamesLiteral: members.map((resolved) => `"${resolved.attribute.name}"`).join(", "),
-      persistenceFields: members.map((resolved) => ({ name: resolved.attribute.name, property: resolved.propertyName })),
+      persistenceFields: members.map((resolved) => ({
+        name: resolved.attribute.name,
+        property: resolved.propertyName,
+        orderExpression: orderExpression(resolved.attribute.type, resolved.propertyName),
+      })),
+      ordersText: members.some((resolved) => ordersByCollation(resolved.attribute.type)),
       unexposedFieldTests: members
         .filter((resolved) => !attributes.includes(resolved))
         .map((resolved) => ({

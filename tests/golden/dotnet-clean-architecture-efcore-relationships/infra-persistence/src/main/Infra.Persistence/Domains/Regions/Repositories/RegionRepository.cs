@@ -12,6 +12,9 @@ public sealed class RegionRepository(global::Io.Example.Diamond.Infra.Persistenc
 {
     private readonly DbSet<RegionEntity> entities = context.Set<RegionEntity>();
 
+    /// <summary>The collation that orders text by its character codes, whatever the default of the database.</summary>
+    private readonly string collation = context.Database.IsNpgsql() ? "C" : "BINARY";
+
     public async Task<RegionEntity> AddAsync(RegionEntity entity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -226,7 +229,7 @@ public sealed class RegionRepository(global::Io.Example.Diamond.Infra.Persistenc
 
     private static bool CanBeNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
 
-    private static IQueryable<RegionEntity> ApplySort(
+    private IQueryable<RegionEntity> ApplySort(
         IQueryable<RegionEntity> query,
         IReadOnlyList<SortOrder> sort)
     {
@@ -238,7 +241,7 @@ public sealed class RegionRepository(global::Io.Example.Diamond.Infra.Persistenc
 
                 "id" => ApplyOrder(query, ordered, order, value => value.Id),
 
-                "name" => ApplyOrder(query, ordered, order, value => value.Name),
+                "name" => ApplyOrder(query, ordered, order, value => global::Microsoft.EntityFrameworkCore.EF.Functions.Collate(value.Name, collation)),
 
                 _ => throw new InvalidOperationException("Unknown field."),
             };

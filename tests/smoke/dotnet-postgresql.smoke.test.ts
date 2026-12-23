@@ -2,10 +2,10 @@
  * PostgreSQL gate for the .NET Golden Path (ADR-120).
  *
  * The generated `efcore` tests run on SQLite, which never reports a SQLSTATE,
- * accepts a date with an offset and does not plan like PostgreSQL. This suite
- * generates an application with `persistence=efcore`, adds the C# tests of
- * `tests/fixtures/dotnet-postgresql` to its Bootstrap test project and runs them
- * against a real server, each one on a database it creates and drops.
+ * accepts a date with an offset, always compares bytes and does not plan like
+ * PostgreSQL. This suite generates an application with `persistence=efcore`, adds
+ * the C# tests of `tests/fixtures/dotnet-postgresql` to its Bootstrap test project
+ * and runs them against a real server, each one on a database it creates and drops.
  *
  * It does the same for a model with relationships, whose rules need the row locks of
  * PostgreSQL (ADR-135): the generated race tests, and fixed interleavings that do not
@@ -45,7 +45,7 @@ const fixtureDirectory = join(repoRoot, "tests", "fixtures", "dotnet-postgresql"
 const testProject = "src/test/IntegrationTest.Bootstrap/IntegrationTest.Bootstrap.csproj";
 
 /** The tests of PostgreSqlTests.cs. All of them must run and pass; a skipped one is a failure. */
-const POSTGRES_TEST_COUNT = 4;
+const POSTGRES_TEST_COUNT = 5;
 
 const persistenceTestProject = "src/test/IntegrationTest.Infra.Persistence/IntegrationTest.Infra.Persistence.csproj";
 
@@ -131,7 +131,7 @@ describe(".NET PostgreSQL smoke test", () => {
     for (const root of projectRoots) await removeGeneratedProject(root);
   }, 120_000);
 
-  it("reports database errors, stores dates and reads the default page as designed on a real PostgreSQL", async ({ skip }) => {
+  it("reports database errors, stores dates, sorts text and reads the default page as designed on a real PostgreSQL", async ({ skip }) => {
     if (postgresConnection() === undefined) { unavailable("CODEGEN_POSTGRES_CONNECTION is not set", skip); return; }
 
     const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-postgresql-"));

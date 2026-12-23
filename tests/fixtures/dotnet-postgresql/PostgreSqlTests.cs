@@ -23,6 +23,9 @@ public sealed class PostgreSqlTests
 {
     private const int Requests = 8;
 
+    /// <summary>A database that puts `a` before `B`; the default one of the server may already compare bytes.</summary>
+    private const string EnglishDatabase = "TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'en-US'";
+
     [Fact]
     public async Task AnswersOneCreatedAndConflictsForConcurrentCreatesOfOneUniqueValue()
     {
@@ -114,6 +117,67 @@ public sealed class PostgreSqlTests
         Assert.Equal(identifiers.Order(), identifiers);
     }
 
+    [Fact]
+    public async Task SortsTextByItsCharacterCodesWhateverTheCollationOfTheDatabase()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var application = await Application.StartAsync(cancellationToken, EnglishDatabase);
+        await using var connection = await application.OpenConnectionAsync(cancellationToken);
+
+        // U+FF01 and U+1F600 are in the opposite order as UTF-16, the order of the in-memory option.
+        string[] ascending = ["B", "D", "a", "c", "\uFF01", "\U0001F600"];
+        await ExecuteAsync(
+            connection,
+            """
+            INSERT INTO deliveries ("Id", "TrackingCode", "ScheduledAt", "Note", "DeletionScope")
+            SELECT gen_random_uuid(), code, now(), nullif(code, 'c'), 'ACTIVE'
+            FROM unnest(ARRAY['c', E'\U0001F600', 'a', 'D', E'\uFF01', 'B']) AS code
+            """,
+            cancellationToken);
+
+        // Without this the test would pass on a database that compares bytes by itself.
+        await using var unsorted = new NpgsqlCommand("SELECT \"TrackingCode\" FROM deliveries ORDER BY \"TrackingCode\"", connection);
+        var databaseOrder = await TrackingCodesAsync(unsorted, cancellationToken);
+        Assert.Equal(["a", "B", "c", "D"], databaseOrder.Where(code => char.IsAsciiLetter(code[0])));
+
+        Assert.Equal(ascending, await SortedAsync("sort=trackingCode:asc"));
+        var query = Assert.Single(application.Commands.Reads, command => command.CommandText.Contains("LIMIT", StringComparison.Ordinal));
+        Assert.Equal(ascending.Reverse(), await SortedAsync("sort=trackingCode:desc"));
+
+        // The absent note of `c` goes last in both directions.
+        Assert.Equal(["B", "D", "a", "\uFF01", "\U0001F600", "c"], await SortedAsync("sort=note:asc"));
+        Assert.Equal(["\U0001F600", "\uFF01", "a", "D", "B", "c"], await SortedAsync("sort=note:desc"));
+
+        var pages = new List<string>();
+        for (var page = 0; page < ascending.Length; page++) pages.AddRange(await SortedAsync($"sort=trackingCode:asc&size=1&page={page}"));
+        Assert.Equal(ascending, pages);
+
+        // The query of the application without its collation returns the order of the database.
+        await using var uncollated = new NpgsqlCommand(query.CommandText.Replace(" COLLATE \"C\"", string.Empty, StringComparison.Ordinal), connection);
+        Assert.NotEqual(query.CommandText, uncollated.CommandText);
+        foreach (var parameter in query.Parameters) uncollated.Parameters.Add(parameter);
+        Assert.Equal(databaseOrder, await TrackingCodesAsync(uncollated, cancellationToken));
+
+        // Two spellings of one letter differ, so no two identifiers tie as the last key of a page.
+        Assert.False(Assert.IsType<bool>(await ScalarAsync(connection, "SELECT E'\\u00E9' = E'e\\u0301'", cancellationToken)));
+
+        async Task<List<string>> SortedAsync(string parameters)
+        {
+            var page = await application.Client.GetFromJsonAsync<JsonElement>($"/deliveries?{parameters}", cancellationToken);
+
+            return page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("trackingCode").GetString()!).ToList();
+        }
+    }
+
+    private static async Task<List<string>> TrackingCodesAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        var codes = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken)) codes.Add(reader.GetString(reader.GetOrdinal("TrackingCode")));
+
+        return codes;
+    }
+
     private static object Delivery(string trackingCode) =>
         new { id = Guid.NewGuid(), trackingCode, scheduledAt = "2025-01-01T00:00:00Z", note = "a note" };
 
@@ -146,14 +210,14 @@ public sealed class PostgreSqlTests
 
         public HttpClient Client => field ??= CreateClient();
 
-        public static async Task<Application> StartAsync(CancellationToken cancellationToken)
+        public static async Task<Application> StartAsync(CancellationToken cancellationToken, string databaseOptions = "")
         {
             var server = Environment.GetEnvironmentVariable("CODEGEN_POSTGRES_CONNECTION")
                 ?? throw new InvalidOperationException("CODEGEN_POSTGRES_CONNECTION is not set.");
             var name = $"ccg_smoke_{Guid.NewGuid():N}";
             await using var connection = new NpgsqlConnection(server);
             await connection.OpenAsync(cancellationToken);
-            await ExecuteAsync(connection, $"CREATE DATABASE {name}", cancellationToken);
+            await ExecuteAsync(connection, $"CREATE DATABASE {name} {databaseOptions}", cancellationToken);
 
             var application = new Application(server, new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString, name);
             try

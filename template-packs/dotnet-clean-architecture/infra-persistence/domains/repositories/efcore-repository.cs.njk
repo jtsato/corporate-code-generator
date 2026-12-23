@@ -11,6 +11,11 @@ namespace {{ namespaces.persistenceRepositories }};
 public sealed class {{ names.repository }}(global::{{ efCoreDbContextNamespace }}.{{ efCoreDbContextType }} context)
 {
     private readonly DbSet<{{ names.persistenceEntity }}> entities = context.Set<{{ names.persistenceEntity }}>();
+{%- if page.ordersText %}
+
+    /// <summary>The collation that orders text by its character codes, whatever the default of the database.</summary>
+    private readonly string collation = context.Database.IsNpgsql() ? "C" : "BINARY";
+{%- endif %}
 
     public async Task<{{ names.persistenceEntity }}> AddAsync({{ names.persistenceEntity }} entity, CancellationToken cancellationToken)
     {
@@ -233,7 +238,7 @@ public sealed class {{ names.repository }}(global::{{ efCoreDbContextNamespace }
 
     private static bool CanBeNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
 
-    private static IQueryable<{{ names.persistenceEntity }}> ApplySort(
+    private {% if not page.ordersText %}static {% endif %}IQueryable<{{ names.persistenceEntity }}> ApplySort(
         IQueryable<{{ names.persistenceEntity }}> query,
         IReadOnlyList<SortOrder> sort)
     {
@@ -243,7 +248,7 @@ public sealed class {{ names.repository }}(global::{{ efCoreDbContextNamespace }
             ordered = order.Field switch
             {
 {% for filterField in page.persistenceFields %}
-                "{{ filterField.name }}" => ApplyOrder(query, ordered, order, value => value.{{ filterField.property }}),
+                "{{ filterField.name }}" => ApplyOrder(query, ordered, order, value => {{ filterField.orderExpression }}),
 {% endfor %}
                 _ => throw new InvalidOperationException("{{ page.unknownFieldMessage }}"),
             };

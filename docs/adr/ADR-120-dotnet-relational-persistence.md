@@ -106,6 +106,53 @@ A page whose offset is at or beyond the total is answered empty without a query,
 as `memory` does. The offset is a 64-bit number and `Skip` takes 32 bits, so a
 very high page used to wrap around and return records of another page.
 
+### Text order
+
+PostgreSQL sorts text by the collation of the database, so a `sort` on a text
+attribute could put `a` before `B`, against
+[ADR-111](ADR-111-dotnet-sorting.md). Since milestone 8.29 the sort names the
+collation that compares bytes: `C` on PostgreSQL and `BINARY` on SQLite. The
+repository chooses the name from the provider of its `DbContext`, and only an
+entity with text has that code.
+
+```sql
+ORDER BY a."Note" IS NULL, a."Note" COLLATE "C" DESC, a."Id"
+```
+
+* The schema does not change, so a database that already exists is corrected at
+  once. A collation on the column (`UseCollation`) was rejected: this project
+  generates no migrations, so such a database would silently keep the wrong
+  order, and SQLite has no collation named `C`.
+* Registering a collation named `C` on the SQLite connection of the tests was
+  rejected, as a date converter only in the tests was: no real SQLite database
+  has it.
+* The type is written `global::Microsoft.EntityFrameworkCore.EF`. With plain
+  `EF`, a model with a namespace segment or a `plural` of that name stops
+  compiling ([ADR-136](ADR-136-dotnet-compilable-names.md)).
+* Equality, `contains`, `starts`, `ends`, unique indexes and conflict checks need
+  no collation: the default one of a database distinguishes any two different
+  texts, also when its locale would treat them as equal. Text has no range
+  filter, and the row locks are ordered in .NET.
+
+**The identifier stays without a collation as the last or only key.** Pages are
+stable, because no two identifiers tie. Naming `C` would keep PostgreSQL from
+using the primary key index for the default page, since an index serves only its
+own collation. So the default order of a text identifier follows the database;
+`sort` on it follows the character codes.
+
+**Indexes.** For the same reason, a `sort` on a required `unique` text attribute or
+on a text identifier no longer uses its index: PostgreSQL reads the matching rows
+and sorts them. The count of every page already reads them. On 20,000 rows such a
+page took about 5 ms instead of less than 0.1 ms, and its count 2 ms. No index is
+generated, because it would change the schema of every application and cost on
+every write. An application that needs one creates it, and PostgreSQL then uses it
+for a required attribute; an optional one is always sorted, because its first key
+is `IS NULL`:
+
+```sql
+CREATE INDEX ON articles ("Title" COLLATE "C", "Id");
+```
+
 ### Dates and times
 
 One value converter in the `DbContext`, applied by convention to every
@@ -151,7 +198,8 @@ by SQLite itself would surface as an error. That affects tests only.
 `smoke:postgresql:dotnet` generates an application with `persistence=efcore`,
 adds the C# tests of `tests/fixtures/dotnet-postgresql` to it and runs them on a
 real server: concurrent creates of one unique value, a missing column, a date
-with an offset and the plan of the default page. Each test creates and drops its
+with an offset, the plan of the default page and the order of text in a database
+with an English collation. Each test creates and drops its
 own database. For a model with relationships it also runs the generated race
 tests, fixed interleavings and controls of the row locks (ADR-135). The job
 `dotnet-postgresql` of `dotnet-golden-path.yml` requires it, so a missing server
@@ -197,11 +245,10 @@ requests.
   a missing default order fails for every identifier type. With an integer
   identifier SQLite's own order equals the expected one, so a missing tiebreaker
   under a `sort` stays invisible there; a repository test of the generator pins it.
-* SQLite does not show text collation (PostgreSQL follows the database, not the
-  ordinal order of ADR-111), the letter case of `starts` and `ends`, the use of
-  the primary key index for the default order, a SQLSTATE, or a value refused by
-  Npgsql. The PostgreSQL gate covers the last three; text collation is milestone
-  8.29.
+* SQLite does not show the text collation of a PostgreSQL database, the letter
+  case of `starts` and `ends`, the use of the primary key index for the default
+  order, a SQLSTATE, or a value refused by Npgsql. The PostgreSQL gate covers all
+  of them except the letter case.
 * The generated Compose stack on PostgreSQL is still verified only by the
   Docker-gated smokes.
 * Schema evolution is deliberately not provided; consumers must run an
