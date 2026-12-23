@@ -609,7 +609,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.26 Validation
 
-Milestone 8.26 releases many-to-one relationships in the .NET Golden Path: `dotnet-clean-architecture` declares `relationships.many-to-one` ([ADR-131](../adr/ADR-131-capability-driven-relationship-guard.md)), and names that would not compile only because a model has relationships are rejected ([ADR-135](../adr/ADR-135-dotnet-relationship-rules.md#rejected-names)). Run context: main workspace, Windows, base commit `f359f14`; date: 2026-12-23. CI is pending.
+Milestone 8.26 releases many-to-one relationships in the .NET Golden Path: `dotnet-clean-architecture` declares `relationships.many-to-one` ([ADR-131](../adr/ADR-131-capability-driven-relationship-guard.md)), and names that would not compile only because a model has relationships are rejected ([ADR-135](../adr/ADR-135-dotnet-relationship-rules.md#rejected-names)). Run context: main workspace, Windows, base commit `f359f14`; date: 2026-12-23. CI passed on commit `6ba5d93`: Continuous Integration (run 51332358716), .NET Golden Path (51332358539), NestJS Golden Path (51332358526) and Java Golden Paths (51332358738).
 
 | Model | Files `memory` / `efcore` | Tests `memory` | Tests `efcore` |
 | --- | --- | --- | --- |
@@ -622,7 +622,8 @@ Milestone 8.26 releases many-to-one relationships in the .NET Golden Path: `dotn
 - **Goldens.** Two new trees with 254 and 382 files, written by the CLI and equal to a second generation; the four existing trees do not change.
 - **Rules over HTTP.** `smoke:generated-project:dotnet` starts the example with `memory` and checks its relationship rules. With a wrong expectation put in on purpose the test failed, and left neither the server nor the project behind (Windows).
 - `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` passed (`175` files, `2,196` passed, `1` skipped); coverage passed its thresholds (statements 99.52%, branches 97.32%). The golden (`16/16`), persistence (`2/2`), auditing (`3/3`), build (`7/7`) and generated project (`25/25`) smokes passed with the SDK required; the container smoke passed without its Docker case. Mutation testing of the three changed adapter sources detects 390 of 393 (99.24%), 164 of them by timeout; the 3 survivors add an unknown name to an empty list, which nothing matches.
-- Not verified: no PostgreSQL server was used, so `smoke:postgresql:dotnet` skipped both tests, and with `CODEGEN_REQUIRE_POSTGRES_SMOKE=true` failed both for the missing connection, as designed. The Docker image and the Compose stack of a relationship application were not run, nor was the `efcore` application started over HTTP.
+- Verified only in CI: `smoke:postgresql:dotnet` passed both tests on a real PostgreSQL server, and the rules over HTTP passed on Linux. Locally no PostgreSQL server was used, so that smoke skipped both tests, and with `CODEGEN_REQUIRE_POSTGRES_SMOKE=true` failed both for the missing connection, as designed.
+- Not verified: the Docker image and the Compose stack of a relationship application were not run, nor was the `efcore` application started over HTTP.
 
 ## Milestone 8.30 Validation
 
