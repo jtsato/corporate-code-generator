@@ -1,7 +1,7 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
 // Smoke suites excluded from the default `unit` project because they require an
-// external toolchain (Maven, Docker, the .NET SDK, or the npm registry for
+// external toolchain (Maven, Docker, the .NET SDK, PostgreSQL, or the npm registry for
 // generated NestJS projects). They run through their own `npm run smoke:*` scripts. This is the
 // list that used to be repeated as --exclude flags in package.json. Every smoke
 // that can invoke Maven belongs here, including the rest-filter and
@@ -44,6 +44,7 @@ const toolchainSmokes = [
   "tests/smoke/dotnet-solution-build.smoke.test.ts",
   "tests/smoke/dotnet-generated-project.smoke.test.ts",
   "tests/smoke/dotnet-auditing.smoke.test.ts",
+  "tests/smoke/dotnet-postgresql.smoke.test.ts",
 ];
 
 const baseExclude = [

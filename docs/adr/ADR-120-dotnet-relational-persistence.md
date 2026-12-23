@@ -122,6 +122,39 @@ in UTC, while the answer of a create still shows the offset that was sent.
 A converter only in the tests was rejected: it would hide the first defect and
 test a mapping that production does not use.
 
+### Database errors
+
+A write reads the database for a conflict before it saves. Another request can
+still store the same value in between, so the save reports it too:
+
+| Failure of a save | Answer |
+| --- | --- |
+| Unique violation, SQLSTATE `23505` | `409`, the same body as before |
+| Any other `DbUpdateException`, such as a missing column (`42703`) or a foreign key (`23503`) | `500`, logged |
+| Deadlock, serialization failure, lock timeout, lost connection | `500`, logged, without a retry |
+
+The repository reads the SQLSTATE through `System.Data.Common.DbException`, so
+`Infra.Persistence` still imports no Npgsql namespace (ADR-123).
+
+Before milestone 8.28 every `DbUpdateException` was answered as a `409` for a
+value that already exists. That hid real defects: the dates Npgsql refused, and
+a table without a column the application expects. A client that relied on that
+false `409` now receives a `500`. The third row of the table did not change: EF
+Core wraps those failures in an `InvalidOperationException`.
+
+SQLite does not report a SQLSTATE. The generated tests make an insert fail with
+the PostgreSQL code through a command interceptor, and a unique violation raised
+by SQLite itself would surface as an error. That affects tests only.
+
+### PostgreSQL gate
+
+`smoke:postgresql:dotnet` generates an application with `persistence=efcore`,
+adds the C# tests of `tests/fixtures/dotnet-postgresql` to it and runs them on a
+real server: concurrent creates of one unique value, a missing column, a date
+with an offset and the plan of the default page. Each test creates and drops its
+own database. The job `dotnet-postgresql` of `dotnet-golden-path.yml` requires
+it, so a missing server or a skipped test fails.
+
 ### Configuration and Compose
 
 The `efcore` variant generates a connection-string configuration and a
@@ -153,8 +186,11 @@ requests.
   under a `sort` stays invisible there; a repository test of the generator pins it.
 * SQLite does not show text collation (PostgreSQL follows the database, not the
   ordinal order of ADR-111), the letter case of `starts` and `ends`, the use of
-  the primary key index for the default order, or a value refused by Npgsql.
-* PostgreSQL runtime verification remains an explicit Docker-gated smoke.
+  the primary key index for the default order, a SQLSTATE, or a value refused by
+  Npgsql. The PostgreSQL gate covers the last three; text collation is milestone
+  8.29.
+* The generated Compose stack on PostgreSQL is still verified only by the
+  Docker-gated smokes.
 * Schema evolution is deliberately not provided; consumers must run an
   external migration/provisioning process before production deployment.
 

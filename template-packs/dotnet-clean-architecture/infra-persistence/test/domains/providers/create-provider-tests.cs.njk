@@ -158,6 +158,39 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
         Assert.NotNull(await repository.FindByIdAsync({{ page.sample.secondValue }}, cancellationToken));
     }
 {% endfor %}
+{%- if repositoryTestMode == "efcore" %}
+    [Fact]
+    public async Task ReportsAValueStoredAfterTheCheckAsAConflict()
+    {
+        var provider = new {{ names.createProvider }}(Repository(){{ testGuards.writeArguments }});
+        database.FailInsertsWith("23505");
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
+
+        Assert.Equal("{{ uniqueness.alreadyExistsMessageKey }}", exception.MessageKey);
+    }
+
+    [Fact]
+    public async Task DoesNotReportAnotherDatabaseFailureAsAConflict()
+    {
+        var provider = new {{ names.createProvider }}(Repository(){{ testGuards.writeArguments }});
+        database.FailInsertsWith("42703");
+
+        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+            () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
+    }
+
+    private static {{ typeName }} Sample() => new()
+    {
+{%- for initializer in sampleInitializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    };
+{% endif %}
     [Fact]
     public async Task StoresNothingWhenCanceled()
     {

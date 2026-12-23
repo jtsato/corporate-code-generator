@@ -66,6 +66,7 @@
     "smoke:build:dotnet": "npm run build && vitest run tests/smoke/dotnet-solution-build.smoke.test.ts",
     "smoke:generated-project:dotnet": "npm run build && vitest run tests/smoke/dotnet-generated-project.smoke.test.ts",
     "smoke:auditing:dotnet": "npm run build && vitest run tests/smoke/dotnet-auditing.smoke.test.ts",
+    "smoke:postgresql:dotnet": "npm run build && vitest run tests/smoke/dotnet-postgresql.smoke.test.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --project unit",
     "mutation": "stryker run",

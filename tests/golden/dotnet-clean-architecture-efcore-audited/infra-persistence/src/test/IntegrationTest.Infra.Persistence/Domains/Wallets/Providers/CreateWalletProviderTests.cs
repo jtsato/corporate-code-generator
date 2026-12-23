@@ -97,6 +97,36 @@ public sealed class CreateWalletProviderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReportsAValueStoredAfterTheCheckAsAConflict()
+    {
+        var provider = new CreateWalletProvider(Repository());
+        database.FailInsertsWith("23505");
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
+
+        Assert.Equal("wallet.already-exists", exception.MessageKey);
+    }
+
+    [Fact]
+    public async Task DoesNotReportAnotherDatabaseFailureAsAConflict()
+    {
+        var provider = new CreateWalletProvider(Repository());
+        database.FailInsertsWith("42703");
+
+        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+            () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
+    }
+
+    private static Wallet Sample() => new()
+    {
+        Id = new Guid("00000000-0000-4000-8000-000000000001"),
+        Balance = 1.5m,
+        CreatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+        UpdatedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+    };
+
+    [Fact]
     public async Task StoresNothingWhenCanceled()
     {
         var repository = Repository();

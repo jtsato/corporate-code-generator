@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   codedDiagnostics,
   dotnetSmokeRequired,
   isFeedUnavailable,
   parseTestSummary,
+  postgresConnection,
+  postgresSmokeRequired,
+  postgresUnavailableMessage,
   unavailableMessage,
   type DotNetResult,
 } from "./DotNetSmokeSupport.js";
@@ -138,5 +141,36 @@ describe("dotnetSmokeRequired", () => {
     expect(dotnetSmokeRequired()).toBe(false);
     delete process.env.CODEGEN_REQUIRE_DOTNET_SMOKE;
     expect(dotnetSmokeRequired()).toBe(false);
+  });
+});
+
+describe("PostgreSQL smoke requirements", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("reads the connection and treats a blank one as not set", () => {
+    vi.stubEnv("CODEGEN_POSTGRES_CONNECTION", " Host=127.0.0.1 ");
+    expect(postgresConnection()).toBe("Host=127.0.0.1");
+    vi.stubEnv("CODEGEN_POSTGRES_CONNECTION", "  ");
+    expect(postgresConnection()).toBeUndefined();
+    vi.stubEnv("CODEGEN_POSTGRES_CONNECTION", undefined);
+    expect(postgresConnection()).toBeUndefined();
+  });
+
+  it("is required only for the exact value true", () => {
+    vi.stubEnv("CODEGEN_REQUIRE_POSTGRES_SMOKE", "true");
+    expect(postgresSmokeRequired()).toBe(true);
+    vi.stubEnv("CODEGEN_REQUIRE_POSTGRES_SMOKE", "1");
+    expect(postgresSmokeRequired()).toBe(false);
+    vi.stubEnv("CODEGEN_REQUIRE_POSTGRES_SMOKE", undefined);
+    expect(postgresSmokeRequired()).toBe(false);
+  });
+
+  it("names every requirement when it fails and when it skips", () => {
+    expect(postgresUnavailableMessage("CODEGEN_POSTGRES_CONNECTION is not set", true)).toBe(
+      ".NET PostgreSQL smoke requires the .NET SDK, NuGet feed access and a PostgreSQL server named by CODEGEN_POSTGRES_CONNECTION (CODEGEN_REQUIRE_POSTGRES_SMOKE=true), but CODEGEN_POSTGRES_CONNECTION is not set.",
+    );
+    expect(postgresUnavailableMessage("no SDK", false)).toBe(
+      ".NET PostgreSQL smoke skipped: no SDK. Set CODEGEN_REQUIRE_POSTGRES_SMOKE=true to require the .NET SDK, NuGet feed access and a PostgreSQL server named by CODEGEN_POSTGRES_CONNECTION.",
+    );
   });
 });

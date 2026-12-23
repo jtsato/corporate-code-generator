@@ -101,6 +101,26 @@ export function dotnetSmokeRequired(): boolean {
   return process.env.CODEGEN_REQUIRE_DOTNET_SMOKE === "true";
 }
 
+/** The PostgreSQL server the smoke may create its databases on, as an Npgsql connection string; blank counts as not set. */
+export function postgresConnection(): string | undefined {
+  const connection = process.env.CODEGEN_POSTGRES_CONNECTION?.trim();
+
+  return connection === "" ? undefined : connection;
+}
+
+export function postgresSmokeRequired(): boolean {
+  return process.env.CODEGEN_REQUIRE_POSTGRES_SMOKE === "true";
+}
+
+/** As `unavailableMessage`, for the smoke that also needs a PostgreSQL server. */
+export function postgresUnavailableMessage(reason: string, required: boolean): string {
+  const needs = "the .NET SDK, NuGet feed access and a PostgreSQL server named by CODEGEN_POSTGRES_CONNECTION";
+
+  return required
+    ? `.NET PostgreSQL smoke requires ${needs} (CODEGEN_REQUIRE_POSTGRES_SMOKE=true), but ${reason}.`
+    : `.NET PostgreSQL smoke skipped: ${reason}. Set CODEGEN_REQUIRE_POSTGRES_SMOKE=true to require ${needs}.`;
+}
+
 const ERROR_CODE = /\berror ([A-Za-z]+\d+)\b/g;
 
 /**

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions;
@@ -120,7 +121,8 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        // 23505, a unique violation: another request stored the value after the check. Any other failure is not a conflict.
+        catch (DbUpdateException exception) when (exception.InnerException is DbException { SqlState: "23505" })
         {
             throw Conflict(new[] { "id", "balance" }.Select(field =>
                 new FieldViolation(field, "common.conflict.value.duplicate", "Value is already in use.")).ToList());

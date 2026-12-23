@@ -116,3 +116,55 @@ jobs:
         run: npm run smoke:generated-project:dotnet
         env:
           CODEGEN_REQUIRE_DOTNET_SMOKE: 'true'
+
+  # A job of its own, so a registry failure (for example a Docker Hub pull limit)
+  # cannot hide the smokes above.
+  dotnet-postgresql:
+    name: dotnet-postgresql
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        # Authenticated pulls avoid the anonymous Docker Hub pull limit that the
+        # shared runner IPs hit, as in java-golden-paths.yml. The token is a
+        # read-only Docker Hub access token.
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        env:
+          # The server exists only while this job runs.
+          POSTGRES_PASSWORD: ccg
+        ports:
+          - 5432:5432
+        # Over TCP: the image also starts a temporary server, on its socket only,
+        # while it initializes.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup .NET SDK from the generated global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: tests/golden/dotnet-clean-architecture/build/global.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke .NET on PostgreSQL
+        run: npm run smoke:postgresql:dotnet
+        env:
+          CODEGEN_REQUIRE_POSTGRES_SMOKE: 'true'
+          CODEGEN_POSTGRES_CONNECTION: Host=127.0.0.1;Port=5432;Username=postgres;Password=ccg

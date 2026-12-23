@@ -1,0 +1,11 @@
+schemaVersion: "1.0"
+application:
+  name: delivery-service
+  namespace: io.example.deliveries
+entities:
+  - name: Delivery
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: trackingCode, type: string, required: true, unique: true }
+      - { name: scheduledAt, type: datetime, required: true }
+      - { name: note, type: string }
