@@ -606,7 +606,7 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 
 ## Milestone 8.27 Validation
 
-Milestone 8.27 corrects the page order and the storage of dates and times in the `efcore` persistence of the .NET Golden Path, under [ADR-107](../adr/ADR-107-dotnet-pagination-and-filtering.md), [ADR-111](../adr/ADR-111-dotnet-sorting.md) and [ADR-120](../adr/ADR-120-dotnet-relational-persistence.md). Without a `sort`, `memory` lists by insertion and `efcore` by identifier; the identifier is also the last key of every `efcore` sort. Run context: main workspace, Windows, base commit `6901238`; date: 2026-12-22. CI has not run yet.
+Milestone 8.27 corrects the page order and the storage of dates and times in the `efcore` persistence of the .NET Golden Path, under [ADR-107](../adr/ADR-107-dotnet-pagination-and-filtering.md), [ADR-111](../adr/ADR-111-dotnet-sorting.md) and [ADR-120](../adr/ADR-120-dotnet-relational-persistence.md). Without a `sort`, `memory` lists by insertion and `efcore` by identifier; the identifier is also the last key of every `efcore` sort. Run context: main workspace, Windows, base commit `6901238`; date: 2026-12-22. CI passed on commit `3069f2d`: Continuous Integration (run 51205044879), .NET Golden Path (51205044846), NestJS Golden Path (51205044942) and Java Golden Paths (51205044913).
 
 | Model (`efcore`) | Files | Tests before | Tests after |
 | --- | --- | --- | --- |
