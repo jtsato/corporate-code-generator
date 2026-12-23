@@ -4,7 +4,11 @@ import type {
   TemplateInvocation,
 } from "@corporate-code-generator/core";
 
-import type { DotNetEntityTemplateModel, DotNetProviderTestGuardsTemplateModel } from "../model/DotNetTemplateModels.js";
+import type {
+  DotNetEntityTemplateModel,
+  DotNetProviderTestGuardsTemplateModel,
+  DotNetRelationshipGuardTestTemplateModel,
+} from "../model/DotNetTemplateModels.js";
 import { toTableName } from "../naming/DatabaseNames.js";
 import {
   EFCORE_INFRA_PACKAGE_REFERENCES,
@@ -12,8 +16,8 @@ import {
   INTEGRATION_TEST_PACKAGE_REFERENCES,
 } from "../platform/DotNetPlatform.js";
 import { instantTests, pageOrder } from "../rules/PageOrderRules.js";
-import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
-import { persistenceOf } from "../options/PersistenceOption.js";
+import { DotNetApplicationTransformer, hasRaceTests } from "../transformers/DotNetApplicationTransformer.js";
+import { persistenceOf, RACE_TEST_CONNECTION_VARIABLE } from "../options/PersistenceOption.js";
 
 /** Where Infra.Persistence finds Core, relative to its own project file. */
 const CORE_PROJECT_REFERENCE = "../Core/Core.csproj";
@@ -123,6 +127,7 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
         entity.sampleInitializers,
         entity.page.secondSampleInitializers,
       ),
+      databaseInitializer: (entity.guards?.tests.ancestorRecords ?? []).length > 0 ? `InitializeWithParentsOf${entity.typeName}Async` : "InitializeAsync",
       repositoryFactory: persistence === "efcore" ? "Repository()" : `new ${entity.names.repository}()`,
       ...(persistence === "efcore"
         ? {
@@ -138,8 +143,13 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
         outputVariables: {},
       }));
     const { transaction } = application.infraPersistence;
-    const transactionInvocations = (templateId: string): readonly TemplateInvocation[] =>
-      transaction === undefined ? [] : [{ templateId, model: transaction, outputVariables: { className: transaction.typeName } }];
+    const transactionInvocations = (file: "transaction" | "transaction-test"): readonly TemplateInvocation[] =>
+      transaction === undefined ? [] : [{
+        ...(persistence === "efcore"
+          ? { templateId: `infra-persistence-efcore-${file}`, model: { ...transaction, ...databaseReference } }
+          : { templateId: `infra-persistence-${file}`, model: transaction }),
+        outputVariables: { className: transaction.typeName },
+      }];
     const entityInvocations = (files: EntityFiles): readonly TemplateInvocation[] =>
       application.entities.flatMap((entity) => files.map(([templateId, className]) => {
         const invocationModel = (): object => {
@@ -152,6 +162,12 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
               ...entity,
               efCoreDbContextNamespace: dbContextModel.namespace,
               efCoreDbContextType: dbContextModel.typeName,
+              rowLock: {
+                table: toTableName(entity.featureName),
+                column: entity.identifier.name,
+                parameter: entity.identifier.type === "DateTimeOffset" ? "id.UtcDateTime" : "id",
+                order: entity.identifier.type === "string" ? "StringComparer.Ordinal" : "",
+              },
             };
           }
 
@@ -169,10 +185,15 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
       }));
 
     const sourceEntities = request.application.entities;
+    const testDatabaseNamespace = `${application.integrationTestRootNamespace}.Commons`;
+    const seeded = application.entities.filter(({ guards }) => (guards?.tests.ancestorRecords ?? []).length > 0);
     const dbContextModel = {
       namespace: `${application.infraPersistenceRootNamespace}.Database`,
-      testNamespace: `${application.integrationTestRootNamespace}.Commons`,
+      testNamespace: testDatabaseNamespace,
       typeName: "ApplicationDbContext",
+      transactions: transaction === undefined ? [] : [transaction],
+      seedUsings: [...new Set(seeded.flatMap(({ guards }) => (guards?.tests.ancestorRecords ?? []).map(({ modelsNamespace }) => modelsNamespace)))],
+      seeds: seeded.map(({ typeName, guards }) => ({ typeName, records: guards?.tests.ancestorRecords })),
       repositories: application.entities.map((entity) => ({
         namespace: entity.namespaces.persistenceRepositories,
         typeName: entity.names.repository,
@@ -197,9 +218,23 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
             unique: attributes.some((attribute) => attribute.name === property.jsonName && attribute.unique === true),
           })),
           uniqueGroups,
+          foreignKeys: entity.guards?.foreignKeys ?? [],
         };
       }),
     };
+
+    // The efcore tests of the rules need the database they run on.
+    const databaseReference = {
+      efCoreDbContextNamespace: dbContextModel.namespace,
+      efCoreDbContextType: dbContextModel.typeName,
+      testDatabaseNamespace,
+    };
+    const guardTestInvocations = (templateId: string, className: (names: DotNetRelationshipGuardTestTemplateModel["names"]) => string): readonly TemplateInvocation[] =>
+      application.entities.flatMap((entity) => (entity.guardTests ?? []).map((guardTest) => ({
+        templateId,
+        model: { ...guardTest, ...(persistence === "efcore" ? databaseReference : {}), namespaces: entity.namespaces },
+        outputVariables: { featureName: entity.featureName, className: className(guardTest.names) },
+      })));
 
     return [
       {
@@ -219,7 +254,7 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
           { templateId: "infra-persistence-efcore-db-context", model: dbContextModel, outputVariables: {} },
         ]
         : sharedInvocations(SHARED_INFRA_TEMPLATE_IDS)),
-      ...transactionInvocations("infra-persistence-transaction"),
+      ...transactionInvocations("transaction"),
       ...entityInvocations(ENTITY_INFRA_FILES),
       {
         templateId: "infra-persistence-integration-test-project",
@@ -237,13 +272,27 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
         ? [...sharedInvocations(EFCORE_SHARED_TEST_TEMPLATE_IDS.slice(0, 2)),
           { templateId: "infra-persistence-efcore-test-database", model: dbContextModel, outputVariables: {} }]
         : sharedInvocations(SHARED_TEST_TEMPLATE_IDS)),
-      ...transactionInvocations("infra-persistence-transaction-test"),
+      ...transactionInvocations("transaction-test"),
       ...entityInvocations(ENTITY_TEST_FILES),
-      ...application.entities.flatMap((entity) => (entity.guardTests ?? []).map((guardTest) => ({
-        templateId: "infra-persistence-relationship-guard-test",
-        model: { ...guardTest, namespaces: entity.namespaces },
-        outputVariables: { featureName: entity.featureName, className: guardTest.names.providerTests },
-      }))),
+      ...(persistence === "efcore"
+        ? [
+          ...guardTestInvocations("infra-persistence-efcore-relationship-guard-test", ({ providerTests }) => providerTests),
+          ...guardTestInvocations("infra-persistence-efcore-relationship-race-test", ({ raceTests }) => raceTests),
+          ...(hasRaceTests(application)
+            ? [{
+              templateId: "infra-persistence-efcore-race-database",
+              model: {
+                ...dbContextModel,
+                exceptionsNamespace: application.commonsNamespace,
+                connectionVariable: RACE_TEST_CONNECTION_VARIABLE,
+                // Only an audited application has a clock.
+                clockNamespaces: application.entities.filter(({ audited }) => audited).slice(0, 1).map(({ namespaces }) => namespaces.commonsTime),
+              },
+              outputVariables: {},
+            }]
+            : []),
+        ]
+        : guardTestInvocations("infra-persistence-relationship-guard-test", ({ providerTests }) => providerTests)),
     ];
   }
 }

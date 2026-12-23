@@ -1,0 +1,24 @@
+schemaVersion: "1.1"
+application:
+  name: diamond-service
+  namespace: io.example.diamond
+entities:
+  - name: Region
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: name, type: string, required: true }
+  - name: Customer
+    audited: true
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: name, type: string, required: true }
+    relationships:
+      - { name: region, target: Region, cardinality: many-to-one, required: true }
+  - name: Order
+    attributes:
+      - { name: id, type: uuid, identifier: true, required: true }
+      - { name: total, type: decimal, required: true }
+    relationships:
+      - { name: billingCustomer, target: Customer, cardinality: many-to-one, required: true }
+      - { name: shippingCustomer, target: Customer, cardinality: many-to-one }
+      - { name: region, target: Region, cardinality: many-to-one }

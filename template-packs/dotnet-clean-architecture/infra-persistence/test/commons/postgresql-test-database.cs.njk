@@ -1,0 +1,137 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using {{ exceptionsNamespace }};
+{%- for clockNamespace in clockNamespaces %}
+using {{ clockNamespace }};
+{%- endfor %}
+using {{ namespace }};
+{%- for transaction in transactions %}
+using {{ transaction.namespace }};
+{%- endfor %}
+{%- for repository in repositories %}
+using {{ repository.namespace }};
+{%- endfor %}
+
+namespace {{ testNamespace }};
+
+/// <summary>
+/// A PostgreSQL database that exists only during one test, with a random name, on
+/// the server of <c>{{ connectionVariable }}</c>. The database that variable
+/// names, if any, is only connected to, never changed.
+/// </summary>
+public sealed class PostgreSqlTestDatabase : IAsyncDisposable
+{
+    public const string SkipReason = "{{ connectionVariable }} does not name a PostgreSQL server where the user may create databases.";
+
+    private readonly string name = $"race_{Guid.NewGuid():N}";
+    private ServiceProvider? provider;
+    private bool created;
+
+    public static bool IsConfigured => !string.IsNullOrWhiteSpace(ServerConnection);
+
+    private static string? ServerConnection => Environment.GetEnvironmentVariable("{{ connectionVariable }}");
+
+    /// <summary>Creates the database, its schema and the records every test of a class starts with.</summary>
+    public async Task InitializeAsync(Func<IServiceProvider, Task> seed)
+    {
+        await ExecuteOnServerAsync($"CREATE DATABASE {name}");
+        created = true;
+        try
+        {
+            await CreateSchemaAsync();
+            await RequestAsync(async services =>
+            {
+                await seed(services);
+
+                return true;
+            });
+        }
+        catch
+        {
+            // xUnit does not dispose of a test it could not initialize.
+            await DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task CreateSchemaAsync()
+    {
+        // A request that waits for a lock longer than this fails its test instead of holding it.
+        var connection = new NpgsqlConnectionStringBuilder(ServerConnection) { Database = name, CommandTimeout = 20 }.ConnectionString;
+        var services = new ServiceCollection();
+        services.AddDbContext<{{ typeName }}>(options => options.UseNpgsql(connection));
+{%- for clockNamespace in clockNamespaces %}
+        services.AddSingleton<IClock, FixedClock>();
+{%- endfor %}
+{%- for transaction in transactions %}
+        services.AddScoped<{{ transaction.typeName }}>();
+{%- endfor %}
+{%- for repository in repositories %}
+        services.AddScoped<{{ repository.typeName }}>();
+{%- endfor %}
+        provider = services.BuildServiceProvider();
+        await RequestAsync(services => services.GetRequiredService<{{ typeName }}>().Database.EnsureCreatedAsync());
+    }
+
+    /// <summary>Runs work as one request does: in a scope and on a connection of its own.</summary>
+    public async Task<TResult> RequestAsync<TResult>(Func<IServiceProvider, Task<TResult>> work)
+    {
+        await using var scope = provider!.CreateAsyncScope();
+
+        return await work(scope.ServiceProvider);
+    }
+
+    /// <summary>
+    /// Starts two requests at once and tells which of them succeeded. A request that a rule
+    /// refuses did not; any other failure, such as a deadlock, ends the test.
+    /// </summary>
+    public async Task<(bool First, bool Second)> RaceAsync(Func<IServiceProvider, Task> first, Func<IServiceProvider, Task> second)
+    {
+        await using var firstScope = provider!.CreateAsyncScope();
+        await using var secondScope = provider!.CreateAsyncScope();
+        // Connected before the start, so neither request begins late.
+        await firstScope.ServiceProvider.GetRequiredService<{{ typeName }}>().Database.OpenConnectionAsync();
+        await secondScope.ServiceProvider.GetRequiredService<{{ typeName }}>().Database.OpenConnectionAsync();
+        var results = await Task.WhenAll(
+            Task.Run(() => SucceedsAsync(first, firstScope.ServiceProvider)),
+            Task.Run(() => SucceedsAsync(second, secondScope.ServiceProvider)));
+
+        return (results[0], results[1]);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (provider is not null) await provider.DisposeAsync();
+        if (created) await ExecuteOnServerAsync($"DROP DATABASE {name} WITH (FORCE)");
+    }
+
+    private static async Task<bool> SucceedsAsync(Func<IServiceProvider, Task> request, IServiceProvider services)
+    {
+        try
+        {
+            await request(services);
+
+            return true;
+        }
+        catch (Exception exception) when (exception is NotFoundException or ConflictException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task ExecuteOnServerAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(ServerConnection);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+{%- for clockNamespace in clockNamespaces %}
+
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset GetUtcNow() => new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    }
+{%- endfor %}
+}

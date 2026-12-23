@@ -40,7 +40,9 @@ public sealed class {{ typeName }}(DbContextOptions<{{ typeName }}> options) : D
         {{ entity.typeName | lower }}.HasIndex(value => new { value.{{ property.name }}, value.DeletionScope }).IsUnique();
 {% endif %}
 {% endfor %}
-{% for group in entity.uniqueGroups %}
+{% for foreignKey in entity.foreignKeys %}
+        {{ entity.typeName | lower }}.HasOne<{{ foreignKey.targetType }}>().WithMany().HasForeignKey(value => value.{{ foreignKey.property }}).OnDelete(DeleteBehavior.Restrict);
+{% endfor %}{% for group in entity.uniqueGroups %}
         {{ entity.typeName | lower }}.HasIndex(value => new { {% for member in group %}value.{{ member }}, {% endfor %}value.DeletionScope }).IsUnique();
 {% endfor %}
 {% endfor %}

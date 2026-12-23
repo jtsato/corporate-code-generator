@@ -21,10 +21,9 @@ function relationshipFiles(operation: string, feature: string, persistence: DotN
     `src/test/UnitTest.Core/Domains/${feature}/UseCases/${operation}UseCaseTests.cs`,
     `src/test/IntegrationTest.EntryPoint.WebApi/Domains/${feature}/EntryPoints/${operation}EndpointTests.cs`,
     `src/test/IntegrationTest.Bootstrap/Commons/${operation}HttpTests.cs`,
-    ...(persistence === "efcore" ? [] : [
-      `${INFRA_TEST}/Domains/${feature}/Providers/${operation}GuardTests.cs`,
-      `src/test/IntegrationTest.Bootstrap/Commons/${operation}HttpRuleTests.cs`,
-    ]),
+    `${INFRA_TEST}/Domains/${feature}/Providers/${operation}GuardTests.cs`,
+    `src/test/IntegrationTest.Bootstrap/Commons/${operation}HttpRuleTests.cs`,
+    ...(persistence === "efcore" ? [`${INFRA_TEST}/Domains/${feature}/Providers/${operation}RaceTests.cs`] : []),
   ];
 }
 
@@ -43,31 +42,32 @@ function contentOf(files: ReadonlyMap<string, string>, path: string): string {
 describe(".NET relationships", () => {
   it.each<[string, DotNetPersistence, number, readonly (readonly [string, string])[]]>([
     [EXAMPLE, "memory", 254, [["GetOrderPageByCustomer", "Orders"]]],
-    [EXAMPLE, "efcore", 253, [["GetOrderPageByCustomer", "Orders"]]],
+    [EXAMPLE, "efcore", 259, [["GetOrderPageByCustomer", "Orders"]]],
     [RICH, "memory", 464, [
       ["GetCustomerPageByRegion", "Customers"],
       ["GetOrderPageByBillingCustomer", "Orders"],
       ["GetOrderPageByShippingCustomer", "Orders"],
       ["GetOrderPageByWarehouse", "Orders"],
     ]],
-    [RICH, "efcore", 457, [
+    [RICH, "efcore", 472, [
       ["GetCustomerPageByRegion", "Customers"],
       ["GetOrderPageByBillingCustomer", "Orders"],
       ["GetOrderPageByShippingCustomer", "Orders"],
       ["GetOrderPageByWarehouse", "Orders"],
     ]],
     [STRINGS, "memory", 254, [["GetCityPageByShipTo", "Cities"]]],
-    [STRINGS, "efcore", 253, [["GetCityPageByShipTo", "Cities"]]],
+    [STRINGS, "efcore", 259, [["GetCityPageByShipTo", "Cities"]]],
     [AUDITED, "memory", 257, [["GetTicketPageByProject", "Tickets"]]],
-    [AUDITED, "efcore", 256, [["GetTicketPageByProject", "Tickets"]]],
+    [AUDITED, "efcore", 262, [["GetTicketPageByProject", "Tickets"]]],
   ])("generates %s with %s: %i files, and those of each relationship", async (model, persistence, count, relationships) => {
     const files = await generateDotNetRelationships(model, persistence);
 
     expect(files.size).toBe(count);
     expect([...files.keys()].filter((path) => /PageBy/.test(path)).sort())
       .toEqual(relationships.flatMap(([operation, feature]) => relationshipFiles(operation, feature, persistence)).sort());
-    expect([...files.keys()].filter((path) => /Transactions/.test(path)).sort()).toEqual(persistence === "efcore" ? [] : [
+    expect([...files.keys()].filter((path) => /Transactions|PostgreSql/.test(path)).sort()).toEqual([
       `${INFRA}/Commons/Transactions/PersistenceTransaction.cs`,
+      ...(persistence === "efcore" ? [`${INFRA_TEST}/Commons/PostgreSqlTestDatabase.cs`] : []),
       `${INFRA_TEST}/Commons/Transactions/PersistenceTransactionTests.cs`,
     ]);
   });
@@ -148,11 +148,19 @@ describe(".NET relationships", () => {
     expect(stored).toEqual(["/regions", "/regions", "/customers", "/customers", "/warehouses", "/warehouses"]);
   });
 
-  it("checks the parents and writes last, in one pass through the gate", async () => {
-    const files = await generateDotNetRelationships(RICH, "memory");
+  it.each<DotNetPersistence>(["memory", "efcore"])("locks, then checks the parents or the children, then writes, in one transaction with %s", async (persistence) => {
+    const files = await generateDotNetRelationships(RICH, persistence);
+    // Every transaction locks its own row first, then the parents in the one order of the application. Memory has one gate and no row.
+    const locks = (...statements: readonly string[]): readonly string[] =>
+      (persistence === "efcore" ? statements.map((statement) => `await ${statement}, cancellationToken);`) : []);
+    const parentLocks = (record: string): readonly string[] => [
+      `customerRepository.LockAsync([${record}.BillingCustomerId, ${record}.ShippingCustomerId]`,
+      `warehouseRepository.LockAsync([${record}.WarehouseId]`,
+    ];
     const providers: readonly (readonly [string, readonly string[]])[] = [
       ["Orders/Providers/CreateOrderProvider.cs", [
         "return transaction.ExecuteAsync(async () =>",
+        ...locks(...parentLocks("entity")),
         "customerRepository.FindByIdAsync(entity.BillingCustomerId,",
         "customerRepository.FindByIdAsync(shippingCustomerId,",
         "warehouseRepository.FindByIdAsync(entity.WarehouseId,",
@@ -160,6 +168,7 @@ describe(".NET relationships", () => {
       ]],
       ["Orders/Providers/UpdateOrderProvider.cs", [
         "return transaction.ExecuteAsync(async () =>",
+        ...locks("repository.LockAsync([entity.Id]", ...parentLocks("entity")),
         "customerRepository.FindByIdAsync(entity.BillingCustomerId,",
         "customerRepository.FindByIdAsync(shippingCustomerId,",
         "warehouseRepository.FindByIdAsync(entity.WarehouseId,",
@@ -167,7 +176,9 @@ describe(".NET relationships", () => {
       ]],
       ["Orders/Providers/RestoreOrderProvider.cs", [
         "return transaction.ExecuteAsync(async () =>",
+        ...locks("repository.LockAsync([id]"),
         "repository.FindDeletedByIdAsync(id,",
+        ...locks(...parentLocks("current")),
         "customerRepository.FindByIdAsync(current.BillingCustomerId,",
         "customerRepository.FindByIdAsync(shippingCustomerId,",
         "warehouseRepository.FindByIdAsync(current.WarehouseId,",
@@ -175,6 +186,7 @@ describe(".NET relationships", () => {
       ]],
       ["Customers/Providers/DeleteCustomerProvider.cs", [
         "return transaction.ExecuteAsync(async () =>",
+        ...locks("repository.LockAsync([id]"),
         "orderRepository.ExistsActiveByBillingCustomerIdAsync(id,",
         "orderRepository.ExistsActiveByShippingCustomerIdAsync(id,",
         "repository.SoftDeleteAsync(",
@@ -188,20 +200,43 @@ describe(".NET relationships", () => {
       expect(positions, path).not.toContain(-1);
       expect(positions, path).toEqual([...positions].sort((left, right) => left - right));
       expect(provider.match(/ExecuteAsync\(async/g), path).toHaveLength(1);
+      expect(provider.match(/LockAsync/g) ?? [], path).toHaveLength(steps.filter((step) => step.includes("LockAsync")).length);
     }
   });
 
-  // Milestone 8.25 inverts this test: it adds the same checks to efcore together with their row locks.
-  it("leaves efcore without any check until 8.25, and does not promise one", async () => {
+  it("locks rows in ascending order of their identifiers in efcore, and gives every foreign key a constraint", async () => {
     const files = await generateDotNetRelationships(RICH, "efcore");
-    const infra = [...files].filter(([path]) => /Infra\.Persistence|Bootstrap/.test(path));
+    const repository = contentOf(files, `${INFRA}/Domains/Customers/Repositories/CustomerRepository.cs`);
 
-    expect(infra.length).toBeGreaterThan(0);
-    for (const [path, content] of infra) {
-      expect(content, path).not.toMatch(/PersistenceTransaction|ExistsActiveBy|has-orders|-deleted"/);
-    }
-    expect(contentOf(files, "README.md")).not.toContain("active parent");
-    expect(contentOf(await generateDotNetRelationships(RICH, "memory"), "README.md")).toContain("run a single instance.");
+    expect(repository).toContain("foreach (var id in ids.OfType<Guid>().Distinct().Order())");
+    expect(repository).toContain('$"""SELECT * FROM "customers" WHERE "Id" = {id} FOR UPDATE"""');
+    expect(contentOf(files, `${INFRA}/Commons/Transactions/PersistenceTransaction.cs`)).toContain("IsolationLevel.ReadCommitted");
+    expect([...contentOf(files, `${INFRA}/Database/ApplicationDbContext.cs`).matchAll(/HasForeignKey\((?:\w+ => \w+\.|")(\w+)/g)].map((match) => match[1]))
+      .toEqual(["RegionId", "BillingCustomerId", "ShippingCustomerId", "WarehouseId"]);
+  });
+
+  it("starts PostgreSQL in the workflow for the race tests, where a skipped one fails, and only there", async () => {
+    const workflow = ".github/workflows/dotnet-ci.yml";
+    const efcore = contentOf(await generateDotNetRelationships(EXAMPLE, "efcore"), workflow);
+    const memory = contentOf(await generateDotNetRelationships(EXAMPLE, "memory"), workflow);
+
+    // The runner chooses the port on the host, so nothing the Compose stack publishes can collide with it.
+    expect(efcore).toContain("image: postgres:18-alpine");
+    expect(efcore).toMatch(/ports:\n +- 5432\n/);
+    expect(efcore).toMatch(/POSTGRES_TEST_CONNECTION: .*Port=\$\{\{ job\.services\.postgres\.ports\['5432'\] \}\}/);
+    expect(efcore).toMatch(/dotnet test .*--configuration Release --fail-skips on/);
+    expect(memory).not.toMatch(/services:|POSTGRES|--fail-skips/);
+  });
+
+  it("tells the reader of the README what each persistence promises", async () => {
+    const efcore = contentOf(await generateDotNetRelationships(RICH, "efcore"), "README.md");
+    const memory = contentOf(await generateDotNetRelationships(RICH, "memory"), "README.md");
+
+    expect(memory).toContain("run a single instance.");
+    expect(memory).not.toMatch(/Relationships in an existing database|Race tests/);
+    expect(efcore).not.toContain("run a single instance.");
+    expect(efcore.match(/VALIDATE CONSTRAINT/g)).toHaveLength(4);
+    expect(efcore).toContain("### Race tests");
   });
 
   it("generates byte-identical output twice", async () => {

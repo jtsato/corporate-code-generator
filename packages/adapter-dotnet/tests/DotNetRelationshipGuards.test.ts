@@ -10,9 +10,10 @@ import type {
 } from "@corporate-code-generator/core";
 
 import { DotNetCleanArchitectureBootstrapArtifactProducer } from "../src/generation/DotNetCleanArchitectureBootstrapArtifactProducer.js";
+import { DotNetCleanArchitectureBuildArtifactProducer } from "../src/generation/DotNetCleanArchitectureBuildArtifactProducer.js";
 import { DotNetCleanArchitectureInfraPersistenceArtifactProducer } from "../src/generation/DotNetCleanArchitectureInfraPersistenceArtifactProducer.js";
 import type { DotNetEntityTemplateModel } from "../src/model/DotNetTemplateModels.js";
-import { enforcesRelationships, type PersistenceOption } from "../src/options/PersistenceOption.js";
+import type { PersistenceOption } from "../src/options/PersistenceOption.js";
 import { DotNetApplicationTransformer } from "../src/transformers/DotNetApplicationTransformer.js";
 
 const guid = (index: number): string => `00000000-0000-4000-8000-00000000000${index}`;
@@ -45,8 +46,8 @@ function transform(application: ApplicationModel = diamond, persistence: Persist
   return new DotNetApplicationTransformer().transform(application, persistence);
 }
 
-function entityOf(typeName: string, application: ApplicationModel = diamond): DotNetEntityTemplateModel {
-  return transform(application).entities.find((entity) => entity.typeName === typeName) as DotNetEntityTemplateModel;
+function entityOf(typeName: string, application: ApplicationModel = diamond, persistence: PersistenceOption = "memory"): DotNetEntityTemplateModel {
+  return transform(application, persistence).entities.find((entity) => entity.typeName === typeName) as DotNetEntityTemplateModel;
 }
 
 const AUDIT = [
@@ -193,6 +194,7 @@ describe("the tests of a relationship", () => {
 
     expect(tests?.map(({ names }) => names)).toEqual(["Region", "ShippingCustomer", "BillingCustomer"].map((segment) => ({
       providerTests: `GetOrderPageBy${segment}GuardTests`,
+      raceTests: `GetOrderPageBy${segment}RaceTests`,
       httpTests: `GetOrderPageBy${segment}HttpRuleTests`,
     })));
     expect(tests?.[2]).toMatchObject({
@@ -274,9 +276,90 @@ describe("the tests of a relationship", () => {
 });
 
 describe("the persistence option", () => {
-  it("enforces relationships in memory only", () => {
-    expect(enforcesRelationships("memory")).toBe(true);
-    expect(enforcesRelationships("efcore")).toBe(false);
+  it("enforces the same checks with both, and locks rows in efcore only", () => {
+    for (const typeName of ["Order", "Customer", "Region"]) {
+      const memory = entityOf(typeName).guards;
+      const efcore = entityOf(typeName, diamond, "efcore").guards;
+
+      expect(efcore?.parentChecks, typeName).toEqual(memory?.parentChecks);
+      expect(efcore?.childChecks, typeName).toEqual(memory?.childChecks);
+      expect(memory?.ownLocks, typeName).toEqual([]);
+      expect(memory?.parentLocks, typeName).toEqual([]);
+      expect(efcore?.ownLocks, typeName).toEqual([typeName === "Region" ? "Code" : "Id"]);
+    }
+  });
+
+  it("locks the parents in the one order of the application, with every foreign key to one table in one call", () => {
+    expect(entityOf("Order", diamond, "efcore").guards?.parentLocks).toEqual([
+      {
+        field: "customerRepository",
+        identifiers: "entity.BillingCustomerId, entity.ShippingCustomerId",
+        restoreIdentifiers: "current.BillingCustomerId, current.ShippingCustomerId",
+      },
+      { field: "regionRepository", identifiers: "entity.RegionId", restoreIdentifiers: "current.RegionId" },
+    ]);
+    expect(entityOf("Region", diamond, "efcore").guards?.parentLocks).toEqual([]);
+  });
+
+  it("maps every foreign key to the stored parent", () => {
+    expect(entityOf("Order", diamond, "efcore").guards?.foreignKeys).toEqual([
+      { property: "RegionId", targetType: "RegionEntity" },
+      { property: "ShippingCustomerId", targetType: "CustomerEntity" },
+      { property: "BillingCustomerId", targetType: "CustomerEntity" },
+    ]);
+  });
+
+  it("stores every ancestor before the entity in the efcore tests, and takes the services from the database", () => {
+    const { guards } = entityOf("Order", diamond, "efcore");
+    const service = (typeName: string): string => `, database.Services.GetRequiredService<${typeName}>()`;
+
+    expect(guards?.tests.parentStores).toEqual([]);
+    expect(guards?.tests.ancestorRecords?.map(({ entityType, modelsNamespace }) => [entityType, modelsNamespace])).toEqual([
+      ["RegionEntity", `${INFRA}.Regions.Models`],
+      ["RegionEntity", `${INFRA}.Regions.Models`],
+      ["CustomerEntity", `${INFRA}.Customers.Models`],
+      ["CustomerEntity", `${INFRA}.Customers.Models`],
+    ]);
+    expect(guards?.tests.ancestorRecords?.[2]?.initializers).toEqual([
+      { name: "Id", value: literal(1) },
+      { name: "RegionId", value: '"sample"' },
+      ...AUDIT,
+    ]);
+    expect(guards?.tests.ancestorRecords?.[3]?.initializers[0]).toEqual({ name: "Id", value: literal(2) });
+    expect(guards?.tests).toMatchObject({
+      writeUsings: [TRANSACTION.namespace, CUSTOMERS.namespace, REGIONS.namespace],
+      writeArguments: ["CustomerRepository", "RegionRepository", "PersistenceTransaction"].map(service).join(""),
+      deleteUsings: [],
+      deleteArguments: "",
+    });
+    expect(entityOf("Region", diamond, "efcore").guards?.tests).toEqual({
+      parentStores: [],
+      ancestorRecords: [],
+      writeUsings: [],
+      writeArguments: "",
+      deleteUsings: [TRANSACTION.namespace, CUSTOMERS.namespace, ORDERS.namespace],
+      deleteArguments: ["CustomerRepository", "OrderRepository", "PersistenceTransaction"].map(service).join(""),
+    });
+  });
+
+  it("races a child against its parent only where both lock one record of a common parent", () => {
+    // The two samples of an order point to the region of the customer; a customer has no parent in common with its region.
+    expect(entityOf("Order", diamond, "efcore").guardTests?.map(({ foreignKey, sharesAParentRecord }) => [foreignKey, sharesAParentRecord])).toEqual([
+      ["RegionId", false],
+      ["ShippingCustomerId", true],
+      ["BillingCustomerId", true],
+    ]);
+    expect(entityOf("Customer", diamond, "efcore").guardTests?.map(({ sharesAParentRecord }) => sharesAParentRecord)).toEqual([false]);
+
+    // The second relationship of an entity takes the samples in the other order, so these point to two regions.
+    const apart: Entity = { name: "Order", attributes: [id], relationships: [relation("customer", customer), relation("region", region)] };
+    // Two parents with the same identifier value, but of different types.
+    const warehouse: Entity = { name: "Warehouse", attributes: [{ ...id, name: "code", type: "string" }] };
+    const unrelated: Entity = { name: "Order", attributes: [id], relationships: [relation("warehouse", warehouse), relation("customer", customer)] };
+    for (const child of [apart, unrelated]) {
+      expect(entityOf("Order", applicationOf(child, customer, region, warehouse), "efcore").guardTests?.map(({ sharesAParentRecord }) => sharesAParentRecord))
+        .toEqual([false, false]);
+    }
   });
 
   it("leaves an entity without relationships, and an application without them, as they were", () => {
@@ -285,6 +368,13 @@ describe("the persistence option", () => {
     expect(transform().infraPersistence.transaction).toEqual(TRANSACTION);
     expect(transform(applicationOf(note)).infraPersistence).not.toHaveProperty("transaction");
     expect(JSON.stringify(transform(applicationOf(note)).bootstrap)).not.toContain("Transaction");
+  });
+
+  it("registers the transaction once and per request in efcore, where it uses the context of the request", () => {
+    const { bootstrap } = transform(diamond, "efcore");
+
+    expect(bootstrap.infraPersistenceRegistrations.filter(({ typeArguments }) => typeArguments === "PersistenceTransaction"))
+      .toEqual([{ method: "AddScoped", typeArguments: "PersistenceTransaction" }]);
   });
 
   it("registers the gate once, before the providers, and asserts it for the entities that use it", () => {
@@ -321,7 +411,7 @@ describe("the persistence option", () => {
   it.each<[string, ApplicationModel, PersistenceOption | undefined, boolean]>([
     ["memory with relationships", diamond, "memory", true],
     ["no option with relationships", diamond, undefined, true],
-    ["efcore with relationships, which 8.25 changes", diamond, "efcore", false],
+    ["efcore with relationships, where the locks cover every process", diamond, "efcore", false],
     ["memory without relationships", applicationOf(note), "memory", false],
   ])("warns in the README that the rule covers one process: %s", (_, application, persistence, warned) => {
     const readme = new DotNetApplicationTransformer().transformReadme(application, {
@@ -335,6 +425,28 @@ describe("the persistence option", () => {
 
     expect(readme.persistence?.endsWith(` ${warning}`)).toBe(warned);
     expect(readme.persistence?.includes("process")).toBe(warned);
+    expect(readme.persistence?.includes("in one PostgreSQL transaction")).toBe(persistence === "efcore");
+  });
+
+  it("puts the steps for an existing database in the README of efcore only, one block per foreign key", () => {
+    const readmeOf = (application: ApplicationModel, persistence: PersistenceOption) =>
+      new DotNetApplicationTransformer().transformReadme(application, {
+        sdkVersion: "10.0.115",
+        targetFramework: "net10.0",
+        languageVersion: "14",
+        moduleIds: ["core", "infra-persistence"],
+        persistence,
+      });
+
+    expect(readmeOf(diamond, "memory").relationships).toBeUndefined();
+    expect(readmeOf(applicationOf(note), "efcore").relationships).toBeUndefined();
+    expect(readmeOf(diamond, "efcore").relationships?.raceTestVariable).toBe("POSTGRES_TEST_CONNECTION");
+    expect(readmeOf(diamond, "efcore").relationships?.schemaSteps.map((steps) => steps.slice(0, 2))).toEqual([
+      ["-- orders.RegionId -> regions", 'ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "RegionId" text;'],
+      ["-- orders.ShippingCustomerId -> customers", 'ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "ShippingCustomerId" uuid;'],
+      ["-- orders.BillingCustomerId -> customers", 'ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "BillingCustomerId" uuid;'],
+      ["-- customers.RegionId -> regions", 'ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "RegionId" text;'],
+    ]);
   });
 });
 
@@ -411,14 +523,133 @@ describe("the artifacts of the rules", () => {
     expect(new DotNetApplicationTransformer().transform(diamond)).toEqual(transform(diamond, "memory"));
   });
 
-  // Milestone 8.25 inverts this test: guards without row locks would look finished and still lose the race.
-  it("are absent from efcore until 8.25 adds the row locks", () => {
-    const invocations = [
+  it("add, in efcore, the race tests on PostgreSQL and the database they share", () => {
+    const efcore = [
       ...produce(new DotNetCleanArchitectureInfraPersistenceArtifactProducer(), "efcore"),
       ...produce(new DotNetCleanArchitectureBootstrapArtifactProducer(), "efcore"),
     ];
+    const classesOf = (templateId: string): readonly (string | undefined)[] =>
+      efcore.filter((invocation) => invocation.templateId === templateId).map(({ outputVariables }) => outputVariables.className);
+    const operations = ["GetOrderPageByRegion", "GetOrderPageByShippingCustomer", "GetOrderPageByBillingCustomer", "GetCustomerPageByRegion"];
 
-    expect(invocations.filter(({ templateId }) => /guard|transaction|rule/.test(templateId))).toEqual([]);
-    expect(JSON.stringify(invocations.map(({ model }) => model))).not.toMatch(/PersistenceTransaction|ExistsActiveBy/);
+    expect(classesOf("infra-persistence-efcore-transaction")).toEqual(["PersistenceTransaction"]);
+    expect(classesOf("infra-persistence-efcore-transaction-test")).toEqual(["PersistenceTransaction"]);
+    expect(classesOf("infra-persistence-efcore-relationship-guard-test")).toEqual(operations.map((operation) => `${operation}GuardTests`));
+    expect(classesOf("infra-persistence-efcore-relationship-race-test")).toEqual(operations.map((operation) => `${operation}RaceTests`));
+    expect(classesOf("bootstrap-relationship-rule-test")).toEqual(operations.map((operation) => `${operation}HttpRuleTests`));
+    expect(efcore.filter(({ templateId }) => templateId === "infra-persistence-efcore-race-database")).toHaveLength(1);
+  });
+
+  const modelOf = (producer: GenerationArtifactProducer, templateId: string, className: string | undefined, persistence: PersistenceOption, application?: ApplicationModel): unknown =>
+    produce(producer, persistence, application).find((invocation) =>
+      invocation.templateId === templateId && invocation.outputVariables.className === className)?.model;
+
+  it("lock a row by its table and key, with the comparison and the parameter its type needs", () => {
+    const moment: Entity = { name: "Moment", attributes: [{ ...id, name: "takenAt", type: "datetime" }] };
+    const rowLockOf = (repository: string) => (modelOf(
+      new DotNetCleanArchitectureInfraPersistenceArtifactProducer(),
+      "infra-persistence-efcore-repository",
+      repository,
+      "efcore",
+      applicationOf(order, customer, region, moment),
+    ) as { readonly rowLock: unknown }).rowLock;
+
+    expect(rowLockOf("OrderRepository")).toEqual({ table: "orders", column: "Id", parameter: "id", order: "" });
+    expect(rowLockOf("RegionRepository")).toEqual({ table: "regions", column: "Code", parameter: "id", order: "StringComparer.Ordinal" });
+    expect(rowLockOf("MomentRepository")).toEqual({ table: "moments", column: "TakenAt", parameter: "id.UtcDateTime", order: "" });
+  });
+
+  it("give the efcore tests a database that knows the transaction and the ancestors of each entity", () => {
+    const infra = new DotNetCleanArchitectureInfraPersistenceArtifactProducer();
+    const reference = {
+      efCoreDbContextNamespace: "Io.Example.Sales.Infra.Persistence.Database",
+      efCoreDbContextType: "ApplicationDbContext",
+      testDatabaseNamespace: "Io.Example.Sales.IntegrationTest.Infra.Persistence.Commons",
+    };
+    const database = modelOf(infra, "infra-persistence-efcore-test-database", undefined, "efcore") as {
+      readonly seeds: readonly { readonly typeName: string; readonly records: readonly unknown[] }[];
+    };
+
+    expect(database).toMatchObject({
+      transactions: [TRANSACTION],
+      seedUsings: [`${INFRA}.Regions.Models`, `${INFRA}.Customers.Models`],
+    });
+    expect(database.seeds.map(({ typeName, records }) => [typeName, records.length])).toEqual([["Order", 4], ["Customer", 2]]);
+    expect(modelOf(infra, "infra-persistence-efcore-test-database", undefined, "efcore", applicationOf(note)))
+      .toMatchObject({ transactions: [], seedUsings: [], seeds: [] });
+    expect(["Order", "Region", "Note"].map((typeName) =>
+      (modelOf(infra, "infra-persistence-create-provider-test", `Create${typeName}ProviderTests`, "efcore") as { readonly databaseInitializer: string }).databaseInitializer))
+      .toEqual(["InitializeWithParentsOfOrderAsync", "InitializeAsync", "InitializeAsync"]);
+    expect(modelOf(infra, "infra-persistence-efcore-transaction", "PersistenceTransaction", "efcore")).toEqual({ ...TRANSACTION, ...reference });
+    expect(modelOf(infra, "infra-persistence-efcore-relationship-race-test", "GetOrderPageByRegionRaceTests", "efcore")).toMatchObject({
+      ...reference,
+      parent: { coreModelsNamespace: "Io.Example.Sales.Core.Domains.Regions.Models", modelsNamespace: `${INFRA}.Regions.Models` },
+    });
+    expect(modelOf(infra, "infra-persistence-relationship-guard-test", "GetOrderPageByRegionGuardTests", "memory")).not.toHaveProperty("efCoreDbContextType");
+  });
+
+  it("give the PostgreSQL database of the race tests a clock only in an audited application", () => {
+    const clocksOf = (application: ApplicationModel): unknown => (modelOf(
+      new DotNetCleanArchitectureInfraPersistenceArtifactProducer(),
+      "infra-persistence-efcore-race-database",
+      undefined,
+      "efcore",
+      application,
+    ) as { readonly clockNamespaces: unknown }).clockNamespaces;
+    const second: Entity = { name: "Second", audited: true, attributes: [id] };
+
+    expect(clocksOf(applicationOf(order, customer, region, second))).toEqual(["Io.Example.Sales.Core.Commons.Time"]);
+    expect(clocksOf(applicationOf({ ...customer, audited: false }, region))).toEqual([]);
+  });
+
+  it("start the application of the HTTP tests on the persistence it was generated with", () => {
+    const factoryOf = (persistence: PersistenceOption): unknown => (modelOf(
+      new DotNetCleanArchitectureBootstrapArtifactProducer(),
+      "bootstrap-relationship-rule-test",
+      "GetOrderPageByRegionHttpRuleTests",
+      persistence,
+    ) as { readonly webApplicationFactory: unknown }).webApplicationFactory;
+
+    expect(factoryOf("memory")).toBe("WebApplicationFactory<Program>");
+    expect(factoryOf("efcore")).toBe("EfCoreWebApplicationFactory");
+  });
+
+  it("add a PostgreSQL server to the workflow only where race tests need one", () => {
+    const workflowOf = (persistence: PersistenceOption, application: ApplicationModel) =>
+      produce(new DotNetCleanArchitectureBuildArtifactProducer(), persistence, application)
+        .find(({ templateId }) => templateId.startsWith("build-github-actions-dotnet-ci"))?.model;
+    const plain = "dotnet test --solution orders.slnx --no-build --no-restore --no-ansi";
+
+    expect(workflowOf("efcore", diamond)).toMatchObject({
+      testCommand: `${plain} --configuration Release --fail-skips on`,
+      raceDatabases: [{
+        image: "postgres:18-alpine",
+        username: "test",
+        password: "test",
+        port: 5432,
+        healthcheckCommand: "pg_isready -h 127.0.0.1 -U test",
+        connectionVariable: "POSTGRES_TEST_CONNECTION",
+        connection: "Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Username=test;Password=test",
+      }],
+    });
+    // A parent with a boolean identifier has no third record to delete, so its relationship has no race test.
+    const switched: Entity = { name: "Switch", attributes: [{ ...id, type: "boolean" }] };
+    const withoutRaces = applicationOf({ name: "Order", attributes: [id], relationships: [relation("switch", switched)] }, switched);
+    for (const [persistence, application] of [["memory", diamond], ["efcore", applicationOf(note)], ["efcore", withoutRaces]] as const) {
+      expect(workflowOf(persistence, application)).toHaveProperty("testCommand", plain);
+      expect(workflowOf(persistence, application)).not.toHaveProperty("raceDatabases");
+    }
+  });
+
+  it("are absent from both options when no entity has a relationship", () => {
+    for (const persistence of ["memory", "efcore"] as const) {
+      const invocations = [
+        ...produce(new DotNetCleanArchitectureInfraPersistenceArtifactProducer(), persistence, applicationOf(note)),
+        ...produce(new DotNetCleanArchitectureBootstrapArtifactProducer(), persistence, applicationOf(note)),
+      ];
+
+      expect(invocations.filter(({ templateId }) => /guard|transaction|rule|race|postgresql/.test(templateId)), persistence).toEqual([]);
+      expect(JSON.stringify(invocations.map(({ model }) => model)), persistence).not.toMatch(/PersistenceTransaction|ExistsActiveBy/);
+    }
   });
 });

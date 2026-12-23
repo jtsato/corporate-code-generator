@@ -23,7 +23,8 @@ export type DotNetAvailability =
  * No telemetry (of the CLI and of the Microsoft Testing Platform), no banner, an
  * English UI so output can be matched, and no MSBuild node left running: on
  * Windows a surviving node holds the generated directory's files open and breaks
- * cleanup.
+ * cleanup. The generated race tests stay skipped, whatever the caller has set, unless a
+ * smoke names a server for them.
  */
 const dotnetEnvironment = {
   ...process.env,
@@ -31,6 +32,7 @@ const dotnetEnvironment = {
   DOTNET_CLI_UI_LANGUAGE: "en",
   DOTNET_NOLOGO: "1",
   MSBUILDDISABLENODEREUSE: "1",
+  POSTGRES_TEST_CONNECTION: "",
   TESTINGPLATFORM_TELEMETRY_OPTOUT: "1",
 };
 
@@ -38,11 +40,12 @@ export async function runDotNet(
   cwd: string,
   args: readonly string[],
   timeoutMs: number = dotnetSmokeTimeoutMs,
+  environment: NodeJS.ProcessEnv = {},
 ): Promise<DotNetResult> {
   try {
     const result = await execFileAsync("dotnet", args, {
       cwd,
-      env: dotnetEnvironment,
+      env: { ...dotnetEnvironment, ...environment },
       timeout: timeoutMs,
       maxBuffer: 16 * 1024 * 1024,
     });

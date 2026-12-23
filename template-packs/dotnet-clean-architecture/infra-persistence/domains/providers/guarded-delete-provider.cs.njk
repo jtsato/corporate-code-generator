@@ -25,6 +25,9 @@ public sealed class {{ names.deleteProvider }}(
     {
         return transaction.ExecuteAsync(async () =>
         {
+{%- for identifier in guards.ownLocks %}
+            await repository.LockAsync([id], cancellationToken);
+{%- endfor %}
 {%- for check in guards.childChecks %}
             if ({{ check.condition }})
             {

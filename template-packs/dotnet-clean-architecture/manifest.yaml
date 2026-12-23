@@ -738,3 +738,23 @@ templates:
     module: bootstrap
     template: bootstrap/test/commons/relationship-rule-tests.cs.njk
     output: src/test/IntegrationTest.Bootstrap/Commons/{{ className }}.cs
+  - id: infra-persistence-efcore-transaction
+    module: infra-persistence
+    template: infra-persistence/commons/transactions/efcore-persistence-transaction.cs.njk
+    output: src/main/Infra.Persistence/Commons/Transactions/{{ className }}.cs
+  - id: infra-persistence-efcore-transaction-test
+    module: infra-persistence
+    template: infra-persistence/test/commons/transactions/efcore-persistence-transaction-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/Transactions/{{ className }}Tests.cs
+  - id: infra-persistence-efcore-relationship-guard-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/efcore-relationship-guard-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-efcore-relationship-race-test
+    module: infra-persistence
+    template: infra-persistence/test/domains/providers/efcore-relationship-race-tests.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Domains/{{ featureName }}/Providers/{{ className }}.cs
+  - id: infra-persistence-efcore-race-database
+    module: infra-persistence
+    template: infra-persistence/test/commons/postgresql-test-database.cs.njk
+    output: src/test/IntegrationTest.Infra.Persistence/Commons/PostgreSqlTestDatabase.cs

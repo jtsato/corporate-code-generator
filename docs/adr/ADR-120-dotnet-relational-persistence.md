@@ -152,8 +152,10 @@ by SQLite itself would surface as an error. That affects tests only.
 adds the C# tests of `tests/fixtures/dotnet-postgresql` to it and runs them on a
 real server: concurrent creates of one unique value, a missing column, a date
 with an offset and the plan of the default page. Each test creates and drops its
-own database. The job `dotnet-postgresql` of `dotnet-golden-path.yml` requires
-it, so a missing server or a skipped test fails.
+own database. For a model with relationships it also runs the generated race
+tests, fixed interleavings and controls of the row locks (ADR-135). The job
+`dotnet-postgresql` of `dotnet-golden-path.yml` requires it, so a missing server
+or a skipped test fails.
 
 ### Configuration and Compose
 
@@ -165,7 +167,19 @@ database service.
 
 The generated CI workflow for the complete `efcore` variant restores, builds
 and tests the solution, starts the PostgreSQL Compose dependency, and probes
-the generated application. The repository smoke is conditional on
+the generated application.
+
+For a model with relationships only, since milestone 8.25, the job of that
+workflow also has a PostgreSQL service for the generated race tests (ADR-135).
+It takes a free port of the runner, and the Compose database publishes none, so
+the two servers never compete for one; the Compose steps and their cleanup are
+unchanged. The Test step names the service in `POSTGRES_TEST_CONNECTION` and runs
+with `--fail-skips on`, so a missing server fails the build. It also names the
+`Release` configuration of the Build step, without which `dotnet test --no-build`
+finds no test on a clean checkout. Every other generated workflow still has that
+defect; it is recorded in the [ROADMAP](../../ROADMAP.md#future-optional-work).
+
+The repository smoke is conditional on
 `CODEGEN_REQUIRE_DOTNET_SMOKE`/Docker availability according to the existing
 .NET policy. The Release 3 readiness audit built both ordinary and audited
 `efcore` projects without warnings, ran their native suites (`173/173` and

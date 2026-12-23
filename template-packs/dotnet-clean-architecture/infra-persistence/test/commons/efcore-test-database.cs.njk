@@ -4,6 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using {{ namespace }};
+{%- for transaction in transactions %}
+using {{ transaction.namespace }};
+{%- endfor %}
+{%- for using in seedUsings %}
+using {{ using }};
+{%- endfor %}
 {% for repository in repositories %}
 using {{ repository.namespace }};
 {% endfor %}
@@ -26,6 +32,9 @@ public sealed class EfCoreTestDatabase : IAsyncDisposable
         await connection.OpenAsync();
         var services = new ServiceCollection();
         services.AddDbContext<{{ typeName }}>(options => options.UseSqlite(connection).AddInterceptors(failingInserts));
+{%- for transaction in transactions %}
+        services.AddScoped<{{ transaction.typeName }}>();
+{%- endfor %}
 {% for repository in repositories %}
         services.AddScoped<{{ repository.typeName }}>();
 {% endfor %}
@@ -35,7 +44,29 @@ public sealed class EfCoreTestDatabase : IAsyncDisposable
         await Context.Database.EnsureCreatedAsync();
     }
 
-    /// <summary>Makes a page that relies on the physical order of the rows visible to a test.</summary>
+{% for seed in seeds %}
+    public async ValueTask InitializeWithParentsOf{{ seed.typeName }}Async()
+    {
+        await InitializeAsync();
+        await AddParentsOf{{ seed.typeName }}Async(Context);
+    }
+
+    /// <summary>Stores every record a sample of {{ seed.typeName }} points to, directly or not.</summary>
+    public static async Task AddParentsOf{{ seed.typeName }}Async({{ typeName }} context)
+    {
+{%- for record in seed.records %}
+        context.Add(new {{ record.entityType }}
+        {
+{%- for initializer in record.initializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        });
+{%- endfor %}
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+    }
+
+{% endfor %}    /// <summary>Makes a page that relies on the physical order of the rows visible to a test.</summary>
     public async Task ReverseUnorderedReadsAsync(CancellationToken cancellationToken) =>
         await Context.Database.ExecuteSqlRawAsync("PRAGMA reverse_unordered_selects = ON", cancellationToken);
 

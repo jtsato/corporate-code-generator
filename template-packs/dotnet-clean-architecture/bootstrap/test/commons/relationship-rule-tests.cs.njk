@@ -10,7 +10,7 @@ public sealed class {{ names.httpTests }}
     [Fact]
     public async Task RejectsEveryWriteWhoseParentIsUnknownOrDeleted()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new {{ webApplicationFactory }}();
         using var client = factory.CreateClient();
         await StoreParentsAsync(client);
 
@@ -39,7 +39,7 @@ public sealed class {{ names.httpTests }}
     [Fact]
     public async Task KeepsAParentWithAnActiveChildAndAChildWithoutAnActiveParent()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new {{ webApplicationFactory }}();
         using var client = factory.CreateClient();
         await StoreParentsAsync(client);
         await SendAsync(client, HttpMethod.Post, "{{ parent.route }}", """{{ parent.body }}""", 201);

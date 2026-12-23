@@ -18,6 +18,23 @@ jobs:
 {% for variable in environment %}
       {{ variable.name }}: '{{ variable.value }}'
 {% endfor %}
+{%- for database in raceDatabases %}
+    services:
+      # The server of the race tests. It takes a free port of the runner, and the
+      # Compose database below publishes none, so they cannot conflict.
+      postgres:
+        image: {{ database.image }}
+        env:
+          POSTGRES_USER: {{ database.username }}
+          POSTGRES_PASSWORD: {{ database.password }}
+        ports:
+          - {{ database.port }}
+        options: >-
+          --health-cmd "{{ database.healthcheckCommand }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+{%- endfor %}
 
     steps:
       - name: Checkout
@@ -38,6 +55,10 @@ jobs:
 
       - name: Test
         run: {{ testCommand }}
+{%- for database in raceDatabases %}
+        env:
+          {{ database.connectionVariable }}: {{ database.connection }}
+{%- endfor %}
 
       - name: Build and start PostgreSQL application stack
         run: docker compose up --build -d

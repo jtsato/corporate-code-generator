@@ -17,6 +17,9 @@ import {
   hasChildrenConflict,
   type RelationshipConflict,
 } from "../rules/RelationshipGuardRules.js";
+import type { PersistenceOption } from "../options/PersistenceOption.js";
+import { lockOrder } from "../rules/RelationshipLockOrderRules.js";
+import { foreignKeySteps } from "../rules/RelationshipSchemaRules.js";
 import type { ResolvedAttribute, ResolvedEntity, ResolvedRelationship } from "./ResolvedModel.js";
 
 /** A relationship seen from its parent. */
@@ -123,6 +126,7 @@ export function relationshipGuards(
   rootNamespace: string,
   entity: ResolvedEntity,
   all: readonly ResolvedEntity[],
+  persistence: PersistenceOption,
 ): DotNetRelationshipGuardsTemplateModel | undefined {
   const parents = orderedParents(entity);
   const children = orderedChildren(entity, all);
@@ -145,8 +149,21 @@ export function relationshipGuards(
     ],
   }));
 
+  // Memory has one gate for every write, and a gate locks no row.
+  const locksRows = persistence === "efcore";
+  const identifiersOf = (record: string, parent: ResolvedEntity): string =>
+    parents.filter(({ target }) => target === parent).map(({ names }) => `${record}.${names.property}`).join(", ");
+
   return {
     transaction,
+    ownLocks: locksRows ? [entity.identifier.propertyName] : [],
+    parentLocks: locksRows
+      ? lockOrder(all).filter((parent) => parentEntities.includes(parent)).map((parent) => ({
+        field: repositoryOf(rootNamespace, parent).field,
+        identifiers: identifiersOf("entity", parent),
+        restoreIdentifiers: identifiersOf("current", parent),
+      }))
+      : [],
     parentRepositories,
     parentChecks: parents.map((relationship) => {
       const conflict = deletedParentConflictOf(entity, relationship);
@@ -170,12 +187,30 @@ export function relationshipGuards(
         message: conflict.message,
       };
     }),
+    foreignKeys: entity.relationships.map(({ names, target }) => ({
+      property: names.property,
+      targetType: entityTypeNames(target.typeName).persistenceEntity,
+    })),
     foreignKeyLookups: entity.relationships.map((relationship) => ({
       methodName: lookupName(relationship),
       property: relationship.names.property,
       type: relationship.foreignKey.baseType,
     })),
-    tests: {
+    tests: locksRows ? {
+      parentStores: [],
+      ancestorRecords: ancestorsOf(entity).flatMap((ancestor) => [
+        recordOf(ancestor, ({ sampleValue }) => sampleValue),
+        recordOf(ancestor, ({ secondSampleValue }) => secondSampleValue),
+      ].map((initializers) => ({
+        entityType: entityTypeNames(ancestor.typeName).persistenceEntity,
+        modelsNamespace: `${rootNamespace}.Infra.Persistence.Domains.${ancestor.featureName}.Models`,
+        initializers,
+      }))),
+      writeUsings: parents.length === 0 ? [] : [transaction.namespace, ...parentRepositories.map(({ namespace }) => namespace)],
+      writeArguments: parents.length === 0 ? "" : databaseServices(parentRepositories, transaction),
+      deleteUsings: children.length === 0 ? [] : [transaction.namespace, ...childRepositories.map(({ namespace }) => namespace)],
+      deleteArguments: children.length === 0 ? "" : databaseServices(childRepositories, transaction),
+    } : {
       parentStores,
       ...(parents.length === 0 ? { writeUsings: [], writeArguments: "" } : {
         writeUsings: [
@@ -190,6 +225,38 @@ export function relationshipGuards(
       }),
     },
   };
+}
+
+/** The last arguments of a guarded provider in a test that runs on a database. */
+function databaseServices(
+  repositories: readonly DotNetGuardRepositoryTemplateModel[],
+  transaction: DotNetPersistenceTransactionTemplateModel,
+): string {
+  return [...repositories, transaction].map(({ typeName }) => `, database.Services.GetRequiredService<${typeName}>()`).join("");
+}
+
+/** Whether the sample of a child and the parent under test point to one record of a common parent, which both then lock. */
+function sharesAParentRecord(child: ResolvedEntity, parent: ResolvedEntity): boolean {
+  return parent.relationships.some((above) => child.relationships.some(({ target, foreignKey }) =>
+    target === above.target && foreignKey.sampleValue === above.foreignKey.sampleValue));
+}
+
+/** Every entity an entity depends on, those without a parent first. */
+function ancestorsOf(entity: ResolvedEntity): readonly ResolvedEntity[] {
+  return [...new Set(entity.relationships.flatMap(({ target }) => [...ancestorsOf(target), target]))];
+}
+
+/** The SQL an existing database needs for every relationship, one block each. */
+export function relationshipSchemaSteps(all: readonly ResolvedEntity[]): readonly (readonly string[])[] {
+  return all.flatMap((child) => child.relationships.map(({ names, foreignKey, target }) => foreignKeySteps({
+    table: toTableName(child.featureName),
+    tableKey: child.identifier.propertyName,
+    column: names.property,
+    type: foreignKey.baseType,
+    required: names.required,
+    parentTable: toTableName(target.featureName),
+    parentKey: target.identifier.propertyName,
+  })));
 }
 
 /** A boolean has two values, so a third record cannot differ from both samples where a boolean alone must be unique. */
@@ -219,15 +286,24 @@ export function relationshipGuardTests(
   return child.relationships.filter(({ target }) => hasThirdRecord(target)).map((relationship) => {
     const { names, foreignKey, target } = relationship;
     // Both take part in this relationship, so both have guards.
-    const guards = relationshipGuards(rootNamespace, child, all) as DotNetRelationshipGuardsTemplateModel;
-    const targetGuards = relationshipGuards(rootNamespace, target, all) as DotNetRelationshipGuardsTemplateModel;
+    // The stores are those of the memory tests; the efcore tests seed their database.
+    const guards = relationshipGuards(rootNamespace, child, all, "memory") as DotNetRelationshipGuardsTemplateModel;
+    const targetGuards = relationshipGuards(rootNamespace, target, all, "memory") as DotNetRelationshipGuardsTemplateModel;
     const deletedParent = deletedParentConflictOf(child, relationship);
     const hasChildren = hasChildrenConflictOf(child, relationship);
     const targetRoute = collectionPath(target.typeName, target.featureName);
     const isAttribute = (member: ResolvedAttribute): boolean => target.attributes.includes(member);
 
     return {
-      names: { providerTests: `${names.operationName}GuardTests`, httpTests: `${names.operationName}HttpRuleTests` },
+      foreignKey: names.property,
+      writeServices: databaseServices(guards.parentRepositories, guards.transaction),
+      deleteServices: databaseServices(targetGuards.childRepositories, guards.transaction),
+      names: {
+        providerTests: `${names.operationName}GuardTests`,
+        raceTests: `${names.operationName}RaceTests`,
+        httpTests: `${names.operationName}HttpRuleTests`,
+      },
+      sharesAParentRecord: sharesAParentRecord(child, target),
       transaction: guards.transaction,
       child: {
         typeName: child.typeName,
@@ -247,6 +323,9 @@ export function relationshipGuardTests(
         typeName: target.typeName,
         names: entityTypeNames(target.typeName),
         providersNamespace: `${rootNamespace}.Infra.Persistence.Domains.${target.featureName}.Providers`,
+        coreModelsNamespace: `${rootNamespace}.Core.Domains.${target.featureName}.Models`,
+        modelsNamespace: `${rootNamespace}.Infra.Persistence.Domains.${target.featureName}.Models`,
+        identifierName: target.identifier.propertyName,
         audited: target.entity.audited === true,
         repository: repositoryOf(rootNamespace, target),
         identifierValue: foreignKey.thirdSampleValue,

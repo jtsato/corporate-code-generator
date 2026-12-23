@@ -50,6 +50,38 @@ C#/.NET Clean Architecture service generated from an application model.
 
 {{ persistence }}
 {% endif -%}
+{% if relationships %}
+### Relationships in an existing database
+
+No migration is generated, and regenerating does not change a database that
+already exists. Without a relationship column, every read and write of its entity
+fails. Without the index, deleting a parent reads the whole child table while it
+holds a lock. Run these steps before deploying, one statement at a time and
+outside a transaction, which `CREATE INDEX CONCURRENTLY` requires:
+
+{% for steps in relationships.schemaSteps -%}
+```sql
+{% for step in steps -%}
+{{ step }}
+{% endfor -%}
+```
+
+{% endfor -%}
+{% if relationships.raceTestVariable -%}
+### Race tests
+
+The `*RaceTests` classes run concurrent requests on a real PostgreSQL, because
+SQLite has no row locks. They read the server from `{{ relationships.raceTestVariable }}`,
+create a database with a random name there and drop it; the user must be allowed
+to create databases. Without the variable they are skipped.{% if ci %} The generated
+CI starts a server for them and fails if one is skipped.{% endif %}
+
+```bash
+{{ relationships.raceTestVariable }}="Host=127.0.0.1;Port=5432;Username=test;Password=test" {{ commands.test }}
+```
+
+{% endif -%}
+{% endif -%}
 
 {% if api -%}
 ## HTTP API

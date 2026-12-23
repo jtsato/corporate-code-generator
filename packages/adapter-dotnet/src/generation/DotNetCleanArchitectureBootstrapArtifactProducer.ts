@@ -123,6 +123,7 @@ export class DotNetCleanArchitectureBootstrapArtifactProducer
           ...guardTest,
           testNamespace: application.bootstrap.testCommonsNamespace,
           rootNamespace: application.bootstrap.rootNamespace,
+          webApplicationFactory: persistence === "efcore" ? "EfCoreWebApplicationFactory" : "WebApplicationFactory<Program>",
         },
         outputVariables: { className: guardTest.names.httpTests },
       }))),

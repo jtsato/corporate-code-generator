@@ -42,7 +42,7 @@ import {
   DOTNET_TARGET_FRAMEWORK,
   DOTNET_TEST_RUNNER,
 } from "../platform/DotNetPlatform.js";
-import { persistenceOf } from "../options/PersistenceOption.js";
+import { persistenceOf, RACE_TEST_CONNECTION_VARIABLE } from "../options/PersistenceOption.js";
 import { HEALTH_READY_PATH } from "../naming/RestNames.js";
 import { normalizeDockerImageName } from "../naming/DockerImageName.js";
 import type { DockerComposeTemplateModel } from "../model/DockerComposeTemplateModel.js";
@@ -50,7 +50,7 @@ import type { DockerfileTemplateModel } from "../model/DockerfileTemplateModel.j
 import type { DotNetBuildTemplateModel } from "../model/DotNetTemplateModels.js";
 import type { GithubActionsDotNetCiTemplateModel } from "../model/GithubActionsDotNetCiTemplateModel.js";
 import { PROJECTS_BY_MODULE, DotNetSolutionTransformer } from "../transformers/DotNetSolutionTransformer.js";
-import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
+import { DotNetApplicationTransformer, hasRaceTests } from "../transformers/DotNetApplicationTransformer.js";
 
 const BUILD_FILE_COPIES = [
   "global.json",
@@ -89,6 +89,27 @@ function projectDestination(path: string): string {
   return `${path.slice(0, separator + 1)}`;
 }
 
+const POSTGRES_IMAGE = "postgres:18-alpine";
+
+/**
+ * The server of the race tests in the generated workflow. It is not the Compose
+ * database, which publishes no port; this one takes a free port of the runner, so
+ * the two can run at once.
+ */
+const RACE_DATABASE = {
+  image: POSTGRES_IMAGE,
+  username: "test",
+  password: "test",
+  port: 5432,
+  // Over TCP: while it initializes, the image runs a temporary server on its socket only.
+  healthcheckCommand: "pg_isready -h 127.0.0.1 -U test",
+  connectionVariable: RACE_TEST_CONNECTION_VARIABLE,
+  connection: "Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Username=test;Password=test",
+};
+
+/** The configuration the workflow builds, and a skipped race test fails it. */
+const RACE_TEST_ARGUMENTS = " --configuration Release --fail-skips on";
+
 export class DotNetCleanArchitectureBuildArtifactProducer
   implements GenerationArtifactProducer {
 
@@ -109,7 +130,9 @@ export class DotNetCleanArchitectureBuildArtifactProducer
     const moduleIds = request.modules.map((module) => module.id);
     const bootstrapProject = requiredProductionProject("bootstrap");
     const productionProjects = productionProjectPathsOf(moduleIds);
-    const rootNamespace = this.applicationTransformer.transform(request.application).rootNamespace;
+    const application = this.applicationTransformer.transform(request.application, persistence);
+    const { rootNamespace } = application;
+    const runsRaceTests = persistence === "efcore" && hasRaceTests(application);
     const imageName = normalizeDockerImageName(request.application.name);
     const imageTag = request.profile.version;
     const healthcheckUrl = `http://localhost:${DOTNET_CONTAINER_PORT}${HEALTH_READY_PATH}`;
@@ -156,7 +179,7 @@ export class DotNetCleanArchitectureBuildArtifactProducer
         ? {
           database: {
             serviceName: "database",
-            image: "postgres:18-alpine",
+            image: POSTGRES_IMAGE,
             database: "app",
             username: "app",
             password: "app",
@@ -249,7 +272,8 @@ export class DotNetCleanArchitectureBuildArtifactProducer
         solutionFile: `${request.application.name}.slnx`,
         restoreCommand: `dotnet restore ${request.application.name}.slnx -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
         buildCommand: `dotnet build ${request.application.name}.slnx --no-restore --configuration Release -p:${DOTNET_NUGET_AUDIT_PIPELINE_PROPERTY}=true`,
-        testCommand: `dotnet test --solution ${request.application.name}.slnx --no-build --no-restore --no-ansi`,
+        testCommand: `dotnet test --solution ${request.application.name}.slnx --no-build --no-restore --no-ansi${runsRaceTests ? RACE_TEST_ARGUMENTS : ""}`,
+        ...(runsRaceTests ? { raceDatabases: [RACE_DATABASE] } : {}),
         containerBuildCommand: `docker build -t ${imageName}:ci .`,
         containerRunCommand: `docker run --rm -d --name ${imageName}-ci -p 127.0.0.1:${DOTNET_CONTAINER_PORT}:${DOTNET_CONTAINER_PORT} ${imageName}:ci`,
         containerName: `${imageName}-ci`,

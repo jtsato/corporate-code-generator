@@ -12,7 +12,7 @@ namespace {{ namespaces.integrationTests }};
 public sealed class {{ names.getDeletedPageProviderTests }}{% if repositoryTestMode == "efcore" %} : IAsyncLifetime{% endif %}
 {
 {% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
-    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+    public async ValueTask InitializeAsync() => await database.{{ databaseInitializer }}();
     public async ValueTask DisposeAsync() => await database.DisposeAsync();
     private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
 {% endif %}    [Fact]

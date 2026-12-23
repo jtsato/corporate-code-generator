@@ -607,6 +607,8 @@ export interface DotNetParentStoreTemplateModel {
 /** What the provider tests of an entity need besides its own repository. Empty for a plain provider. */
 export interface DotNetProviderTestGuardsTemplateModel {
   readonly parentStores: readonly DotNetParentStoreTemplateModel[];
+  /** The records of every ancestor, those without a parent first: a database rejects a child without them. */
+  readonly ancestorRecords?: readonly { readonly entityType: string; readonly modelsNamespace: string; readonly initializers: readonly DotNetInitializerTemplateModel[] }[];
   readonly writeUsings: readonly string[];
   /** The last arguments of a create, update or restore provider. */
   readonly writeArguments: string;
@@ -632,9 +634,15 @@ export interface DotNetRelationshipGuardsTemplateModel {
     readonly restoreMessageKey: string;
     readonly restoreMessage: string;
   })[];
+  /** The identifier the writes lock first, on their own row; none where one gate serializes every write. */
+  readonly ownLocks: readonly string[];
+  /** The parent rows a write locks next, one entry per table, in the lock order of the application. */
+  readonly parentLocks: readonly { readonly field: string; readonly identifiers: string; readonly restoreIdentifiers: string }[];
   readonly childRepositories: readonly DotNetGuardRepositoryTemplateModel[];
   /** The checks of a deletion, in the order they run. Empty when the entity is no parent. */
   readonly childChecks: readonly DotNetRelationshipCheckTemplateModel[];
+  /** The foreign keys the database keeps behind the checks, in declaration order. */
+  readonly foreignKeys: readonly { readonly property: string; readonly targetType: string }[];
   /** One repository method per foreign key of the entity. */
   readonly foreignKeyLookups: readonly { readonly methodName: string; readonly property: string; readonly type: string }[];
   readonly tests: DotNetProviderTestGuardsTemplateModel;
@@ -648,7 +656,13 @@ export interface DotNetExpectedMessageTemplateModel {
 
 /** The provider tests and the HTTP tests of the rules between a child and one parent. */
 export interface DotNetRelationshipGuardTestTemplateModel {
-  readonly names: { readonly providerTests: string; readonly httpTests: string };
+  readonly names: { readonly providerTests: string; readonly raceTests: string; readonly httpTests: string };
+  readonly foreignKey: string;
+  /** The last arguments of the guarded providers in the tests that run on a database. */
+  readonly writeServices: string;
+  readonly deleteServices: string;
+  /** Whether a write of the child and one of the parent lock the same third record, so a wrong lock order can deadlock. */
+  readonly sharesAParentRecord: boolean;
   readonly transaction: DotNetPersistenceTransactionTemplateModel;
   readonly child: {
     readonly typeName: string;
@@ -670,6 +684,9 @@ export interface DotNetRelationshipGuardTestTemplateModel {
   readonly parent: {
     readonly typeName: string;
     readonly names: EntityTypeNames;
+    readonly coreModelsNamespace: string;
+    readonly modelsNamespace: string;
+    readonly identifierName: string;
     readonly providersNamespace: string;
     readonly audited: boolean;
     readonly repository: DotNetGuardRepositoryTemplateModel;
@@ -1074,6 +1091,12 @@ export interface DotNetReadmeCiTemplateModel {
 }
 
 /** Render-ready documentation for the selected .NET modules only. */
+export interface DotNetReadmeRelationshipsTemplateModel {
+  readonly schemaSteps: readonly (readonly string[])[];
+  /** The variable the race tests read. Absent when no relationship has a race test. */
+  readonly raceTestVariable?: string;
+}
+
 export interface DotNetReadmeTemplateModel {
   readonly applicationName: string;
   readonly solutionFile: string;
@@ -1090,6 +1113,8 @@ export interface DotNetReadmeTemplateModel {
     readonly run?: string;
   };
   readonly persistence?: string;
+  /** Set for relationships in a database: what an existing one needs, and how the race tests run. */
+  readonly relationships?: DotNetReadmeRelationshipsTemplateModel;
   readonly api?: DotNetReadmeApiTemplateModel;
   readonly host?: DotNetReadmeHostTemplateModel;
   readonly container?: DotNetReadmeContainerTemplateModel;

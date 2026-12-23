@@ -19,9 +19,15 @@ public sealed class {{ names.restoreProvider }}(
     {
         return transaction.ExecuteAsync(async () =>
         {
+{%- for identifier in guards.ownLocks %}
+            await repository.LockAsync([id], cancellationToken);
+{% endfor %}
             // The repository reports an unknown record and one that is not deleted.
             if (await repository.FindDeletedByIdAsync(id, cancellationToken) is { } current)
             {
+{%- for lock in guards.parentLocks %}
+                await {{ lock.field }}.LockAsync([{{ lock.restoreIdentifiers }}], cancellationToken);
+{%- endfor %}
 {%- for check in guards.parentChecks %}
                 if ({{ check.restoreCondition }})
                 {

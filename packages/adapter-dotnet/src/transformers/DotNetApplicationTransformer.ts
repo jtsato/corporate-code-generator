@@ -148,11 +148,12 @@ import {
   relationshipConflicts,
   relationshipGuards,
   relationshipGuardTests,
+  relationshipSchemaSteps,
 } from "./createRelationshipGuardTemplateModel.js";
 import { subResourceModel } from "./createSubResourceTemplateModel.js";
 import type { ResolvedAttribute, ResolvedEntity } from "./ResolvedModel.js";
 import { DotNetModelValidator } from "../validation/DotNetModelValidator.js";
-import { enforcesRelationships, type PersistenceOption } from "../options/PersistenceOption.js";
+import { RACE_TEST_CONNECTION_VARIABLE, type PersistenceOption } from "../options/PersistenceOption.js";
 
 const README_MODULES: Readonly<Record<string, {
   readonly responsibility: string;
@@ -178,6 +179,9 @@ const README_MODULES: Readonly<Record<string, {
 const RELATIONSHIP_SCOPE_WARNING =
   "An active record always keeps an active parent, but only inside one running process: each instance has its own data and its own gate, so run a single instance.";
 
+const RELATIONSHIP_LOCKS_NOTE =
+  "An active record always keeps an active parent, also with several instances: a write that depends on a relationship locks the rows it relies on in one PostgreSQL transaction. A deadlock or a lost connection answers HTTP 500 and is not retried. Do not turn on `EnableRetryOnFailure`: it rejects these transactions.";
+
 const CORS_ALLOWED_ORIGINS_CONFIGURATION_KEY = "Cors:AllowedOrigins";
 
 function jsonAttribute(attribute: Attribute, value: string): string {
@@ -194,6 +198,11 @@ function jsonField(field: string, message: string): string {
 
 function jsonFields(fields: readonly string[], message: string): string {
   return `[${fields.map((field) => jsonField(field, message)).join(",")}]`;
+}
+
+/** Whether a relational application has relationships whose races can be tested. */
+export function hasRaceTests({ entities }: DotNetApplicationTemplateModel): boolean {
+  return entities.some(({ guardTests }) => (guardTests ?? []).length > 0);
 }
 
 export class DotNetApplicationTransformer {
@@ -217,9 +226,7 @@ export class DotNetApplicationTransformer {
     const resolvedEntities = this.resolveEntities(application);
     const entities = resolvedEntities.map((resolved) => {
       const entity = this.transformEntity(rootNamespace, resolved, persistence);
-      const guards = enforcesRelationships(persistence)
-        ? relationshipGuards(rootNamespace, resolved, resolvedEntities)
-        : undefined;
+      const guards = relationshipGuards(rootNamespace, resolved, resolvedEntities, persistence);
 
       return guards === undefined ? entity : {
         ...entity,
@@ -291,6 +298,14 @@ export class DotNetApplicationTransformer {
       regeneration: "This project is generated. Prefer changing the application model and regenerating over editing generated files by hand.",
       ...(commands === undefined ? {} : { commands }),
       ...(persistence === undefined ? {} : { persistence }),
+      ...(hasInfraPersistence && context.persistence === "efcore" && model.infraPersistence.transaction !== undefined
+        ? {
+          relationships: {
+            schemaSteps: relationshipSchemaSteps(this.resolveEntities(application)),
+            ...(hasRaceTests(model) ? { raceTestVariable: RACE_TEST_CONNECTION_VARIABLE } : {}),
+          },
+        }
+        : {}),
       ...(api === undefined ? {} : { api }),
       ...(host === undefined ? {} : { host }),
       ...(hasBootstrap && context.container !== undefined ? { container: context.container } : {}),
@@ -415,7 +430,9 @@ export class DotNetApplicationTransformer {
     if (!hasInfraPersistence) return undefined;
 
     if (persistence === "efcore") {
-      return "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database.";
+      const relational = "The generated persistence adapter uses EF Core with PostgreSQL at runtime; local development uses the generated Compose database.";
+
+      return guarded ? `${relational} ${RELATIONSHIP_LOCKS_NOTE}` : relational;
     }
 
     const inMemory = "The generated persistence adapter is in memory and needs no external service.";

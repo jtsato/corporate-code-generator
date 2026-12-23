@@ -11,7 +11,7 @@ Accepted. Milestone 8.22 implements the naming plan and its validation, and mile
 ## Decision
 
 - **One plan.** `planRelationshipNames` (`naming/RelationshipNames.ts`) derives every name of a relationship; the transformer and the producers read the plan and derive nothing.
-- **Foreign key only.** The Core record, the commands and the persistence record hold the parent's identifier, never the parent. EF Core will map it without a navigation property, with restrict on delete. The REST contract exposes only the identifier, so a parent object would add reads that nothing uses.
+- **Foreign key only.** The Core record, the commands and the persistence record hold the parent's identifier, never the parent. EF Core maps it without a navigation property, with restrict on delete. The REST contract exposes only the identifier, so a parent object would add reads that nothing uses.
 
 | Name | Rule | `customer` on `Order` |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Accepted. Milestone 8.22 implements the naming plan and its validation, and mile
 - **The parent's own presenter parses the identifier in the path**, so its errors equal those of `GET /<parents>/{id}`.
 - **Generated HTTP tests store every ancestor first**, as the parent checks require. The two samples of every other relationship are swapped, so a test notices two foreign keys mixed up.
 
-With `memory`, every write checks its parent ([ADR-135](ADR-135-dotnet-relationship-rules.md)). With `efcore`, until milestone 8.25, none does: create, `PUT` and `PATCH` accept an unknown parent, and restore and parent delete do not answer 409. `GEN001` keeps this unreachable.
+With `memory`, every write checks its parent ([ADR-135](ADR-135-dotnet-relationship-rules.md)). With `efcore` it does so since milestone 8.25, with row locks, and the `DbContext` declares the foreign key and its index. No migration is generated ([ADR-120](ADR-120-dotnet-relational-persistence.md#schema-management)), so the generated README has the SQL for an existing database, one block per foreign key: add the column, find the rows without a parent and the active rows of a deleted one, then the index and the constraint, added unchecked and validated afterwards. On an empty database it was compared with the schema EF Core creates, for every identifier type, and gives the same columns, indexes and constraints. The SQL writes the full convention names: PostgreSQL cuts a name above 63 bytes, while EF Core shortens it in its own way, so such an index or constraint gets another name than in a new database.
 
 The REST behaviour equals Java ([ADR-132](ADR-132-relationship-i18n-and-sub-resource.md)) except where the .NET contract already differed:
 

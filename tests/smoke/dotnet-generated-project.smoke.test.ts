@@ -74,7 +74,7 @@ const relationshipModelPath = "tests/fixtures/dotnet-relationships-rich-model.ya
 const relationshipSolutionFile = "rich-service.slnx";
 
 /** The whole relationship profile per persistence option, measured on a fresh generation. */
-const RELATIONSHIP_TEST_COUNTS = [["memory", 617], ["efcore", 578]] as const;
+const RELATIONSHIP_TEST_COUNTS = [["memory", 617, 0], ["efcore", 622, 8]] as const;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -101,7 +101,7 @@ function recordUnavailable(reason: string): false {
   return false;
 }
 
-async function prepare(root: string, solution: string = solutionFile, expectedTests: number = WALLET_TEST_COUNT): Promise<boolean> {
+async function prepare(root: string, solution: string = solutionFile, expectedTests: number = WALLET_TEST_COUNT, expectedSkips = 0): Promise<boolean> {
   const sdk = await detectDotNet(root);
   if (!sdk.available) return recordUnavailable(sdk.reason);
   console.log(`.NET SDK resolved by the generated global.json: ${sdk.version}`);
@@ -122,14 +122,14 @@ async function prepare(root: string, solution: string = solutionFile, expectedTe
     "--no-build",
     "--no-ansi",
     "--minimum-expected-tests",
-    String(expectedTests),
+    String(expectedTests - expectedSkips),
   ]);
   expect(tested.code, `test\n${outputOf(tested)}`).toBe(0);
   expect(codedDiagnostics(outputOf(tested)), "test").toEqual([]);
   expect(parseTestSummary(tested.stdout), `test summary\n${tested.stdout}`).toEqual({
     total: expectedTests,
     failed: 0,
-    succeeded: expectedTests,
+    succeeded: expectedTests - expectedSkips,
   });
 
   return true;
@@ -1014,12 +1014,12 @@ describe(".NET generated project smoke test, composite unique group", () => {
 
 /** The relationship contract (ADR-134): its HTTP behaviour is asserted by the generated tests this gate runs. */
 describe(".NET generated project smoke test, relationships", () => {
-  it.for(RELATIONSHIP_TEST_COUNTS)("builds without warnings and passes every generated test with %s", async ([persistence, tests], { skip }) => {
+  it.for(RELATIONSHIP_TEST_COUNTS)("builds without warnings and passes every generated test with %s", async ([persistence, tests, skips], { skip }) => {
     const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-relationships-"));
 
     try {
       await writeDotNetRelationships(relationshipModelPath, persistence, root);
-      if (!await prepare(root, relationshipSolutionFile, tests)) skip(skipReason);
+      if (!await prepare(root, relationshipSolutionFile, tests, skips)) skip(skipReason);
     } finally {
       await removeGeneratedProject(root);
     }

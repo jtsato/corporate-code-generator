@@ -72,7 +72,25 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
         return entities.AsNoTracking().SingleOrDefaultAsync(value => value.{{ identifier.name }} == id && value.DeletedAt != null, cancellationToken);
     }
 
-    public async Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
+{% if guards %}{% for lookup in guards.foreignKeyLookups %}    public Task<bool> {{ lookup.methodName }}({{ lookup.type }} id, CancellationToken cancellationToken)
+    {
+        return entities.AsNoTracking().AnyAsync(value => value.{{ lookup.property }} == id && value.DeletedAt == null, cancellationToken);
+    }
+
+{% endfor %}    /// <summary>
+    /// Locks the rows until the transaction ends, in ascending order, so no two
+    /// transactions can wait for each other. SQLite has no row locks: its
+    /// transaction already keeps every other writer out.
+    /// </summary>
+    public async Task LockAsync(IReadOnlyCollection<{{ identifier.type }}?> ids, CancellationToken cancellationToken)
+    {
+        if (!context.Database.IsNpgsql()) return;
+
+        foreach (var id in ids.OfType<{{ identifier.type }}>().Distinct().Order({{ rowLock.order }}))
+            await entities.FromSql($"""SELECT * FROM "{{ rowLock.table }}" WHERE "{{ rowLock.column }}" = {{ "{" }}{{ rowLock.parameter }}{{ "}" }} FOR UPDATE""").AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+{% endif %}    public async Task<PageResult<{{ names.persistenceEntity }}>> FindPageAsync(PageRequest page, FilterExpression filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(filter);

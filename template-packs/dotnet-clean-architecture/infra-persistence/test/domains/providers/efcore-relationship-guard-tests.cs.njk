@@ -1,0 +1,163 @@
+using {{ namespaces.commonsExceptions }};
+{%- if parent.audited %}
+using {{ namespaces.commonsTime }};
+{%- endif %}
+using {{ namespaces.models }};
+using {{ transaction.namespace }};
+using {{ namespaces.persistenceModels }};
+using {{ namespaces.persistenceProviders }};
+{%- for using in usings %}
+using {{ using }};
+{%- endfor %}
+using {{ parent.providersNamespace }};
+using {{ testDatabaseNamespace }};
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace {{ namespaces.integrationTests }};
+
+/// <summary>
+/// The rules between {{ child.typeName }} and its {{ parent.typeName }}, one request at a time: SQLite has no row locks,
+/// so these tests cannot show two requests that wait for each other.
+/// </summary>
+public sealed class {{ names.providerTests }} : IAsyncLifetime
+{
+    private readonly EfCoreTestDatabase database = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private {{ child.repository.typeName }} Children => database.Services.GetRequiredService<{{ child.repository.typeName }}>();
+
+    private {{ parent.repository.typeName }} Parents => database.Services.GetRequiredService<{{ parent.repository.typeName }}>();
+
+    private {{ child.names.createProvider }} Create => new(Children{{ writeServices }});
+
+    private {{ child.names.updateProvider }} Update => new(Children{{ writeServices }});
+
+    private {{ child.names.restoreProvider }} Restore => new(Children{{ writeServices }});
+
+    private {{ parent.names.deleteProvider }} DeleteParent => new(Parents{% if parent.audited %}, new FixedClock(){% endif %}{{ deleteServices }});
+
+    public async ValueTask InitializeAsync() => await database.InitializeWithParentsOf{{ child.typeName }}Async();
+
+    public async ValueTask DisposeAsync() => await database.DisposeAsync();
+
+    [Fact]
+    public async Task RejectsAWriteWhoseParentIsUnknown()
+    {
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Create.ExecuteAsync(Child(), Token)));
+        await Children.AddAsync(ChildOfAnotherParent(), Token);
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Update.ExecuteAsync(Child(), Token)));
+    }
+
+    [Fact]
+    public async Task RejectsAWriteWhoseParentIsDeleted()
+    {
+        await StoreParentAsync();
+        Assert.True(await DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token));
+
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Create.ExecuteAsync(Child(), Token)));
+        await Children.AddAsync(ChildOfAnotherParent(), Token);
+        AssertMissingParent(await Assert.ThrowsAsync<NotFoundException>(() => Update.ExecuteAsync(Child(), Token)));
+    }
+
+    [Fact]
+    public async Task RejectsARestoreWhoseParentIsDeleted()
+    {
+        await StoreParentAsync();
+        await Create.ExecuteAsync(Child(), Token);
+        Assert.True(await Children.SoftDeleteAsync({{ child.identifierValue }}, DateTimeOffset.UnixEpoch, Token));
+        Assert.True(await DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token));
+
+        AssertDeletedParent(await Assert.ThrowsAsync<ConflictException>(() => Restore.ExecuteAsync({{ child.identifierValue }}, Token)));
+        Assert.Null(await Children.FindByIdAsync({{ child.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task KeepsAParentUntilItsLastActiveChildIsDeleted()
+    {
+        await StoreParentAsync();
+        await Create.ExecuteAsync(Child(), Token);
+
+        AssertActiveChildren(await Assert.ThrowsAsync<ConflictException>(() => DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token)));
+        Assert.True(await Children.SoftDeleteAsync({{ child.identifierValue }}, DateTimeOffset.UnixEpoch, Token));
+
+        Assert.True(await DeleteParent.ExecuteAsync({{ parent.identifierValue }}, Token));
+    }
+
+    [Fact]
+    public async Task MovesAChildThatAnotherRequestMovedMeanwhile()
+    {
+        await StoreParentAsync();
+        await Children.AddAsync(Stored(), Token);
+        var elsewhere = ChildOfAnotherParent().{{ foreignKey }};
+        await database.Context.Set<{{ child.names.persistenceEntity }}>().ExecuteUpdateAsync(
+            setters => setters.SetProperty(value => value.{{ foreignKey }}, elsewhere), Token);
+
+        await Update.ExecuteAsync(Child(), Token);
+
+        Assert.Equal(Child().{{ foreignKey }}, (await Children.FindByIdAsync({{ child.identifierValue }}, Token))?.{{ foreignKey }});
+    }
+
+    [Fact]
+    public async Task HasAForeignKeyBehindTheChecks()
+    {
+        await Assert.ThrowsAsync<DbUpdateException>(() => Children.AddAsync(Stored(), Token));
+    }
+
+    private Task StoreParentAsync() => Parents.AddAsync(new {{ parent.names.persistenceEntity }}
+    {
+{%- for initializer in parent.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    }, Token);
+
+    private static {{ child.names.persistenceEntity }} Stored() => new()
+    {
+{%- for initializer in child.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    };
+
+    private static {{ child.names.persistenceEntity }} ChildOfAnotherParent() => new()
+    {
+{%- for initializer in child.otherInitializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    };
+
+    private static {{ child.typeName }} Child() => new()
+    {
+{%- for initializer in child.initializers %}
+        {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+    };
+
+    private static void AssertMissingParent(NotFoundException exception)
+    {
+        Assert.Equal("{{ missingParent.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ missingParent.message }}", exception.Message);
+    }
+
+    private static void AssertDeletedParent(ConflictException exception)
+    {
+        Assert.Equal("{{ deletedParent.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ deletedParent.message }}", exception.Message);
+        Assert.Empty(exception.Violations);
+    }
+
+    private static void AssertActiveChildren(ConflictException exception)
+    {
+        Assert.Equal("{{ hasChildren.messageKey }}", exception.MessageKey);
+        Assert.Equal("{{ hasChildren.message }}", exception.Message);
+        Assert.Empty(exception.Violations);
+    }
+{%- if parent.audited %}
+
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset GetUtcNow() => new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    }
+{%- endif %}
+}

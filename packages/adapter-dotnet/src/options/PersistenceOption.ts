@@ -4,14 +4,8 @@ export const PERSISTENCE_OPTION_ID = "persistence";
 
 export type PersistenceOption = "memory" | "efcore";
 
-/**
- * Whether the generated providers check relationships (ADR-135). `efcore` does
- * not until its row locks exist: checks without them would pass every generated
- * test and still lose the race against a concurrent deletion.
- */
-export function enforcesRelationships(persistence: PersistenceOption): boolean {
-  return persistence === "memory";
-}
+/** The variable that names the PostgreSQL server of the generated race tests (ADR-135). */
+export const RACE_TEST_CONNECTION_VARIABLE = "POSTGRES_TEST_CONNECTION";
 
 /** Reads the profile-resolved option; producers must never invent a fallback. */
 export function persistenceOf(request: GenerationRequest): PersistenceOption {

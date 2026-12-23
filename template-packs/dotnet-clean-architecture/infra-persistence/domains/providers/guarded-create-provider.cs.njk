@@ -23,6 +23,9 @@ public sealed class {{ names.createProvider }}(
 
         return transaction.ExecuteAsync(async () =>
         {
+{%- for lock in guards.parentLocks %}
+            await {{ lock.field }}.LockAsync([{{ lock.identifiers }}], cancellationToken);
+{%- endfor %}
 {%- for check in guards.parentChecks %}
             if ({{ check.condition }})
             {

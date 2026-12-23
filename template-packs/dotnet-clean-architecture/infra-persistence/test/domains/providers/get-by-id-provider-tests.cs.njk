@@ -12,7 +12,7 @@ public sealed class {{ names.getByIdProviderTests }}{% if repositoryTestMode == 
 {
 {% if repositoryTestMode == "efcore" %}    private readonly EfCoreTestDatabase database = new();
 
-    public async ValueTask InitializeAsync() => await database.InitializeAsync();
+    public async ValueTask InitializeAsync() => await database.{{ databaseInitializer }}();
 
     public async ValueTask DisposeAsync() => await database.DisposeAsync();
 
