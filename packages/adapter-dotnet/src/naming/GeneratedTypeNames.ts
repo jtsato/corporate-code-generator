@@ -49,6 +49,7 @@ export interface EntityTypeNames {
   readonly getDeletedByIdUseCase: string;
   readonly getDeletedPageUseCaseInterface: string;
   readonly getDeletedPageUseCase: string;
+  readonly tombstone: string;
   readonly persistenceEntity: string;
   readonly mapper: string;
   readonly repository: string;
@@ -132,6 +133,7 @@ export function entityTypeNames(typeName: string): EntityTypeNames {
     getDeletedByIdUseCase: `GetDeleted${typeName}ByIdUseCase`,
     getDeletedPageUseCaseInterface: `IGetDeleted${typeName}PageUseCase`,
     getDeletedPageUseCase: `GetDeleted${typeName}PageUseCase`,
+    tombstone: `${typeName}Tombstone`,
     persistenceEntity: `${typeName}Entity`,
     mapper: `${typeName}Mapper`,
     repository: `${typeName}Repository`,
@@ -235,6 +237,7 @@ export function generatedTypeNames(typeName: string): readonly GeneratedTypeName
     { name: names.getDeletedByIdUseCase, location: `${core}.UseCases` },
     { name: names.getDeletedPageUseCaseInterface, location: `${core}.UseCases` },
     { name: names.getDeletedPageUseCase, location: `${core}.UseCases` },
+    { name: names.tombstone, location: `${core}.Models` },
     { name: names.persistenceEntity, location: `${infra}.Models` },
     { name: names.mapper, location: `${infra}.Mappers` },
     { name: names.repository, location: `${infra}.Repositories` },

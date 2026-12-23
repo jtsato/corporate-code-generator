@@ -68,7 +68,7 @@ public static class RegionEndpoints
 
     private static async Task<Created<RegionResponse>> CreateAsync(
         CreateRegionRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] ICreateRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] ICreateRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(RegionPresenter.ToCommand(request), cancellationToken);
@@ -78,7 +78,7 @@ public static class RegionEndpoints
 
     private static async Task<Ok<RegionResponse>> GetByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetRegionByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetRegionByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(RegionPresenter.ToQuery(id), cancellationToken);
@@ -88,7 +88,7 @@ public static class RegionEndpoints
 
     private static async Task<Ok<RegionTombstoneResponse>> GetDeletedByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedRegionByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedRegionByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var tombstone = await useCase.ExecuteAsync(RegionPresenter.ToDeletedByIdQuery(id), cancellationToken);
@@ -98,7 +98,7 @@ public static class RegionEndpoints
     private static async Task<Ok<RegionResponse>> UpdateAsync(
         string id,
         UpdateRegionRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IUpdateRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IUpdateRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(RegionPresenter.ToUpdateCommand(id, request), cancellationToken);
@@ -109,7 +109,7 @@ public static class RegionEndpoints
     private static async Task<Ok<RegionResponse>> PatchAsync(
         string id,
         PatchRegionRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IPatchRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IPatchRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(RegionPresenter.ToPatchCommand(id, request), cancellationToken);
@@ -119,7 +119,7 @@ public static class RegionEndpoints
 
     private static async Task<NoContent> DeleteAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IDeleteRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IDeleteRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(RegionPresenter.ToDeleteCommand(id), cancellationToken);
@@ -129,7 +129,7 @@ public static class RegionEndpoints
 
     private static async Task<NoContent> RestoreAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IRestoreRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IRestoreRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(RegionPresenter.ToRestoreCommand(id), cancellationToken);
@@ -141,7 +141,7 @@ public static class RegionEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetRegionPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetRegionPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(RegionPresenter.ToPageQuery(page, size, filter, sort), cancellationToken);
@@ -154,7 +154,7 @@ public static class RegionEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedRegionPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedRegionPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(RegionPresenter.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);

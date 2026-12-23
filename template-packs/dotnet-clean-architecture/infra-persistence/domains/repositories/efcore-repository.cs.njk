@@ -8,7 +8,7 @@ using {{ namespaces.persistenceModels }};
 
 namespace {{ namespaces.persistenceRepositories }};
 
-public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efCoreDbContextType }} context)
+public sealed class {{ names.repository }}(global::{{ efCoreDbContextNamespace }}.{{ efCoreDbContextType }} context)
 {
     private readonly DbSet<{{ names.persistenceEntity }}> entities = context.Set<{{ names.persistenceEntity }}>();
 

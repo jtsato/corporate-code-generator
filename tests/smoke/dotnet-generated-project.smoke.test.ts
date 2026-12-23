@@ -18,7 +18,7 @@
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { access, mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +80,10 @@ const exampleRootNamespace = "Io.Github.Jtsato.Customerorderservice";
 
 /** The whole example with the default persistence, measured on a fresh generation. */
 const EXAMPLE_TEST_COUNT = 321;
+
+/** The example under a root whose segments are the first words of the qualified names of the generated code (ADR-136). */
+const SHADOWING_NAMESPACE = "core.system.microsoft";
+const SHADOWING_TEST_COUNTS = [["memory", EXAMPLE_TEST_COUNT, 0], ["efcore", 327, 2]] as const;
 
 /** Bounds every request of the relationship walk, so a server that hangs is still stopped by the test. */
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -1056,6 +1060,28 @@ describe(".NET generated project smoke test, relationships", () => {
         { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
       );
       if (!await prepare(root, relationshipSolutionFile, tests, skips)) skip(skipReason);
+    } finally {
+      await removeGeneratedProject(root);
+    }
+  }, 1_320_000);
+
+  it.for(SHADOWING_TEST_COUNTS)("builds and passes every generated test under a root named like the first words of qualified names, with %s", async ([persistence, tests, skips], { skip }) => {
+    const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-names-"));
+
+    try {
+      const model = join(root, "names-model.yaml");
+      const generated = join(root, "generated");
+      const example = await readFile(join(repoRoot, exampleModelPath), "utf8");
+      const renamed = example.replace(/^( +namespace: ).*$/m, `$1${SHADOWING_NAMESPACE}`);
+      expect(renamed).toContain(`namespace: ${SHADOWING_NAMESPACE}\n`);
+      await writeFile(model, renamed);
+      await mkdir(generated);
+      await execFileAsync(
+        process.execPath,
+        [cliEntryPoint, "generate", model, "--profile", profileId, "--option", `persistence=${persistence}`, "--output", generated],
+        { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+      );
+      if (!await prepare(generated, "customer-order-service.slnx", tests, skips)) skip(skipReason);
     } finally {
       await removeGeneratedProject(root);
     }

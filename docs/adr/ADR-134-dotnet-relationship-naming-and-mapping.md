@@ -61,7 +61,7 @@ Each issue names the path `entities[i].relationships[j].name`. Core has already 
 | `DOTNET019`, `DOTNET020` | a Core type of the relationship is a root namespace segment, or a type of an imported framework namespace |
 | `DOTNET023` (new) | the column differs from another column only in letter case, or the operation name is already derived |
 
-Names that conflict only because the model has relationships, whatever the relationship is called, are listed in [ADR-135](ADR-135-dotnet-relationship-rules.md#rejected-names).
+Names that conflict only because the model has relationships, whatever the relationship is called, are listed in [ADR-135](ADR-135-dotnet-relationship-rules.md#rejected-names) and, for the types of the entity at the other end, in [ADR-136](ADR-136-dotnet-compilable-names.md).
 
 Columns are compared as generated, ignoring letter case: SQLite rejects `Customerid` next to `CustomerId` ("duplicate column name") and System.Text.Json rejects the two JSON names. Attribute `customer_id` next to relationship `customer` is accepted, although Java rejects it, because the generated names differ everywhere: property and column `Customer_id` and `CustomerId`, JSON `customer_id` and `customerId`.
 

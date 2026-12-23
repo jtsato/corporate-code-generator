@@ -121,7 +121,7 @@ internal static class OrderPresenter
 
     public static GetOrderPageByBillingCustomerQuery ToPageByBillingCustomerQuery(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
-        var parent = Io.Example.Diamond.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
+        var parent = global::Io.Example.Diamond.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
         var query = ToPageQuery(page, size, filter, sort);
 
         return new GetOrderPageByBillingCustomerQuery
@@ -136,7 +136,7 @@ internal static class OrderPresenter
 
     public static GetOrderPageByShippingCustomerQuery ToPageByShippingCustomerQuery(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
-        var parent = Io.Example.Diamond.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
+        var parent = global::Io.Example.Diamond.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
         var query = ToPageQuery(page, size, filter, sort);
 
         return new GetOrderPageByShippingCustomerQuery
@@ -151,7 +151,7 @@ internal static class OrderPresenter
 
     public static GetOrderPageByRegionQuery ToPageByRegionQuery(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
-        var parent = Io.Example.Diamond.EntryPoint.WebApi.Domains.Regions.Presenters.RegionPresenter.ToQuery(id);
+        var parent = global::Io.Example.Diamond.EntryPoint.WebApi.Domains.Regions.Presenters.RegionPresenter.ToQuery(id);
         var query = ToPageQuery(page, size, filter, sort);
 
         return new GetOrderPageByRegionQuery

@@ -8,7 +8,7 @@ using Io.Example.Diamond.Infra.Persistence.Domains.Regions.Models;
 
 namespace Io.Example.Diamond.Infra.Persistence.Domains.Regions.Repositories;
 
-public sealed class RegionRepository(Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
+public sealed class RegionRepository(global::Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
 {
     private readonly DbSet<RegionEntity> entities = context.Set<RegionEntity>();
 

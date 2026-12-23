@@ -8,7 +8,7 @@ using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
 
 namespace Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Repositories;
 
-public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persistence.Database.ApplicationDbContext context)
+public sealed class WalletRepository(global::Io.Github.Jtsato.Walletservice.Infra.Persistence.Database.ApplicationDbContext context)
 {
     private readonly DbSet<WalletEntity> entities = context.Set<WalletEntity>();
 

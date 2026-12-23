@@ -8,7 +8,7 @@ using Io.Example.Diamond.Infra.Persistence.Domains.Customers.Models;
 
 namespace Io.Example.Diamond.Infra.Persistence.Domains.Customers.Repositories;
 
-public sealed class CustomerRepository(Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
+public sealed class CustomerRepository(global::Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
 {
     private readonly DbSet<CustomerEntity> entities = context.Set<CustomerEntity>();
 

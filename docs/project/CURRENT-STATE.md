@@ -177,7 +177,7 @@ The root `package.json` declares 57 scripts:
 The repository contains:
 
 - 45 `*.smoke.test.ts` files directly under `tests/smoke`, of which 35 form the Vitest `toolchain` project declared in `vitest.config.ts`; `tests/smoke/support/DotNetSmokeSupport.test.ts` also declares unit tests, while the other smoke support modules do not declare tests;
-- 21 files under `tests/integration`: 9 flow tests and 12 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
+- 22 files under `tests/integration`: 10 flow tests and 12 in-process golden-tree tests under `tests/integration/golden`, sharing `tests/support/GoldenGeneration.ts`;
 - Core reads files only through the `FileSystemReader` port ([ADR-097](../adr/ADR-097-core-filesystem-port.md)): `packages/core/src` imports neither `node:fs` nor `node:url`, the lint gate has no deviation list, and `NodeFileSystemReader` lives in `packages/file-writer-node`. The model schema ships as `packages/core/src/schema/1.0/model.schema.json` and is emitted to `packages/core/dist/schema/1.0/`. Measured after ADR-097: 69 Vitest files and 417 tests passing; coverage Statements 94.62%, Branches 86.31%, Functions 96.61%, Lines 95.56%.
 - Start-up performance ([ADR-098](../adr/ADR-098-startup-performance.md)): the model schema validator is precompiled with Ajv standalone, the CLI loads `GenerateCommand`/`ValidateCommand` lazily, and pack templates are precompiled at build time. Median ms, `npm run bench -- --iterations 15`, before (after ADR-097) / after: validate 194.5 / 92.1, --help 160.8 / 41.1, java-spring-clean 207.9 / 151.0, java-spring-clean-multimodule 335.0 / 229.3, nestjs-clean-architecture 287.1 / 193.5, nestjs typeorm 286.0 / 196.8 (a `nestjs multimodule` case, 295.3 / 214.8, was also measured and has since been removed with ADR-099). Measured after ADR-098: 71 Vitest files and 436 tests passing; coverage Statements 94.49%, Branches 86.25%, Functions 96.64%, Lines 95.42%.
 - After removing the NestJS multi-module variant ([ADR-099](../adr/ADR-099-remove-nestjs-multimodule-variant.md)): `npm test` 75 Vitest files and 494 tests passing; `npm run test:coverage` Statements 97.71%, Branches 91.02%, Functions 99.82%, Lines 98.41%; precompiled templates 307 in 3 packs; `nestjs-clean-architecture` dry-run counts unchanged (127 full, 129 TypeORM, 130 audited, 132 TypeORM audited). These figures supersede the earlier test-file and test counts in the bullets that follow.
@@ -606,6 +606,27 @@ Milestone 8.20 closes module-boundary gap X14 and decision XD8 under [ADR-123](.
 - Every full profile contains the expected `8` `.csproj` paths and `.slnx` project list. The gate compares the exact allowed `ProjectReference` graph, forbids outward production imports from Core, Infra.Persistence, and WebApi, allows EF Core imports only in EF Core Infra.Persistence, and rejects `TimeProvider` outside Bootstrap.
 - Three temporary negative mutations are asserted: a direct WebApi -> Infra.Persistence `ProjectReference`, a WebApi source import of an Infra.Persistence namespace, and a non-EF `Microsoft.Extensions` import in EF Core persistence. All are detected, then the generated trees are removed.
 - `npm run typecheck`, `npm run build`, `npm test` (`114` files, `1,358` passed, `1` skipped), `npm run smoke:dotnet` (`15/15`), `npm run smoke:build:dotnet` (`5/5`), `npm run smoke:persistence:dotnet` (`2/2`), `npm run smoke:auditing:dotnet` (`3/3`) and `git diff --check` passed. The generated template pack and goldens were not changed; CI/CD was not awaited.
+
+## Milestone 8.31 Validation
+
+Milestone 8.31 makes the names that the .NET validator accepts compile, or rejects them ([ADR-136](../adr/ADR-136-dotnet-compilable-names.md)). Run context: main workspace, Windows, base commit `a782b1f`; date: 2026-12-23. CI has not run on this change.
+
+| Golden tree | Files | Files changed | Lines changed |
+| --- | --- | --- | --- |
+| `dotnet-clean-architecture` | 153 | 4 | 14 |
+| `dotnet-clean-architecture-audited` | 156 | 6 | 16 |
+| `dotnet-clean-architecture-efcore` | 156 | 6 | 16 |
+| `dotnet-clean-architecture-efcore-audited` | 159 | 8 | 18 |
+| `dotnet-clean-architecture-relationships` | 254 | 7 | 27 |
+| `dotnet-clean-architecture-efcore-relationships` | 382 | 18 | 50 |
+
+- **Output.** The goldens were written from the CLI. Without the prefix `global::` the 141 changed lines equal the previous ones. The 17 models of `examples` and `tests/fixtures` were generated from `a782b1f` and from this change, for every profile, persistence option and, in .NET, single module (31,193 files): the same models are accepted, the same files are generated, and the Java and NestJS files are byte-identical.
+- **How the names were found.** Before the change, 9,334 public type names of the referenced assemblies and every identifier of the generated source were declared as root segments and as features of generated projects, 894 names ran as entities and 995 as attributes in full projects. Every segment that failed is an identifier of the source, or one plus `Attribute`.
+- **Only names that fail are rejected**, apart from those that fail only with `efcore`. For segments, the names newly rejected were compared with the names that failed in a build, in seven kinds of project; for entities, with the names that a file sees next to the entity, in ten positions among related entities and four combinations of auditing. Eleven border cases were built, for example `CreateEeeUseCase` as a sibling of `Eee`, which compiles, and as its child, which does not.
+- **Gates.** With `DbCommand` or `Database` removed from the rejected names, the native gate and the integration test failed, each naming the conflict.
+- `npm run build` (503 templates precompiled), `npm run typecheck`, `npm run lint` and `npm test` passed (`177` files, `2,489` passed, `1` skipped); coverage passed its thresholds (statements 99.53%, branches 97.4%, functions 99.93%, lines 99.69%). The golden (`16/16`), persistence (`2/2`), auditing (`3/3`), build (`8/8`) and generated project (`27/27`) smokes passed with the SDK required; the container smoke passed without its Docker case.
+- Mutation testing of the four changed or new adapter sources detects 1,309 of 1,318 (99.32%), none by timeout; `NameCollisionValidation.ts`, changed after the first run, was measured again alone. None of the 9 survivors changes a result: three checks for an absent `plural` in `DotNetModelValidator.ts`, which the name check accepts anyway, three empty lists that would receive an unknown name, and three anchors of the patterns that select namespaces.
+- Not verified: Linux, PostgreSQL and the Docker image; the names of framework packages in entity position are covered by a manual audit, not by a gate.
 
 ## Milestone 8.26 Validation
 

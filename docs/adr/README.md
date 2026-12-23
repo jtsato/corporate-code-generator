@@ -133,3 +133,4 @@ This index lists all ADR files currently present under `docs/adr` in numeric ord
 | [133](ADR-133-sharded-generator-mutation-testing.md) | Generator mutation testing sharded by layer | Accepted | Not recorded | Not recorded | Not recorded |
 | [134](ADR-134-dotnet-relationship-naming-and-mapping.md) | .NET relationship naming and mapping | Accepted | Not recorded | Not recorded | Not recorded |
 | [135](ADR-135-dotnet-relationship-rules.md) | .NET relationship rules | Accepted | Not recorded | Not recorded | Not recorded |
+| [136](ADR-136-dotnet-compilable-names.md) | .NET names that compile | Accepted | Not recorded | Not recorded | Not recorded |

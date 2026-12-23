@@ -150,7 +150,7 @@ public sealed class CompositionRootTests
         var cancellationToken = TestContext.Current.CancellationToken;
         using var created = await client.PostAsync("/customers", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","name":"sample","email":"sample"}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("/customers", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","name":"sample","email":"sample"}""", null, "application/json"), cancellationToken);
-        using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "/customers")
+        using var localizedRequest = new global::System.Net.Http.HttpRequestMessage(global::System.Net.Http.HttpMethod.Post, "/customers")
         {
             Content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","name":"sample","email":"sample"}""", null, "application/json"),
         };
@@ -311,7 +311,7 @@ public sealed class CompositionRootTests
         await StoreAsync(client, "/customers", """{"id":"00000000-0000-4000-8000-000000000002","name":"sample-2","email":"sample-2"}""", cancellationToken);
         using var created = await client.PostAsync("/orders", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","total":1.5,"status":"sample","customerId":"00000000-0000-4000-8000-000000000001"}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("/orders", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","total":1.5,"status":"sample","customerId":"00000000-0000-4000-8000-000000000001"}""", null, "application/json"), cancellationToken);
-        using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "/orders")
+        using var localizedRequest = new global::System.Net.Http.HttpRequestMessage(global::System.Net.Http.HttpMethod.Post, "/orders")
         {
             Content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","total":1.5,"status":"sample","customerId":"00000000-0000-4000-8000-000000000001"}""", null, "application/json"),
         };

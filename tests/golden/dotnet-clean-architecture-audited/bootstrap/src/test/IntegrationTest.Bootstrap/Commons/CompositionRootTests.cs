@@ -144,7 +144,7 @@ public sealed class CompositionRootTests
         var cancellationToken = TestContext.Current.CancellationToken;
         using var created = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("/wallets", new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"), cancellationToken);
-        using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "/wallets")
+        using var localizedRequest = new global::System.Net.Http.HttpRequestMessage(global::System.Net.Http.HttpMethod.Post, "/wallets")
         {
             Content = new StringContent("""{"id":"00000000-0000-4000-8000-000000000001","balance":1.5}""", null, "application/json"),
         };

@@ -178,3 +178,102 @@ function declaringNamespace(name: string): string {
 export const WEB_API_REFERENCED_FRAMEWORK_TYPES: ReadonlyMap<string, string> = new Map(
   WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES.map((name): [string, string] => [name, declaringNamespace(name)]),
 );
+
+/**
+ * A type or namespace whose name a segment or an entity cannot take, with the
+ * place that declares it. `efCoreOnly` marks a conflict that exists only with
+ * `persistence=efcore`; the name is rejected for both options, so that a model
+ * stays valid when the option changes (ADR-136).
+ */
+export interface ReservedName {
+  readonly location: string;
+  readonly efCoreOnly?: true;
+}
+
+const EF_CORE_DIAGNOSTICS_NAMESPACE = `${EF_CORE_NAMESPACE}.Diagnostics`;
+const DEPENDENCY_INJECTION_NAMESPACE = "Microsoft.Extensions.DependencyInjection";
+const EF_CORE_TEST_DATABASE_LOCATION = "IntegrationTest.Infra.Persistence.Commons";
+
+/** Types the generated `efcore` code and tests refer to by their simple name; a root segment cannot be spelled like one. */
+export const EF_CORE_ROOT_SEGMENT_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  ["ApplicationDbContext", "Infra.Persistence.Database"],
+  ["CommandEventData", EF_CORE_DIAGNOSTICS_NAMESPACE],
+  ["DbCommand", "System.Data.Common"],
+  ["DbCommandInterceptor", EF_CORE_DIAGNOSTICS_NAMESPACE],
+  ["DbContext", EF_CORE_NAMESPACE],
+  ["DbContextOptions", EF_CORE_NAMESPACE],
+  ["DbDataReader", "System.Data.Common"],
+  ["DbException", "System.Data.Common"],
+  ["DbUpdateException", EF_CORE_NAMESPACE],
+  ["EfCoreTestDatabase", EF_CORE_TEST_DATABASE_LOCATION],
+  ["Expression", "System.Linq.Expressions"],
+  ["IConfiguration", "Microsoft.Extensions.Configuration"],
+  ["IHostEnvironment", "Microsoft.Extensions.Hosting"],
+  ["IServiceScope", DEPENDENCY_INJECTION_NAMESPACE],
+  ["IWebHostBuilder", "Microsoft.AspNetCore.Hosting"],
+  ["ModelBuilder", EF_CORE_NAMESPACE],
+  ["ModelConfigurationBuilder", EF_CORE_NAMESPACE],
+  ["ServiceCollection", DEPENDENCY_INJECTION_NAMESPACE],
+  ["ServiceProvider", DEPENDENCY_INJECTION_NAMESPACE],
+  ["SqliteConnection", "Microsoft.Data.Sqlite"],
+]);
+
+/** The types above that the code inside a feature namespace refers to; the others are free as a feature. */
+export const EF_CORE_FEATURE_SEGMENTS: ReadonlySet<string> = new Set([
+  "DbException",
+  "DbUpdateException",
+  "EfCoreTestDatabase",
+  "Expression",
+]);
+
+/**
+ * Namespaces an entity's type name would resolve to: the top-level ones of the
+ * packages the generated projects reference, transitive ones included, and the
+ * namespace of the `efcore` context, which encloses every persistence feature.
+ */
+export const ENTITY_SHADOWING_NAMESPACES: ReadonlyMap<string, ReservedName> = new Map<string, ReservedName>([
+  ["MessagePack", { location: "MessagePack" }],
+  ["Microsoft", { location: "Microsoft" }],
+  ["Mono", { location: "Mono" }],
+  ["Nerdbank", { location: "Nerdbank" }],
+  ["Polyfills", { location: "Polyfills" }],
+  ["System", { location: "System" }],
+  ["Windows", { location: "Windows" }],
+  ["Xunit", { location: "Xunit" }],
+  ["Database", { location: "Infra.Persistence.Database", efCoreOnly: true }],
+  ["FxResources", { location: "FxResources", efCoreOnly: true }],
+  ["JetBrains", { location: "JetBrains", efCoreOnly: true }],
+  ["Npgsql", { location: "Npgsql", efCoreOnly: true }],
+  ["NpgsqlTypes", { location: "NpgsqlTypes", efCoreOnly: true }],
+  ["SQLitePCL", { location: "SQLitePCL", efCoreOnly: true }],
+]);
+
+/**
+ * The record members that C# does not let the record itself be named like. The
+ * other names of RECORD_MEMBER_NAMES are inherited methods, which a type may be
+ * named like.
+ */
+export const RECORD_DECLARED_MEMBER_NAMES: ReadonlySet<string> = new Set([
+  "EqualityContract",
+  "Equals",
+  "GetHashCode",
+  "PrintMembers",
+  "ToString",
+]);
+
+/** Generated test types that the tests of every entity can see next to its record (DOTNET015). */
+export const ENTITY_SHADOWING_TEST_TYPES: ReadonlyMap<string, ReservedName> = new Map<string, ReservedName>([
+  ["HealthEndpointTests", { location: "IntegrationTest.EntryPoint.WebApi.Commons" }],
+  ["EfCoreTestDatabase", { location: EF_CORE_TEST_DATABASE_LOCATION, efCoreOnly: true }],
+]);
+
+/** Framework types that a file imports next to an entity's record, beyond the snapshots of the other maps (DOTNET020). */
+export const ENTITY_AMBIGUOUS_FRAMEWORK_TYPES: ReadonlyMap<string, ReservedName> = new Map<string, ReservedName>([
+  ["HttpClientFactoryExtensions", { location: "System.Net.Http" }],
+  ["HttpMessageHandlerFactoryExtensions", { location: "System.Net.Http" }],
+  ["IHttpClientFactory", { location: "System.Net.Http" }],
+  ["IHttpMessageHandlerFactory", { location: "System.Net.Http" }],
+  ["EntityFrameworkServiceCollectionExtensions", { location: DEPENDENCY_INJECTION_NAMESPACE, efCoreOnly: true }],
+  ["NpgsqlServiceCollectionExtensions", { location: DEPENDENCY_INJECTION_NAMESPACE, efCoreOnly: true }],
+  ["SqliteServiceCollectionExtensions", { location: DEPENDENCY_INJECTION_NAMESPACE, efCoreOnly: true }],
+]);

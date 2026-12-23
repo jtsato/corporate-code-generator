@@ -141,7 +141,7 @@ public sealed class CompositionRootTests
 {%- endfor %}
         using var created = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
         using var duplicate = await client.PostAsync("{{ entity.route }}", new StringContent("""{{ entity.sampleBody }}""", null, "application/json"), cancellationToken);
-        using var localizedRequest = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "{{ entity.route }}")
+        using var localizedRequest = new global::System.Net.Http.HttpRequestMessage(global::System.Net.Http.HttpMethod.Post, "{{ entity.route }}")
         {
             Content = new StringContent("""{{ entity.sampleBody }}""", null, "application/json"),
         };

@@ -59,7 +59,7 @@ public sealed class {{ names.deleteProviderTests }}{% if repositoryTestMode == "
         await repository.AddAsync(Other(), cancellationToken);
 
         await provider.ExecuteAsync({{ identifier.sampleValue }}, cancellationToken);
-        await Assert.ThrowsAsync<{{ namespaces.commonsExceptions }}.ConflictException>(
+        await Assert.ThrowsAsync<global::{{ namespaces.commonsExceptions }}.ConflictException>(
             () => repository.AddAsync(Stored(), cancellationToken));
 
         var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);

@@ -68,7 +68,7 @@ public static class WalletEndpoints
 
     private static async Task<Created<WalletResponse>> CreateAsync(
         CreateWalletRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] ICreateWalletUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] ICreateWalletUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(WalletPresenter.ToCommand(request), cancellationToken);
@@ -78,7 +78,7 @@ public static class WalletEndpoints
 
     private static async Task<Ok<WalletResponse>> GetByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetWalletByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetWalletByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(WalletPresenter.ToQuery(id), cancellationToken);
@@ -88,7 +88,7 @@ public static class WalletEndpoints
 
     private static async Task<Ok<WalletTombstoneResponse>> GetDeletedByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedWalletByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedWalletByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var tombstone = await useCase.ExecuteAsync(WalletPresenter.ToDeletedByIdQuery(id), cancellationToken);
@@ -98,7 +98,7 @@ public static class WalletEndpoints
     private static async Task<Ok<WalletResponse>> UpdateAsync(
         string id,
         UpdateWalletRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IUpdateWalletUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IUpdateWalletUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(WalletPresenter.ToUpdateCommand(id, request), cancellationToken);
@@ -109,7 +109,7 @@ public static class WalletEndpoints
     private static async Task<Ok<WalletResponse>> PatchAsync(
         string id,
         PatchWalletRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IPatchWalletUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IPatchWalletUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(WalletPresenter.ToPatchCommand(id, request), cancellationToken);
@@ -119,7 +119,7 @@ public static class WalletEndpoints
 
     private static async Task<NoContent> DeleteAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IDeleteWalletUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IDeleteWalletUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(WalletPresenter.ToDeleteCommand(id), cancellationToken);
@@ -129,7 +129,7 @@ public static class WalletEndpoints
 
     private static async Task<NoContent> RestoreAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IRestoreWalletUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IRestoreWalletUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(WalletPresenter.ToRestoreCommand(id), cancellationToken);
@@ -141,7 +141,7 @@ public static class WalletEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetWalletPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetWalletPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(WalletPresenter.ToPageQuery(page, size, filter, sort), cancellationToken);
@@ -154,7 +154,7 @@ public static class WalletEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedWalletPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedWalletPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(WalletPresenter.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);

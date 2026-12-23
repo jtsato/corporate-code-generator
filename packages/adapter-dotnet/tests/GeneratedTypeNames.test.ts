@@ -5,7 +5,7 @@ import { entityTypeNames, generatedTypeNames } from "../src/naming/GeneratedType
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../src/naming/TestFrameworkTypeNames.js";
 
 describe("GeneratedTypeNames", () => {
-  it("names the sixty-four types of an entity, with the namespace that declares each", () => {
+  it("names the sixty-five types of an entity, with the namespace that declares each", () => {
     expect(generatedTypeNames("Wallet")).toEqual([
       { name: "CreateWalletCommand", location: "Core.Domains.Wallets.Commands" },
       { name: "CreateWalletCommandValidator", location: "Core.Domains.Wallets.Commands" },
@@ -51,6 +51,7 @@ describe("GeneratedTypeNames", () => {
       { name: "GetDeletedWalletByIdUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "IGetDeletedWalletPageUseCase", location: "Core.Domains.Wallets.UseCases" },
       { name: "GetDeletedWalletPageUseCase", location: "Core.Domains.Wallets.UseCases" },
+      { name: "WalletTombstone", location: "Core.Domains.Wallets.Models" },
       { name: "WalletEntity", location: "Infra.Persistence.Domains.Wallets.Models" },
       { name: "WalletMapper", location: "Infra.Persistence.Domains.Wallets.Mappers" },
       { name: "WalletRepository", location: "Infra.Persistence.Domains.Wallets.Repositories" },

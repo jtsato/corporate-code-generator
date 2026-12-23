@@ -88,6 +88,8 @@ throws when canceled (`new CancellationToken(canceled: true)` and `Assert.Throws
 * Proved safe and therefore not rejected (78 of 78 tests on the probe solution): entities named `WalletEntity`,
   `WalletMapper`, `WalletRepository`, `CreateWalletProvider` or `GetWalletByIdProvider` beside `Wallet`, and
   attributes named `model`, `entity`, `entities`, `repository`, `toEntity`, `toModel`, `addAsync` or `found`.
+* [ADR-136](ADR-136-dotnet-compilable-names.md) extends `DOTNET019` to `<T>Tombstone` and to a `plural` equal to a
+  generated type.
 
 ### D9 — Templates decide nothing
 

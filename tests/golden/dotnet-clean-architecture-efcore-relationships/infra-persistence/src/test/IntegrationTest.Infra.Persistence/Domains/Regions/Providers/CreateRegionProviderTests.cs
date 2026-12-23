@@ -81,7 +81,7 @@ public sealed class CreateRegionProviderTests : IAsyncLifetime
         var provider = new CreateRegionProvider(Repository());
         database.FailInsertsWith("42703");
 
-        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+        await Assert.ThrowsAsync<global::Microsoft.EntityFrameworkCore.DbUpdateException>(
             () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
     }
 

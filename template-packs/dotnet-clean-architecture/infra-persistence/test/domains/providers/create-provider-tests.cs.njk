@@ -177,7 +177,7 @@ public sealed class {{ names.createProviderTests }}{% if repositoryTestMode == "
         var provider = new {{ names.createProvider }}(Repository(){{ testGuards.writeArguments }});
         database.FailInsertsWith("42703");
 
-        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+        await Assert.ThrowsAsync<global::Microsoft.EntityFrameworkCore.DbUpdateException>(
             () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
     }
 

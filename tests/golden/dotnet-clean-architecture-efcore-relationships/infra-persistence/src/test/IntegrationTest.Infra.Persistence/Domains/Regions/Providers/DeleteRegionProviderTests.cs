@@ -57,7 +57,7 @@ public sealed class DeleteRegionProviderTests : IAsyncLifetime
         await repository.AddAsync(Other(), cancellationToken);
 
         await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken);
-        await Assert.ThrowsAsync<Io.Example.Diamond.Core.Commons.Exceptions.ConflictException>(
+        await Assert.ThrowsAsync<global::Io.Example.Diamond.Core.Commons.Exceptions.ConflictException>(
             () => repository.AddAsync(Stored(), cancellationToken));
 
         var page = await new GetRegionPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);

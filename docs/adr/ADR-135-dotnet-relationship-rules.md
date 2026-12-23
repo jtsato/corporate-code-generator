@@ -66,6 +66,7 @@ These names are rejected only in a model with relationships, for both persistenc
 
 - The list of EF Core types is derived from the restored packages (111 types) and not reproduced one by one: `DbContext`, `DbContextOptions`, `DbUpdateException`, `DeleteBehavior` and `ModelBuilder` were seen to fail in a build. `smoke:build:dotnet` fails when the packages and the list differ.
 - Of the segments, `PersistenceTransaction` and `PostgreSqlTestDatabase` were reproduced in a complete generated project. The others were found by building a generated project with the candidate names declared as namespaces. As a plural only the first three were seen to fail; the others are rejected there too, to keep one list, as `DOTNET017` already does.
+- [ADR-136](ADR-136-dotnet-compilable-names.md) adds, for an entity at one end of a relationship, the names of the types of the other end that the code of the relationship imports, and two gates that find a missing name.
 - Another name for the generated types was rejected: a user can write any name, and a fully qualified name in the templates would protect one type at a time.
 
 ## Consequences

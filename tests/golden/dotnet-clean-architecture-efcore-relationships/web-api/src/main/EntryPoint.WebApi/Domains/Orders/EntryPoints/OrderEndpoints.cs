@@ -83,7 +83,7 @@ public static class OrderEndpoints
 
     private static async Task<Created<OrderResponse>> CreateAsync(
         CreateOrderRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] ICreateOrderUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] ICreateOrderUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(OrderPresenter.ToCommand(request), cancellationToken);
@@ -93,7 +93,7 @@ public static class OrderEndpoints
 
     private static async Task<Ok<OrderResponse>> GetByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetOrderByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetOrderByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(OrderPresenter.ToQuery(id), cancellationToken);
@@ -103,7 +103,7 @@ public static class OrderEndpoints
 
     private static async Task<Ok<OrderTombstoneResponse>> GetDeletedByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedOrderByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedOrderByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var tombstone = await useCase.ExecuteAsync(OrderPresenter.ToDeletedByIdQuery(id), cancellationToken);
@@ -113,7 +113,7 @@ public static class OrderEndpoints
     private static async Task<Ok<OrderResponse>> UpdateAsync(
         string id,
         UpdateOrderRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IUpdateOrderUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IUpdateOrderUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(OrderPresenter.ToUpdateCommand(id, request), cancellationToken);
@@ -124,7 +124,7 @@ public static class OrderEndpoints
     private static async Task<Ok<OrderResponse>> PatchAsync(
         string id,
         PatchOrderRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IPatchOrderUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IPatchOrderUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(OrderPresenter.ToPatchCommand(id, request), cancellationToken);
@@ -134,7 +134,7 @@ public static class OrderEndpoints
 
     private static async Task<NoContent> DeleteAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IDeleteOrderUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IDeleteOrderUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(OrderPresenter.ToDeleteCommand(id), cancellationToken);
@@ -144,7 +144,7 @@ public static class OrderEndpoints
 
     private static async Task<NoContent> RestoreAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IRestoreOrderUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IRestoreOrderUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(OrderPresenter.ToRestoreCommand(id), cancellationToken);
@@ -156,7 +156,7 @@ public static class OrderEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(OrderPresenter.ToPageQuery(page, size, filter, sort), cancellationToken);
@@ -169,7 +169,7 @@ public static class OrderEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedOrderPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedOrderPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(OrderPresenter.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);
@@ -182,7 +182,7 @@ public static class OrderEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByBillingCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByBillingCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(OrderPresenter.ToPageByBillingCustomerQuery(id, page, size, filter, sort), cancellationToken);
@@ -196,7 +196,7 @@ public static class OrderEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByShippingCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByShippingCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(OrderPresenter.ToPageByShippingCustomerQuery(id, page, size, filter, sort), cancellationToken);
@@ -210,7 +210,7 @@ public static class OrderEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByRegionUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetOrderPageByRegionUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(OrderPresenter.ToPageByRegionQuery(id, page, size, filter, sort), cancellationToken);

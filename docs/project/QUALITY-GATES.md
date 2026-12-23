@@ -266,6 +266,33 @@ Milestone 8.26 ([ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.
 - `smoke:generated-project:dotnet` generates, builds and tests the example with `memory` (321 tests), starts it on an ephemeral loopback port and checks the relationship rules over HTTP: `404` for a missing customer in English and Portuguese, `400` for an absent one, create, the orders of a customer, `409` for the deletion of a customer with an active order, and `409` for the restore of an order whose customer is deleted. Every request ends after 10 s at most, and the test stops the server it started and removes the project, also when it fails;
 - `smoke:build:dotnet` derives the public types of `Microsoft.EntityFrameworkCore` from the restored packages and fails when `EfCoreTypeNames.ts` is out of date.
 
+Milestone 8.31 ([ADR-136](../adr/ADR-136-dotnet-compilable-names.md)) adds two gates for the names a model can choose, the first two below, and one case to an existing smoke. There is no new npm script and no new CI job:
+
+- `smoke:build:dotnet` builds one project per cell, plain and with relationships, with `memory` and `efcore`. Each project declares every identifier of its own source that the validator accepts as a segment of the root namespace and as a feature, 1,763 to 2,442 names per use. An accepted name that hides a type fails the build. Two builds run at a time, about 36 s in all;
+- `tests/integration/DotNetNames.integration.test.ts`, in `npm test`, requires every generated type and namespace that a file sees next to an entity to be rejected as the name of that entity, alone, as a child, as a parent, as a sibling and as a grandchild;
+- `smoke:generated-project:dotnet` builds the example under the root `core.system.microsoft` and passes its tests: 321 with `memory`, and 325 passed and 2 skipped with `efcore`.
+
+### Audit of framework names
+
+The gates above do not know which framework names an entity can conflict with. The integration test fails when a file imports a new framework namespace next to an entity. A package upgrade has no such signal, so audit the names after changing a version in the generated `Directory.Packages.props` or the SDK band:
+
+1. Generate the example with `efcore` into an empty directory and build it:
+
+   ```bash
+   node packages/cli/dist/index.js generate examples/customer-order-service/model.yaml --profile dotnet-clean-architecture --option persistence=efcore --output <directory>
+   dotnet build <directory>/customer-order-service.slnx
+   ```
+
+2. List the top-level namespaces of the packages, and again for `IntegrationTest.Infra.Persistence`:
+
+   ```bash
+   dotnet run scripts/dotnet/list-top-level-namespaces.cs -- <directory>/src/test/IntegrationTest.Bootstrap/bin/Debug/net10.0
+   ```
+
+   Each one, except the root of the example, must be in `ENTITY_SHADOWING_NAMESPACES` of `ReservedNames.ts`; one that is not is a candidate.
+3. Run the same command with a namespace as the second argument, for `System.Net.Http`, `Microsoft.Extensions.DependencyInjection` and any namespace the integration test reported. It lists the public types. One that the validator accepts as an entity name is a candidate. `npm run smoke:build:dotnet` checks the lists of Xunit, web API and EF Core types by itself.
+4. Write a model with one entity per candidate, generate it with both options and build. `CS0118` or `CS0104` confirms the conflict: add the name to `ENTITY_SHADOWING_NAMESPACES` or `ENTITY_AMBIGUOUS_FRAMEWORK_TYPES` and to its test.
+
 `smoke:postgresql:dotnet` is a `toolchain` smoke of milestone 8.28 ([ADR-120](../adr/ADR-120-dotnet-relational-persistence.md#postgresql-gate)). It generates `tests/fixtures/dotnet-postgresql/model.yaml` with `persistence=efcore`, copies `PostgreSqlTests.cs` of the same folder into the generated Bootstrap test project, builds it and runs those 4 tests against the server named by `CODEGEN_POSTGRES_CONNECTION` (an Npgsql connection string whose user may create databases). Each test starts the generated application on a database with a random name and drops it:
 
 - 8 concurrent creates of one unique value, all held at the unique index by an uncommitted row until every one has passed the check of the application: one `201`, seven `409`, and seven `23505` from the database;

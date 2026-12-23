@@ -8,7 +8,7 @@ using Io.Example.Diamond.Infra.Persistence.Domains.Orders.Models;
 
 namespace Io.Example.Diamond.Infra.Persistence.Domains.Orders.Repositories;
 
-public sealed class OrderRepository(Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
+public sealed class OrderRepository(global::Io.Example.Diamond.Infra.Persistence.Database.ApplicationDbContext context)
 {
     private readonly DbSet<OrderEntity> entities = context.Set<OrderEntity>();
 

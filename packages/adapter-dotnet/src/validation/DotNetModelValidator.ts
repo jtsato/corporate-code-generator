@@ -30,6 +30,7 @@ import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
 } from "./DotNetModelValidationError.js";
+import { nameCollisionIssues } from "./NameCollisionValidation.js";
 import { relationshipIssues } from "./RelationshipValidation.js";
 
 // Members invoked by generated EF Core code, plus the enclosing type and override.
@@ -237,6 +238,7 @@ export class DotNetModelValidator {
       this.validateProperties(names, issues);
     }
 
+    issues.push(...nameCollisionIssues(application, rootSegments));
     issues.push(...relationshipIssues(application, {
       rootSegments,
       importedNamespaceGroups: this.importedNamespaceGroups,
@@ -491,7 +493,7 @@ export class DotNetModelValidator {
         issues.push({
           code: "DOTNET019",
           message:
-            `Entity '${entityName}' generates the type '${generated.location}.${generated.name}', whose name is also the namespace segment '${generated.name}' of the root namespace '${rootSegments.join(".")}'; generated code that refers to '${generated.name}' by its simple name would resolve to the namespace.`,
+            `Entity '${entityName}' generates the type '${generated.location}.${generated.name}', whose name is also the namespace segment '${generated.name}' of the root namespace '${rootSegments.join(".")}'; generated code that refers to '${generated.name}' by its simple name would resolve to the namespace. Change 'application.namespace' or the entity name.`,
           path,
         });
       }

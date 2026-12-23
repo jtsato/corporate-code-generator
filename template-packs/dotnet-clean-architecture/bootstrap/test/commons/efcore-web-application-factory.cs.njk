@@ -9,7 +9,7 @@ using {{ efCoreDbContextNamespace }};
 
 namespace {{ testCommonsNamespace }};
 
-public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<{{ rootNamespace }}.Program>
+public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<global::{{ rootNamespace }}.Program>
 {
     private SqliteConnection? connection;
 

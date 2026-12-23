@@ -118,7 +118,7 @@ internal static class OrderPresenter
 
     public static GetOrderPageByCustomerQuery ToPageByCustomerQuery(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
-        var parent = Io.Github.Jtsato.Customerorderservice.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
+        var parent = global::Io.Github.Jtsato.Customerorderservice.EntryPoint.WebApi.Domains.Customers.Presenters.CustomerPresenter.ToQuery(id);
         var query = ToPageQuery(page, size, filter, sort);
 
         return new GetOrderPageByCustomerQuery

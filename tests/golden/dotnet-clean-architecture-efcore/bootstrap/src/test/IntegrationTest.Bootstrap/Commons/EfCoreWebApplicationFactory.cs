@@ -9,7 +9,7 @@ using Io.Github.Jtsato.Walletservice.Infra.Persistence.Database;
 
 namespace Io.Github.Jtsato.Walletservice.IntegrationTest.Bootstrap.Commons;
 
-public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<Io.Github.Jtsato.Walletservice.Bootstrap.Program>
+public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<global::Io.Github.Jtsato.Walletservice.Bootstrap.Program>
 {
     private SqliteConnection? connection;
 

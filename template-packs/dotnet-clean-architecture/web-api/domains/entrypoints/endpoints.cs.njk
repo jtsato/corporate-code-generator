@@ -75,7 +75,7 @@ public static class {{ names.endpoints }}
 
     private static async Task<Created<{{ names.response }}>> CreateAsync(
         {{ names.createRequest }} request,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.createUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.createUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync({{ names.presenter }}.ToCommand(request), cancellationToken);
@@ -85,7 +85,7 @@ public static class {{ names.endpoints }}
 
     private static async Task<Ok<{{ names.response }}>> GetByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.getByIdUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.getByIdUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync({{ names.presenter }}.ToQuery(id), cancellationToken);
@@ -95,7 +95,7 @@ public static class {{ names.endpoints }}
 
     private static async Task<Ok<{{ names.tombstoneResponse }}>> GetDeletedByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.getDeletedByIdUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.getDeletedByIdUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var tombstone = await useCase.ExecuteAsync({{ names.presenter }}.ToDeletedByIdQuery(id), cancellationToken);
@@ -105,7 +105,7 @@ public static class {{ names.endpoints }}
     private static async Task<Ok<{{ names.response }}>> UpdateAsync(
         string id,
         {{ names.updateRequest }} request,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.updateUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.updateUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync({{ names.presenter }}.ToUpdateCommand(id, request), cancellationToken);
@@ -116,7 +116,7 @@ public static class {{ names.endpoints }}
     private static async Task<Ok<{{ names.response }}>> PatchAsync(
         string id,
         {{ names.patchRequest }} request,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.patchUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.patchUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync({{ names.presenter }}.ToPatchCommand(id, request), cancellationToken);
@@ -126,7 +126,7 @@ public static class {{ names.endpoints }}
 
     private static async Task<NoContent> DeleteAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.deleteUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.deleteUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync({{ names.presenter }}.ToDeleteCommand(id), cancellationToken);
@@ -136,7 +136,7 @@ public static class {{ names.endpoints }}
 
     private static async Task<NoContent> RestoreAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.restoreUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.restoreUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync({{ names.presenter }}.ToRestoreCommand(id), cancellationToken);
@@ -148,7 +148,7 @@ public static class {{ names.endpoints }}
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.getPageUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.getPageUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync({{ names.presenter }}.ToPageQuery(page, size, filter, sort), cancellationToken);
@@ -161,7 +161,7 @@ public static class {{ names.endpoints }}
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ names.getDeletedPageUseCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ names.getDeletedPageUseCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync({{ names.presenter }}.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);
@@ -175,7 +175,7 @@ public static class {{ names.endpoints }}
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] {{ subResource.names.useCaseInterface }} useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] {{ subResource.names.useCaseInterface }} useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync({{ names.presenter }}.{{ subResource.presenterMethod }}(id, page, size, filter, sort), cancellationToken);

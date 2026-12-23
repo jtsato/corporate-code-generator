@@ -68,7 +68,7 @@ public static class CustomerEndpoints
 
     private static async Task<Created<CustomerResponse>> CreateAsync(
         CreateCustomerRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] ICreateCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] ICreateCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(CustomerPresenter.ToCommand(request), cancellationToken);
@@ -78,7 +78,7 @@ public static class CustomerEndpoints
 
     private static async Task<Ok<CustomerResponse>> GetByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetCustomerByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetCustomerByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(CustomerPresenter.ToQuery(id), cancellationToken);
@@ -88,7 +88,7 @@ public static class CustomerEndpoints
 
     private static async Task<Ok<CustomerTombstoneResponse>> GetDeletedByIdAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedCustomerByIdUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedCustomerByIdUseCase useCase,
         CancellationToken cancellationToken)
     {
         var tombstone = await useCase.ExecuteAsync(CustomerPresenter.ToDeletedByIdQuery(id), cancellationToken);
@@ -98,7 +98,7 @@ public static class CustomerEndpoints
     private static async Task<Ok<CustomerResponse>> UpdateAsync(
         string id,
         UpdateCustomerRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IUpdateCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IUpdateCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(CustomerPresenter.ToUpdateCommand(id, request), cancellationToken);
@@ -109,7 +109,7 @@ public static class CustomerEndpoints
     private static async Task<Ok<CustomerResponse>> PatchAsync(
         string id,
         PatchCustomerRequest request,
-        [Microsoft.AspNetCore.Mvc.FromServices] IPatchCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IPatchCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         var model = await useCase.ExecuteAsync(CustomerPresenter.ToPatchCommand(id, request), cancellationToken);
@@ -119,7 +119,7 @@ public static class CustomerEndpoints
 
     private static async Task<NoContent> DeleteAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IDeleteCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IDeleteCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(CustomerPresenter.ToDeleteCommand(id), cancellationToken);
@@ -129,7 +129,7 @@ public static class CustomerEndpoints
 
     private static async Task<NoContent> RestoreAsync(
         string id,
-        [Microsoft.AspNetCore.Mvc.FromServices] IRestoreCustomerUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IRestoreCustomerUseCase useCase,
         CancellationToken cancellationToken)
     {
         await useCase.ExecuteAsync(CustomerPresenter.ToRestoreCommand(id), cancellationToken);
@@ -141,7 +141,7 @@ public static class CustomerEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetCustomerPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetCustomerPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(CustomerPresenter.ToPageQuery(page, size, filter, sort), cancellationToken);
@@ -154,7 +154,7 @@ public static class CustomerEndpoints
         string? size,
         string[]? filter,
         string[]? sort,
-        [Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedCustomerPageUseCase useCase,
+        [global::Microsoft.AspNetCore.Mvc.FromServices] IGetDeletedCustomerPageUseCase useCase,
         CancellationToken cancellationToken)
     {
         var result = await useCase.ExecuteAsync(CustomerPresenter.ToDeletedPageQuery(page, size, filter, sort), cancellationToken);

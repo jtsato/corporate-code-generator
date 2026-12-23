@@ -428,7 +428,7 @@ describe("DotNetModelValidator", () => {
     expect(issuesOf(application([entity("Wallet")], { namespace: "io.walletEntity" }))).toEqual([{
       code: "DOTNET019",
       message:
-        "Entity 'Wallet' generates the type 'Infra.Persistence.Domains.Wallets.Models.WalletEntity', whose name is also the namespace segment 'WalletEntity' of the root namespace 'Io.WalletEntity'; generated code that refers to 'WalletEntity' by its simple name would resolve to the namespace.",
+        "Entity 'Wallet' generates the type 'Infra.Persistence.Domains.Wallets.Models.WalletEntity', whose name is also the namespace segment 'WalletEntity' of the root namespace 'Io.WalletEntity'; generated code that refers to 'WalletEntity' by its simple name would resolve to the namespace. Change 'application.namespace' or the entity name.",
       path: "entities[0].name",
     }]);
   });
@@ -437,7 +437,7 @@ describe("DotNetModelValidator", () => {
     expect(issuesOf(application([entity("Wallet")], { namespace: "io.createWalletCommand" }))).toEqual([{
       code: "DOTNET019",
       message:
-        "Entity 'Wallet' generates the type 'Core.Domains.Wallets.Commands.CreateWalletCommand', whose name is also the namespace segment 'CreateWalletCommand' of the root namespace 'Io.CreateWalletCommand'; generated code that refers to 'CreateWalletCommand' by its simple name would resolve to the namespace.",
+        "Entity 'Wallet' generates the type 'Core.Domains.Wallets.Commands.CreateWalletCommand', whose name is also the namespace segment 'CreateWalletCommand' of the root namespace 'Io.CreateWalletCommand'; generated code that refers to 'CreateWalletCommand' by its simple name would resolve to the namespace. Change 'application.namespace' or the entity name.",
       path: "entities[0].name",
     }]);
   });
@@ -568,7 +568,7 @@ describe("DotNetModelValidator", () => {
     expect(issuesOf(application([entity("Wallet")], { namespace: "io.WalletEndpoints" }))).toEqual([{
       code: "DOTNET019",
       message:
-        "Entity 'Wallet' generates the type 'EntryPoint.WebApi.Domains.Wallets.EntryPoints.WalletEndpoints', whose name is also the namespace segment 'WalletEndpoints' of the root namespace 'Io.WalletEndpoints'; generated code that refers to 'WalletEndpoints' by its simple name would resolve to the namespace.",
+        "Entity 'Wallet' generates the type 'EntryPoint.WebApi.Domains.Wallets.EntryPoints.WalletEndpoints', whose name is also the namespace segment 'WalletEndpoints' of the root namespace 'Io.WalletEndpoints'; generated code that refers to 'WalletEndpoints' by its simple name would resolve to the namespace. Change 'application.namespace' or the entity name.",
       path: "entities[0].name",
     }]);
     expect(issuesOf(application([entity("Wallet")], { namespace: "io.createWalletRequest" })).map((issue) => issue.code))

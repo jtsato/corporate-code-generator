@@ -114,7 +114,7 @@ public sealed class CreateWalletProviderTests : IAsyncLifetime
         var provider = new CreateWalletProvider(Repository());
         database.FailInsertsWith("42703");
 
-        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+        await Assert.ThrowsAsync<global::Microsoft.EntityFrameworkCore.DbUpdateException>(
             () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
     }
 

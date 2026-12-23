@@ -703,7 +703,7 @@ O schema do modelo exige apenas `minLength: 1`; a gramática é decidida pelo ad
   `[A-Za-z][A-Za-z0-9]*([._-][A-Za-z0-9]+)*`, até 64 caracteres.
 - NestJS (`nestjs-clean-architecture`): `name` casa `[a-z][a-z0-9]*([_-][a-z0-9]+)*`, até 63 caracteres; `namespace` não é lido.
 - Java e NestJS rejeitam `name` igual a `true`, `false`, `yes`, `no`, `on`, `off`, `null`, `y` ou `n` (YAML 1.1).
-- .NET: `DOTNET001` a `DOTNET023` (ADR-102 e seguintes). Alguns nomes só são rejeitados em um modelo com relacionamentos (ADR-135).
+- .NET: `DOTNET001` a `DOTNET023` (ADR-102 e seguintes). Alguns nomes só são rejeitados em um modelo com relacionamentos (ADR-135), e os que só falham com `efcore` são rejeitados nas duas opções de persistência (ADR-136).
 
 Os caminhos que o gerador escreve devem ser portáteis (ADR-112): sem caracteres de controle, sem `< > : " | ? *`, sem segmentos
 vazios, sem segmento terminado em `.` ou espaço e sem nomes de dispositivo do Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`,

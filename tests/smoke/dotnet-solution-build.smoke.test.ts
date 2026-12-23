@@ -28,6 +28,15 @@ import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/nam
 import { WEB_API_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/WebApiTypeNames.js";
 import { DOTNET_WEB_SDK_IMPLICIT_USINGS } from "../../packages/adapter-dotnet/src/platform/DotNetPlatform.js";
 import {
+  acceptsNames,
+  generateNames,
+  IDENTIFIER,
+  segmentCandidates,
+  type DotNetPersistence,
+  type NamedEntity,
+  type NameModel,
+} from "../support/DotNetNames.js";
+import {
   codedDiagnostics,
   detectDotNet,
   dotnetSmokeRequired,
@@ -506,6 +515,88 @@ async function globalUsings(objDirectory: string): Promise<readonly string[]> {
   return [...source.matchAll(/^global using ([\w.]+);$/gm)].map((match) => match[1] as string).sort();
 }
 
+/** Every primitive type in the shapes that change what the generated code refers to. */
+const NAME_ATTRIBUTES: NamedEntity["attributes"] = [
+  IDENTIFIER,
+  { name: "label", type: "string", required: true, unique: true },
+  { name: "amount", type: "decimal", required: true },
+  { name: "count", type: "int32" },
+  { name: "big", type: "int64" },
+  { name: "active", type: "boolean" },
+  { name: "day", type: "date" },
+  { name: "moment", type: "datetime" },
+];
+
+const NAME_ROOT = "io.probe";
+
+/** Three entities; `related` adds two levels of relationships and an audited entity. */
+function nameModel(related: boolean): NameModel {
+  return {
+    namespace: NAME_ROOT,
+    entities: [
+      { name: "Area", attributes: NAME_ATTRIBUTES },
+      { name: "Client", audited: related, attributes: NAME_ATTRIBUTES, parents: related ? ["Area"] : [] },
+      { name: "Sale", attributes: [{ ...IDENTIFIER, type: "string" }, { name: "amount", type: "decimal", required: true }], parents: related ? ["Client", "Area"] : [] },
+    ],
+  };
+}
+
+/** The projects whose code lives in a feature namespace, by the namespace of the project. */
+const FEATURE_PROJECTS = [
+  "Core", "Infra.Persistence", "EntryPoint.WebApi",
+  "UnitTest.Core", "IntegrationTest.EntryPoint.WebApi", "IntegrationTest.Infra.Persistence",
+];
+
+/**
+ * Builds one generated project in which every name the validator accepts exists as a
+ * segment of the root namespace and as a feature. A name that takes a reference of
+ * the generated code away fails the build, so no list of names has to be kept
+ * (ADR-136). Returns the errors, or undefined when the feed is unreachable.
+ */
+async function buildWithEveryAcceptedName(related: boolean, persistence: DotNetPersistence): Promise<readonly string[] | undefined> {
+  const model = nameModel(related);
+  const files = await generateNames(model, persistence);
+  const candidates = segmentCandidates(files);
+  const roots = candidates.filter((name) => acceptsNames({ ...model, namespace: `${NAME_ROOT}.${name}` }));
+  const features = candidates.filter((plural) =>
+    acceptsNames({ ...model, entities: [...model.entities, { name: "Extra", plural, attributes: [IDENTIFIER] }] }));
+  // Both lists hold most of the source, and a name known to conflict is not in them.
+  expect(roots.length).toBeGreaterThan(1500);
+  expect(features.length).toBeGreaterThan(1500);
+  expect(roots).toEqual(expect.arrayContaining(["System", "Microsoft", "Io", "Core"]));
+  expect(roots).not.toContain("Expression");
+  expect(features).not.toContain("CreateAreaCommand");
+
+  return withTemporaryRoot(async (outputRoot) => {
+    for (const [path, content] of files) {
+      await mkdir(dirname(join(outputRoot, path)), { recursive: true });
+      await writeFile(join(outputRoot, path), content);
+    }
+
+    for (const project of [...files.keys()].filter((path) => path.endsWith(".csproj"))) {
+      const owner = FEATURE_PROJECTS.find((name) => project.endsWith(`/${name}/${name}.csproj`));
+      const namespaces = [
+        ...roots.map((name) => `Io.Probe.${name}`),
+        ...(owner === undefined ? [] : features.map((name) => `Io.Probe.${owner}.Domains.${name}`)),
+      ];
+      await writeFile(
+        join(outputRoot, dirname(project), "AcceptedNames.cs"),
+        namespaces.map((namespace) => `namespace ${namespace} { internal static class AcceptedName { } }\n`).join(""),
+      );
+    }
+
+    // Only the compiler errors matter here: the declared names would break naming rules on purpose.
+    const built = await runDotNet(outputRoot, [
+      "build", "names.slnx", "--disable-build-servers", "-nologo", "-m:3", "-p:RunAnalyzers=false", "-p:TreatWarningsAsErrors=false",
+    ], dotnetSmokeTimeoutMs, { UseSharedCompilation: "false" });
+    if (isFeedUnavailable(built)) return undefined;
+    const errors = [...new Set(outputOf(built).split(/\r?\n/).filter((line) => /: error /.test(line)).map((line) => line.trim()))];
+    expect(built.code === 0, outputOf(built)).toBe(errors.length === 0);
+
+    return errors;
+  });
+}
+
 describe("dotnet solution build smoke test", () => {
   it("restores, builds and tests every selection that includes build", async ({ skip }) => {
     await expect(access(cliEntryPoint)).resolves.toBeUndefined();
@@ -665,6 +756,43 @@ describe("dotnet solution build smoke test", () => {
       await runTests(generated, "primitives", PRIMITIVES_TEST_COUNT, primitivesSolution);
     });
   }, dotnetSmokeTimeoutMs * 5);
+
+  it("compiles with every name the validator accepts as a root segment and as a feature", async ({ skip }) => {
+    const sdkRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-names-"));
+    try {
+      if (await resolveSdk(sdkRoot) === undefined) {
+        skip(unavailableMessage("the SDK is unavailable", false));
+
+        return;
+      }
+    } finally {
+      await rm(sdkRoot, { recursive: true, force: true });
+    }
+
+    const cells = [[false, "memory"], [false, "efcore"], [true, "memory"], [true, "efcore"]] as const;
+    const results = new Map<string, readonly string[] | undefined>();
+    const pending = [...cells];
+    const work = async (): Promise<void> => {
+      for (let cell = pending.shift(); cell !== undefined; cell = pending.shift()) {
+        const [related, persistence] = cell;
+        results.set(`${related ? "related" : "plain"} ${persistence}`, await buildWithEveryAcceptedName(related, persistence));
+      }
+    };
+    // Two builds at a time: more compete for the same processors.
+    await Promise.all([work(), work()]);
+
+    if ([...results.values()].includes(undefined)) {
+      const message = unavailableMessage("the NuGet feed could not be reached", dotnetSmokeRequired());
+      if (dotnetSmokeRequired()) throw new Error(message);
+      skip(message);
+
+      return;
+    }
+
+    expect(Object.fromEntries(results)).toEqual({
+      "plain memory": [], "plain efcore": [], "related memory": [], "related efcore": [],
+    });
+  }, dotnetSmokeTimeoutMs * 4);
 
   it("fails the build on a nullable warning, so the setting is not vacuous", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {

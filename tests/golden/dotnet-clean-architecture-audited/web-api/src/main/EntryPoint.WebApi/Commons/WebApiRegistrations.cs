@@ -13,7 +13,7 @@ public static class WebApiRegistrations
 {
     public static IServiceCollection AddWebApi(
         this IServiceCollection services,
-        Microsoft.Extensions.Configuration.IConfiguration configuration)
+        global::Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -51,7 +51,7 @@ public static class WebApiRegistrations
 
     public static IApplicationBuilder UseWebApi(
         this IApplicationBuilder application,
-        Microsoft.Extensions.Configuration.IConfiguration configuration)
+        global::Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -66,7 +66,7 @@ public static class WebApiRegistrations
     }
 
     private static string[] ReadAllowedOrigins(
-        Microsoft.Extensions.Configuration.IConfiguration configuration)
+        global::Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         var origins = new List<string>();
         var hasWildcard = false;

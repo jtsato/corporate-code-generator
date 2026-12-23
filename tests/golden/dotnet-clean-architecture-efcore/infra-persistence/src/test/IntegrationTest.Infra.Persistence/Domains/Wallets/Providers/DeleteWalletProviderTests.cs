@@ -54,7 +54,7 @@ public sealed class DeleteWalletProviderTests : IAsyncLifetime
         await repository.AddAsync(Other(), cancellationToken);
 
         await provider.ExecuteAsync(new Guid("00000000-0000-4000-8000-000000000001"), cancellationToken);
-        await Assert.ThrowsAsync<Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions.ConflictException>(
+        await Assert.ThrowsAsync<global::Io.Github.Jtsato.Walletservice.Core.Commons.Exceptions.ConflictException>(
             () => repository.AddAsync(Stored(), cancellationToken));
 
         var page = await new GetWalletPageProvider(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);

@@ -93,7 +93,7 @@ public sealed class CreateOrderProviderTests : IAsyncLifetime
         var provider = new CreateOrderProvider(Repository(), database.Services.GetRequiredService<CustomerRepository>(), database.Services.GetRequiredService<RegionRepository>(), database.Services.GetRequiredService<PersistenceTransaction>());
         database.FailInsertsWith("42703");
 
-        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
+        await Assert.ThrowsAsync<global::Microsoft.EntityFrameworkCore.DbUpdateException>(
             () => provider.ExecuteAsync(Sample(), TestContext.Current.CancellationToken));
     }
 

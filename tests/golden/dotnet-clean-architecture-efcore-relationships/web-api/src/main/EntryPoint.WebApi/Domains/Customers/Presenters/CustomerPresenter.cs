@@ -113,7 +113,7 @@ internal static class CustomerPresenter
 
     public static GetCustomerPageByRegionQuery ToPageByRegionQuery(string id, string? page, string? size, IReadOnlyList<string>? filter, IReadOnlyList<string>? sort)
     {
-        var parent = Io.Example.Diamond.EntryPoint.WebApi.Domains.Regions.Presenters.RegionPresenter.ToQuery(id);
+        var parent = global::Io.Example.Diamond.EntryPoint.WebApi.Domains.Regions.Presenters.RegionPresenter.ToQuery(id);
         var query = ToPageQuery(page, size, filter, sort);
 
         return new GetCustomerPageByRegionQuery

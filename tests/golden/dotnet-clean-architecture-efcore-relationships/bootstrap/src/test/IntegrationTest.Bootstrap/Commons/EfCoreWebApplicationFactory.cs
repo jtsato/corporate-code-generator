@@ -9,7 +9,7 @@ using Io.Example.Diamond.Infra.Persistence.Database;
 
 namespace Io.Example.Diamond.IntegrationTest.Bootstrap.Commons;
 
-public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<Io.Example.Diamond.Bootstrap.Program>
+public sealed class EfCoreWebApplicationFactory : WebApplicationFactory<global::Io.Example.Diamond.Bootstrap.Program>
 {
     private SqliteConnection? connection;
 
