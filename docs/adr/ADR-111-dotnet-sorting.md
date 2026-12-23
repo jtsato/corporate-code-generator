@@ -6,7 +6,8 @@ Accepted — Milestone 8.11. Closes gap X5 of the [.NET Parity Gap Plan](../proj
 [ADR-107](ADR-107-dotnet-pagination-and-filtering.md) (the page contract and the insertion-order tiebreak, D3 and D11),
 cites [ADR-109](ADR-109-dotnet-localization.md) (the message catalog) and
 [ADR-106](ADR-106-dotnet-bootstrap-wiring-and-generated-project-gate.md) D11 (the curated framework type-name lists).
-Release 3 stays open (see D11).
+Release 3 stays open (see D11). Milestone 8.27 corrects D1 and D2 for `efcore`, whose default order and tiebreak are the
+identifier.
 
 ## Context
 
@@ -30,7 +31,8 @@ out of scope.
   must split at `:` into exactly two non-empty segments.
 * Every attribute of the entity, including the identifier, is sortable. `rules/SortRules.ts` owns `isSortable(type)` as an
   exhaustive switch over the primitive types (all eight are comparable), so a new primitive type must decide.
-* No `sort` means insertion order. A duplicated field is accepted (the first key decides). There is no limit on the number
+* No `sort` means the default order of the persistence option: `memory` lists by insertion and `efcore` by identifier,
+  ascending ([ADR-107](ADR-107-dotnet-pagination-and-filtering.md), deviation 8). A duplicated field is accepted (the first key decides). There is no limit on the number
   of `sort` values, as for `filter`.
 * The handler adds `string[]? sort`, bound by convention like `filter` (no new namespace). OpenAPI shows an array of
   strings, exactly as for `filter`.
@@ -57,8 +59,10 @@ out of scope.
   numerically (`1.50` equals `1.5`), dates by day, date times by instant, uuids by their canonical text order (the
   `Guid.CompareTo` order).
 * Values of different types, or that are not comparable, throw `InvalidOperationException`; a REST request cannot reach it.
-* The tiebreak is the insertion sequence of ADR-107 D3, ascending in both directions: the matches are already in that
-  order and `Enumerable.Order` is stable (native probe), so descending does not reverse equal keys.
+* With `memory` the tiebreak is the insertion sequence of ADR-107 D3, ascending in both directions: the matches are
+  already in that order and `Enumerable.Order` is stable (native probe), so descending does not reverse equal keys. With
+  `efcore` the tiebreak is the identifier, also ascending in both directions, as the last key of the `ORDER BY`
+  ([ADR-120](ADR-120-dotnet-relational-persistence.md#page-order)).
 * Sorting runs after the filter and before the slice, so `totalItems` and `totalPages` do not change.
 
 ### D3 — Core

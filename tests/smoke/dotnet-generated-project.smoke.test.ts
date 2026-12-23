@@ -74,7 +74,7 @@ const relationshipModelPath = "tests/fixtures/dotnet-relationships-rich-model.ya
 const relationshipSolutionFile = "rich-service.slnx";
 
 /** The whole relationship profile per persistence option, measured on a fresh generation. */
-const RELATIONSHIP_TEST_COUNTS = [["memory", 617], ["efcore", 558]] as const;
+const RELATIONSHIP_TEST_COUNTS = [["memory", 617], ["efcore", 570]] as const;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;

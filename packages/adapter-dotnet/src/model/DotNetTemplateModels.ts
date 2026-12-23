@@ -488,7 +488,7 @@ export interface DotNetPageTemplateModel {
   readonly sortFieldNamesLiteral: string;
   /** One test per sortable attribute: a sort on it is passed to the gateway ascending. */
   readonly attributeSortTests: readonly { readonly methodName: string; readonly field: string }[];
-  /** One test when an entity has a sortable value besides the identifier: equal values keep the insertion order. At most one. */
+  /** One test when an entity has a sortable value besides the identifier: equal values keep the order of a page. At most one. */
   readonly tieSortTests: readonly DotNetTieSortTestTemplateModel[];
   /** One test when an entity has an optional value: an absent value sorts last in both directions. At most one. */
   readonly nullSortTests: readonly DotNetNullSortTestTemplateModel[];

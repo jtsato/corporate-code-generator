@@ -32,6 +32,10 @@ public sealed class EfCoreTestDatabase : IAsyncDisposable
         await Context.Database.EnsureCreatedAsync();
     }
 
+    /// <summary>Makes a page that relies on the physical order of the rows visible to a test.</summary>
+    public async Task ReverseUnorderedReadsAsync(CancellationToken cancellationToken) =>
+        await Context.Database.ExecuteSqlRawAsync("PRAGMA reverse_unordered_selects = ON", cancellationToken);
+
     public async ValueTask DisposeAsync()
     {
         scope.Dispose();

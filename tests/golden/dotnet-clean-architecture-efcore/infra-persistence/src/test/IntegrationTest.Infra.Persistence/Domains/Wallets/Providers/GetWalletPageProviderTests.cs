@@ -20,13 +20,13 @@ public sealed class GetWalletPageProviderTests : IAsyncLifetime
 
     private WalletRepository Repository() => database.Services.GetRequiredService<WalletRepository>();
     [Fact]
-    public async Task ReturnsThePageInInsertionOrder()
+    public async Task ReturnsThePageInTheOrderOfTheIdentifiers()
     {
         var provider = await ProviderWithBothSamplesAsync();
 
         var result = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, TestContext.Current.CancellationToken);
 
-        Assert.Equal([Second(), First()], result.Items);
+        Assert.Equal([First(), Second()], result.Items);
         Assert.Equal(0, result.Page);
         Assert.Equal(20, result.Size);
         Assert.Equal(2L, result.TotalItems);
@@ -39,7 +39,7 @@ public sealed class GetWalletPageProviderTests : IAsyncLifetime
 
         var result = await provider.ExecuteAsync(new PageRequest(1, 1), FilterExpression.Empty, TestContext.Current.CancellationToken);
 
-        Assert.Equal([First()], result.Items);
+        Assert.Equal([Second()], result.Items);
         Assert.Equal(2L, result.TotalItems);
         Assert.Equal(2L, result.TotalPages);
     }
@@ -140,6 +140,32 @@ public sealed class GetWalletPageProviderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeepsTheOrderWhateverTheDatabaseReadsFirst()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var before = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        // SQLite then returns the rows of a query without an order the other way round.
+        await database.ReverseUnorderedReadsAsync(cancellationToken);
+        var after = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal(before.Items, after.Items);
+    }
+
+    [Fact]
+    public async Task ReturnsAnEmptyPageWhoseOffsetExceedsAnInt32()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+
+        // The offset is 2^32, which a cast to an Int32 would turn into the first page.
+        var result = await provider.ExecuteAsync(new PageRequest(67108864, 64), FilterExpression.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(2L, result.TotalItems);
+    }
+
+    [Fact]
     public async Task ThrowsWhenCanceled()
     {
         var provider = new GetWalletPageProvider(Repository());
@@ -153,7 +179,7 @@ public sealed class GetWalletPageProviderTests : IAsyncLifetime
         var repository = Repository();
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        // The second sample goes in first: the page follows insertion order, not the order of the identifiers.
+        // The second sample goes in first: the page follows the order of the identifiers, not insertion order.
         await repository.AddAsync(new WalletEntity
         {
             Id = new Guid("00000000-0000-4000-8000-000000000002"),

@@ -20,13 +20,13 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 
     private {{ names.repository }} Repository() => database.Services.GetRequiredService<{{ names.repository }}>();
 {% endif %}    [Fact]
-    public async Task ReturnsThePageInInsertionOrder()
+    public async Task {{ pageOrder.unsortedTest }}()
     {
         var provider = await ProviderWithBothSamplesAsync();
 
         var result = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, TestContext.Current.CancellationToken);
 
-        Assert.Equal([Second(), First()], result.Items);
+        Assert.Equal([{{ pageOrder.items | join(", ") }}], result.Items);
         Assert.Equal(0, result.Page);
         Assert.Equal(20, result.Size);
         Assert.Equal(2L, result.TotalItems);
@@ -39,7 +39,7 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
 
         var result = await provider.ExecuteAsync(new PageRequest(1, 1), FilterExpression.Empty, TestContext.Current.CancellationToken);
 
-        Assert.Equal([First()], result.Items);
+        Assert.Equal([{{ pageOrder.items[1] }}], result.Items);
         Assert.Equal(2L, result.TotalItems);
         Assert.Equal(2L, result.TotalPages);
     }
@@ -140,12 +140,12 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
     }
 {% for test in page.tieSortTests %}
     [Fact]
-    public async Task KeepsTheInsertionOrderOfEqualValuesInBothDirections()
+    public async Task {{ pageOrder.tiedTest }}()
     {
         var repository = {{ repositoryFactory }};
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        // The tied entity goes in first: equal sort values keep the insertion order, descending included.
+        // The tied entity goes in first: equal sort values {{ pageOrder.tiedComment }}, descending included.
         await repository.AddAsync(new {{ names.persistenceEntity }}
         {
 {%- for initializer in test.tiedInitializers %}
@@ -169,8 +169,11 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
         var ascending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Ascending)]), FilterExpression.Empty, cancellationToken);
         var descending = await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken);
 
-        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], ascending.Items.Select(item => item.{{ identifier.name }}));
-        Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], descending.Items.Select(item => item.{{ identifier.name }}));
+        Assert.Equal([{{ pageOrder.items[0] }}.{{ identifier.name }}, {{ pageOrder.items[1] }}.{{ identifier.name }}], ascending.Items.Select(item => item.{{ identifier.name }}));
+        Assert.Equal([{{ pageOrder.items[0] }}.{{ identifier.name }}, {{ pageOrder.items[1] }}.{{ identifier.name }}], descending.Items.Select(item => item.{{ identifier.name }}));
+{%- for index in pageOrder.tiedPages %}
+        Assert.Equal([descending.Items[{{ index }}]], (await provider.ExecuteAsync(new PageRequest({{ index }}, 1, [new SortOrder("{{ test.field }}", SortDirection.Descending)]), FilterExpression.Empty, cancellationToken)).Items);
+{%- endfor %}
     }
 {% endfor %}
 {%- for test in page.nullSortTests %}
@@ -208,6 +211,75 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
         Assert.Equal([Second().{{ identifier.name }}, First().{{ identifier.name }}], descending.Items.Select(item => item.{{ identifier.name }}));
     }
 {% endfor %}
+{%- for test in pageOrder.databaseTests %}
+    [Fact]
+    public async Task KeepsTheOrderWhateverTheDatabaseReadsFirst()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var before = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        // SQLite then returns the rows of a query without an order the other way round.
+        await database.ReverseUnorderedReadsAsync(cancellationToken);
+        var after = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal(before.Items, after.Items);
+    }
+
+    [Fact]
+    public async Task ReturnsAnEmptyPageWhoseOffsetExceedsAnInt32()
+    {
+        var provider = await ProviderWithBothSamplesAsync();
+
+        // The offset is 2^32, which a cast to an Int32 would turn into the first page.
+        var result = await provider.ExecuteAsync(new PageRequest({{ test.overflowPage }}, {{ test.overflowSize }}), FilterExpression.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(2L, result.TotalItems);
+    }
+{% endfor %}
+{%- for test in instantTests %}
+    [Fact]
+    public async Task {{ test.methodName }}()
+    {
+        var repository = {{ repositoryFactory }};
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var earlier = {{ test.earlier }};
+        var later = {{ test.later }};
+
+        // The clock of the earlier instant shows the later time, so an order by text or by local time is wrong.
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in test.earlierInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in test.laterInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        var provider = new {{ names.getPageProvider }}(repository);
+
+        async Task<IReadOnlyList<DateTimeOffset?>> PageAsync(SortDirection direction, params FilterCondition[] conditions) =>
+            [.. (await provider.ExecuteAsync(new PageRequest(0, 20, [new SortOrder("{{ test.field }}", direction)]), new FilterExpression(conditions), cancellationToken)).Items.Select(item => (DateTimeOffset?)item.{{ test.property }})];
+
+        var ascending = await PageAsync(SortDirection.Ascending);
+        Assert.Equal([earlier, later], ascending);
+        Assert.All(ascending, value => Assert.Equal(TimeSpan.Zero, value?.Offset));
+        Assert.Equal([later, earlier], await PageAsync(SortDirection.Descending));
+        Assert.Equal([later], await PageAsync(SortDirection.Ascending, new FilterCondition("{{ test.field }}", FilterOperator.GreaterThan, [earlier])));
+        Assert.Equal([earlier], await PageAsync(SortDirection.Ascending, new FilterCondition("{{ test.field }}", FilterOperator.LessThan, [later])));
+        Assert.Equal([earlier], await PageAsync(SortDirection.Ascending, new FilterCondition("{{ test.field }}", FilterOperator.Equal, [earlier.ToUniversalTime()])));
+    }
+{% endfor %}
     [Fact]
     public async Task ThrowsWhenCanceled()
     {
@@ -222,7 +294,7 @@ public sealed class {{ names.getPageProviderTests }}{% if repositoryTestMode == 
         var repository = {{ repositoryFactory }};
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        // The second sample goes in first: the page follows insertion order, not the order of the identifiers.
+        // The second sample goes in first: the page follows {{ pageOrder.unsortedComment }}.
         await repository.AddAsync(new {{ names.persistenceEntity }}
         {
 {%- for initializer in page.secondSampleInitializers %}

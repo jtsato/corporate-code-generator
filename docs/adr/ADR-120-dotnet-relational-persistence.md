@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted - Milestone 8.17.
+Accepted - Milestone 8.17. Milestone 8.27 adds the page order, the storage of
+dates and times in UTC and the limits of the SQLite tests.
 
 ## Context
 
@@ -83,6 +84,44 @@ The semantic model remains unchanged. Any SQLite/PostgreSQL differences are
 handled by an explicit generated allowlist and tests. No provider-specific
 behavior is hidden in Core or templates.
 
+### Page order
+
+Every paged query of the repository, active, deleted or restricted to one
+parent, ends its `ORDER BY` with the identifier, ascending, whatever the
+direction of the requested `sort`. Without a `sort` the identifier is the only
+key. `memory` lists by insertion instead, so the two options return different
+default orders, and an `efcore` client that needs creation order must sort by an
+attribute that records it.
+
+Before milestone 8.27 the query had no `ORDER BY` without a `sort`, and no
+tiebreaker with one. On SQLite an ordinary update between two page requests
+repeated one record and dropped another.
+
+An insertion sequence column was rejected: it changes the schema of every table,
+and this project generates no migrations, so an application regenerated without
+the manual `ALTER TABLE` would fail on every read and write. The identifier needs
+no schema change; the generated PostgreSQL DDL is identical before and after.
+
+A page whose offset is at or beyond the total is answered empty without a query,
+as `memory` does. The offset is a 64-bit number and `Skip` takes 32 bits, so a
+very high page used to wrap around and return records of another page.
+
+### Dates and times
+
+One value converter in the `DbContext`, applied by convention to every
+`DateTimeOffset` property, stores the instant as a UTC `DateTime`:
+
+* Npgsql refuses to write a `DateTimeOffset` whose offset is not zero. The Web
+  API accepts one, and the repository reported the refusal as a `409` for a value
+  that was not duplicated;
+* the SQLite provider cannot order or compare a `DateTimeOffset`, and compares two
+  spellings of one instant as different.
+
+The PostgreSQL column stays `timestamp with time zone`. A stored value reads back
+in UTC, while the answer of a create still shows the offset that was sent.
+A converter only in the tests was rejected: it would hide the first defect and
+test a mapping that production does not use.
+
 ### Configuration and Compose
 
 The `efcore` variant generates a connection-string configuration and a
@@ -107,7 +146,14 @@ requests.
 * The EF variant adds only infrastructure/configuration artifacts and rewrites
   no Core or IR artifact.
 * Goldens record both variants and exact per-module counts.
-* SQLite verifies generated repository behavior without requiring Docker.
+* SQLite verifies generated repository behavior without requiring Docker. The
+  tests ask it to reverse unordered reads (`PRAGMA reverse_unordered_selects`), so
+  a missing default order fails for every identifier type. With an integer
+  identifier SQLite's own order equals the expected one, so a missing tiebreaker
+  under a `sort` stays invisible there; a repository test of the generator pins it.
+* SQLite does not show text collation (PostgreSQL follows the database, not the
+  ordinal order of ADR-111), the letter case of `starts` and `ends`, the use of
+  the primary key index for the default order, or a value refused by Npgsql.
 * PostgreSQL runtime verification remains an explicit Docker-gated smoke.
 * Schema evolution is deliberately not provided; consumers must run an
   external migration/provisioning process before production deployment.

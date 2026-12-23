@@ -49,7 +49,7 @@ public sealed class UpdateWalletProviderTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task KeepsTheInsertionPositionOfTheReplacedEntity()
+    public async Task KeepsThePositionOfTheReplacedEntity()
     {
         var repository = Repository();
         var provider = new UpdateWalletProvider(repository);

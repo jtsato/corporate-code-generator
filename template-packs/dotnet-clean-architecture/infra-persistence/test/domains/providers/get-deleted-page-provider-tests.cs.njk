@@ -36,4 +36,43 @@ public sealed class {{ names.getDeletedPageProviderTests }}{% if repositoryTestM
         Assert.Single(result.Items);
         Assert.Equal({{ identifier.sampleValue }}, result.Items[0].{{ identifier.name }});
     }
+{%- for test in pageOrder.databaseTests %}
+
+    [Fact]
+    public async Task KeepsTheOrderWhateverTheDatabaseReadsFirst()
+    {
+        var repository = {{ repositoryFactory }};
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in page.secondSampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.AddAsync(new {{ names.persistenceEntity }}
+        {
+{%- for initializer in sampleInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+{%- for initializer in auditTestInitializers %}
+            {{ initializer.name }} = {{ initializer.value }},
+{%- endfor %}
+        }, cancellationToken);
+        await repository.SoftDeleteAsync({{ page.sample.secondValue }}, DateTimeOffset.UtcNow, cancellationToken);
+        await repository.SoftDeleteAsync({{ page.sample.value }}, DateTimeOffset.UtcNow, cancellationToken);
+        var provider = new {{ names.getDeletedPageProvider }}(repository);
+        var before = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        // SQLite then returns the rows of a query without an order the other way round.
+        await database.ReverseUnorderedReadsAsync(cancellationToken);
+        var after = await provider.ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
+
+        Assert.Equal(2, before.Items.Count);
+        Assert.Equal(before.Items, after.Items);
+        Assert.Empty((await provider.ExecuteAsync(new PageRequest({{ test.overflowPage }}, {{ test.overflowSize }}), FilterExpression.Empty, cancellationToken)).Items);
+    }
+{%- endfor %}
 }

@@ -116,7 +116,8 @@ selection pass their counts, and a primitives model passes 178 of 178.
   `Get<T>PageProvider` maps the page with `<T>Mapper.ToModel`.
 * This refines ADR-104 D4: the store is still an instance-field `ConcurrentDictionary`, but its enumeration order was
   unspecified and a page needs a stable one, so the order is the insertion order. Milestone 8.11 composes sorting with
-  this order as the tiebreak. `Slot` is nested, so it needs no reservation.
+  this order as the tiebreak. `Slot` is nested, so it needs no reservation. This is the order of `memory`; `efcore`
+  orders by the identifier (deviation 8).
 
 ### D4 — Web API
 
@@ -211,7 +212,7 @@ operation and its three query parameters. The duplicate-identifier `500` asserti
 * 8.10 (CRUD) reuses the page response and the gateway pattern; it adds update and delete beside the collection read.
 * 8.11 (Sorting) composes with the filter and the insertion order of D3 (the tiebreak); until then `sort` is ignored.
 * 8.17 (Relational persistence) replaces `InMemoryFilter` with a translation of the same `FilterExpression`; the typed
-  values of D2 are what a query builder needs.
+  values of D2 are what a query builder needs. It generated no order without a `sort`; milestone 8.27 adds one.
 
 ### D12 — Release readiness
 
@@ -230,7 +231,10 @@ boundary gate remain planned.
    never a client error).
 7. `page` and `size` are bound as text and parsed by hand so that a bad value is a field-level `400` rather than a
    framework-level one; the cost is that the OpenAPI document shows them as `string` (risk R4).
-8. The stable order is the insertion order.
+8. Every page has a stable order, and without a `sort` it depends on the persistence option: `memory` lists by insertion
+   and `efcore` by identifier, ascending. Until milestone 8.27 this ADR promised the insertion order for both, but the
+   `efcore` query had no `ORDER BY`, so a page could repeat or miss a record
+   ([ADR-120](ADR-120-dotnet-relational-persistence.md#page-order)). NestJS with TypeORM also ends with the identifier.
 9. Query keys are case-insensitive (the framework default): `Page=0&SIZE=1` is accepted.
 
 ## Alternatives rejected

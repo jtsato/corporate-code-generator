@@ -149,6 +149,6 @@ describe(".NET auditing smoke test", () => {
   }, 300_000);
 
   it("builds and tests the audited efcore project", async ({ skip }) => {
-    await auditedProjectTest("efcore", true, 174, skip);
+    await auditedProjectTest("efcore", true, 177, skip);
   }, 300_000);
 });

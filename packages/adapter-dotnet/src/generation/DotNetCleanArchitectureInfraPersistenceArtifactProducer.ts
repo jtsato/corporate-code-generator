@@ -11,6 +11,7 @@ import {
   EFCORE_INTEGRATION_TEST_PACKAGE_REFERENCES,
   INTEGRATION_TEST_PACKAGE_REFERENCES,
 } from "../platform/DotNetPlatform.js";
+import { instantTests, pageOrder } from "../rules/PageOrderRules.js";
 import { DotNetApplicationTransformer } from "../transformers/DotNetApplicationTransformer.js";
 import { persistenceOf } from "../options/PersistenceOption.js";
 
@@ -114,6 +115,14 @@ export class DotNetCleanArchitectureInfraPersistenceArtifactProducer
     const entityModel = (entity: DotNetEntityTemplateModel): object => ({
       ...entity,
       testGuards: entity.guards?.tests ?? NO_TEST_GUARDS,
+      pageOrder: pageOrder(persistence, entity.identifier.type),
+      instantTests: instantTests(
+        persistence,
+        entity.identifier.name,
+        entity.page.filterFields,
+        entity.sampleInitializers,
+        entity.page.secondSampleInitializers,
+      ),
       repositoryFactory: persistence === "efcore" ? "Repository()" : `new ${entity.names.repository}()`,
       ...(persistence === "efcore"
         ? {

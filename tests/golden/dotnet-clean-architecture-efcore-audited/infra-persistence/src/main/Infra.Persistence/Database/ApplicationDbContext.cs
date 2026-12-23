@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Io.Github.Jtsato.Walletservice.Infra.Persistence.Domains.Wallets.Models;
 
 
@@ -9,6 +10,11 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<WalletEntity> Wallets => Set<WalletEntity>();
 
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,4 +44,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
 
     }
+
+    /// <summary>Stores a date and time as its UTC instant: PostgreSQL accepts no other offset, and SQLite can then order it.</summary>
+    private sealed class UtcConverter() : ValueConverter<DateTimeOffset, DateTime>(
+        value => value.UtcDateTime,
+        value => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)));
 }

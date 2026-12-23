@@ -70,7 +70,7 @@ public sealed class {{ names.updateProviderTests }}{% if repositoryTestMode == "
     }
 
     [Fact]
-    public async Task KeepsTheInsertionPositionOfTheReplacedEntity()
+    public async Task {{ pageOrder.replacedTest }}()
     {
         var repository = {{ repositoryFactory }};
         var provider = new {{ names.updateProvider }}(repository{{ testGuards.writeArguments }});
@@ -81,7 +81,7 @@ public sealed class {{ names.updateProviderTests }}{% if repositoryTestMode == "
         await provider.ExecuteAsync(StoredModel(), cancellationToken);
 
         var page = await new {{ names.getPageProvider }}(repository).ExecuteAsync(new PageRequest(0, 20), FilterExpression.Empty, cancellationToken);
-        Assert.Equal([StoredModel(), OtherModel()], page.Items);
+        Assert.Equal([{{ pageOrder.replacedItems | join(", ") }}], page.Items);
     }
 {% for test in uniqueness.ownValueTests %}
     [Fact]

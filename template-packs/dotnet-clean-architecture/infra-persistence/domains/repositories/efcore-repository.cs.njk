@@ -82,7 +82,7 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
 
         var totalItems = await query.LongCountAsync(cancellationToken);
         query = ApplySort(query, page.Sort);
-        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        var items = page.Offset >= totalItems ? [] : await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
         return new PageResult<{{ names.persistenceEntity }}>(items, page.Page, page.Size, totalItems);
     }
 
@@ -97,7 +97,7 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
 
         var totalItems = await query.LongCountAsync(cancellationToken);
         query = ApplySort(query, page.Sort);
-        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        var items = page.Offset >= totalItems ? [] : await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
         return new PageResult<{{ names.persistenceEntity }}>(items, page.Page, page.Size, totalItems);
     }
 
@@ -229,7 +229,10 @@ public sealed class {{ names.repository }}({{ efCoreDbContextNamespace }}.{{ efC
             };
             query = ordered;
         }
-        return ordered ?? query;
+        // The identifier decides last: without a total order, two pages could repeat or miss a record.
+        return ordered is null
+            ? query.OrderBy(value => value.{{ identifier.name }})
+            : ordered.ThenBy(value => value.{{ identifier.name }});
     }
 
     private static IOrderedQueryable<{{ names.persistenceEntity }}> ApplyOrder<TValue>(

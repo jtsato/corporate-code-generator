@@ -1,0 +1,17 @@
+schemaVersion: "1.0"
+application:
+  name: page-order
+  namespace: io.example.pageorder
+entities:
+  - name: Counter
+    attributes:
+      - { name: number, type: int64, identifier: true, required: true }
+      - { name: label, type: string }
+  - name: Flag
+    attributes:
+      - { name: value, type: boolean, identifier: true, required: true }
+      - { name: label, type: string }
+  - name: Moment
+    attributes:
+      - { name: at, type: datetime, identifier: true, required: true }
+      - { name: endsAt, type: datetime }

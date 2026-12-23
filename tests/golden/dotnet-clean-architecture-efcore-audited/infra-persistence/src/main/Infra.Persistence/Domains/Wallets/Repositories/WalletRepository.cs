@@ -80,7 +80,7 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
 
         var totalItems = await query.LongCountAsync(cancellationToken);
         query = ApplySort(query, page.Sort);
-        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        var items = page.Offset >= totalItems ? [] : await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
         return new PageResult<WalletEntity>(items, page.Page, page.Size, totalItems);
     }
 
@@ -95,7 +95,7 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
 
         var totalItems = await query.LongCountAsync(cancellationToken);
         query = ApplySort(query, page.Sort);
-        var items = await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
+        var items = page.Offset >= totalItems ? [] : await query.Skip((int)page.Offset).Take(page.Size).ToListAsync(cancellationToken);
         return new PageResult<WalletEntity>(items, page.Page, page.Size, totalItems);
     }
 
@@ -231,7 +231,10 @@ public sealed class WalletRepository(Io.Github.Jtsato.Walletservice.Infra.Persis
             };
             query = ordered;
         }
-        return ordered ?? query;
+        // The identifier decides last: without a total order, two pages could repeat or miss a record.
+        return ordered is null
+            ? query.OrderBy(value => value.Id)
+            : ordered.ThenBy(value => value.Id);
     }
 
     private static IOrderedQueryable<WalletEntity> ApplyOrder<TValue>(
