@@ -12,7 +12,7 @@ ADR-125 rejected every model that declares relationships, for every profile. Onc
 
 - A profile may declare capabilities: `capabilities: [{ id, modules: [...] }]`. The loader validates the paths and rejects unknown modules. The capability for many-to-one relationships is `relationships.many-to-one`.
 - The planner derives the capabilities a model needs and requires, for each, that the profile declares it and that every module listed for it is selected. Otherwise generation fails with `GEN001` naming the entity and the missing modules, before any producer runs, any template renders or any file is written.
-- `java-spring-clean-multimodule` declares the capability for `core`, `entrypoints-rest`, `infra-database` and `configuration`. `java-spring-clean`, `nestjs-clean-architecture` and `dotnet-clean-architecture` declare nothing and keep rejecting relationships, as does any partial selection of the Java multimodule modules. A partial selection would produce a project that does not compile.
+- `java-spring-clean-multimodule` declares the capability for `core`, `entrypoints-rest`, `infra-database` and `configuration`, and `dotnet-clean-architecture`, since milestone 8.26, for `core`, `infra-persistence`, `web-api` and `bootstrap`. `java-spring-clean` and `nestjs-clean-architecture` declare nothing and keep rejecting relationships, as does any selection without all the modules listed. In .NET `bootstrap` requires the other three, so `--module bootstrap` alone is enough. A partial selection would produce a project that does not compile, or whose rules nothing starts.
 
 ## Consequences
 

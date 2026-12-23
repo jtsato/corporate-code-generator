@@ -1,0 +1,129 @@
+/** The namespace the guard and race tests of a relationship import with `persistence=efcore`. */
+export const EF_CORE_NAMESPACE = "Microsoft.EntityFrameworkCore";
+
+/**
+ * Public top-level non-generic types of that namespace, from every package the
+ * generated IntegrationTest.Infra.Persistence project compiles against, sorted
+ * ordinally.
+ *
+ * Derived from the restored project by
+ * scripts/dotnet/list-test-framework-type-names.cs; the .NET solution build smoke
+ * re-runs that script and fails if this list is stale, for example after an
+ * EF Core or Npgsql version in DotNetPlatform.ts changes. Do not edit by hand.
+ */
+const EF_CORE_TYPE_LINES = `
+AutoTransactionBehavior
+BackingFieldAttribute
+ChangeTrackerExtensions
+ChangeTrackingStrategy
+CommentAttribute
+DbContext
+DbContextId
+DbContextOptions
+DbContextOptionsBuilder
+DbFunctionAttribute
+DbFunctions
+DbFunctionsExtensions
+DbLoggerCategory
+DbUpdateConcurrencyException
+DbUpdateException
+DeleteBehavior
+DeleteBehaviorAttribute
+EF
+EFExtensions
+EntityFrameworkQueryableExtensions
+EntityState
+EntityTypeConfigurationAttribute
+ExecutionStrategyExtensions
+IndexAttribute
+KeylessAttribute
+LTree
+ModelBuilder
+ModelConfigurationBuilder
+ModelCreationDependencies
+NpgsqlAggregateDbFunctionsExtensions
+NpgsqlAlterDatabaseOperationExtensions
+NpgsqlCubeDbFunctionsExtensions
+NpgsqlDatabaseFacadeExtensions
+NpgsqlDatabaseModelExtensions
+NpgsqlDbContextOptionsBuilderExtensions
+NpgsqlDbFunctionsExtensions
+NpgsqlEntityTypeBuilderExtensions
+NpgsqlEntityTypeExtensions
+NpgsqlFullTextSearchDbFunctionsExtensions
+NpgsqlFullTextSearchLinqExtensions
+NpgsqlFuzzyStringMatchDbFunctionsExtensions
+NpgsqlIndexBuilderExtensions
+NpgsqlIndexExtensions
+NpgsqlJsonDbFunctionsExtensions
+NpgsqlMigrationBuilderExtensions
+NpgsqlModelBuilderExtensions
+NpgsqlModelExtensions
+NpgsqlMultirangeDbFunctionsExtensions
+NpgsqlNetworkDbFunctionsExtensions
+NpgsqlPropertyBuilderExtensions
+NpgsqlPropertyExtensions
+NpgsqlRangeDbFunctionsExtensions
+NpgsqlTrigramsDbFunctionsExtensions
+NpgsqlTsRankingNormalization
+ObservableCollectionExtensions
+OwnedAttribute
+ParameterTranslationMode
+PrecisionAttribute
+PrimaryKeyAttribute
+PropertyAccessMode
+PropertyBaseExtensions
+QuerySplittingBehavior
+QueryTrackingBehavior
+RelationalComplexCollectionBuilderExtensions
+RelationalComplexCollectionTypePropertyBuilderExtensions
+RelationalComplexPropertyBuilderExtensions
+RelationalComplexPropertyExtensions
+RelationalComplexTypePrimitiveCollectionBuilderExtensions
+RelationalComplexTypePropertyBuilderExtensions
+RelationalDatabaseFacadeExtensions
+RelationalDbFunctionsExtensions
+RelationalElementTypeBuilderExtensions
+RelationalElementTypeExtensions
+RelationalEntityTypeBuilderExtensions
+RelationalEntityTypeExtensions
+RelationalForeignKeyBuilderExtensions
+RelationalForeignKeyExtensions
+RelationalIndexBuilderExtensions
+RelationalIndexExtensions
+RelationalKeyBuilderExtensions
+RelationalKeyExtensions
+RelationalModelBuilderExtensions
+RelationalModelExtensions
+RelationalOwnedNavigationBuilderExtensions
+RelationalPrimitiveCollectionBuilderExtensions
+RelationalPropertiesConfigurationBuilderExtensions
+RelationalPropertyBuilderExtensions
+RelationalPropertyExtensions
+RelationalQueryableExtensions
+RelationalTriggerBuilderExtensions
+RelationalTriggerExtensions
+RelationalTypeBaseExtensions
+RelationalTypeMappingConfigurationBuilderExtensions
+SaveChangesEventArgs
+SaveChangesFailedEventArgs
+SavedChangesEventArgs
+SavingChangesEventArgs
+SqliteComplexTypePropertyBuilderExtensions
+SqliteDatabaseFacadeExtensions
+SqliteDbContextOptionsBuilderExtensions
+SqliteDbFunctionsExtensions
+SqliteEntityTypeBuilderExtensions
+SqliteEntityTypeExtensions
+SqliteEntityTypeMappingFragmentExtensions
+SqlitePropertyBuilderExtensions
+SqlitePropertyExtensions
+SqliteTableBuilderExtensions
+SqliteTableExtensions
+TableExpressionExtensions
+UnicodeAttribute
+WarningBehavior
+`;
+
+/** The simple names above. */
+export const EF_CORE_TYPE_NAMES: ReadonlySet<string> = new Set(EF_CORE_TYPE_LINES.trim().split("\n"));

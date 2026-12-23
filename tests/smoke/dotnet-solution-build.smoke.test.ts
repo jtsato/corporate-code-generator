@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { EF_CORE_NAMESPACE, EF_CORE_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/EfCoreTypeNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/ImplicitUsingTypeNames.js";
 import { TEST_FRAMEWORK_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/TestFrameworkTypeNames.js";
 import { WEB_API_TYPE_NAMES } from "../../packages/adapter-dotnet/src/naming/WebApiTypeNames.js";
@@ -56,6 +57,7 @@ const bootstrapAssembly = `src/main/Bootstrap/bin/Debug/net10.0/${rootNamespace}
 const bootstrapTestAssembly = `src/test/IntegrationTest.Bootstrap/bin/Debug/net10.0/${rootNamespace}.IntegrationTest.Bootstrap.dll`;
 const unitTestAssets = "src/test/UnitTest.Core/obj/project.assets.json";
 const bootstrapTestAssets = "src/test/IntegrationTest.Bootstrap/obj/project.assets.json";
+const persistenceTestAssets = "src/test/IntegrationTest.Infra.Persistence/obj/project.assets.json";
 const implicitUsingScript = join(repoRoot, "scripts", "dotnet", "list-implicit-using-type-names.cs");
 const testFrameworkScript = join(repoRoot, "scripts", "dotnet", "list-test-framework-type-names.cs");
 const webApiScript = join(repoRoot, "scripts", "dotnet", "list-web-api-type-names.cs");
@@ -717,10 +719,11 @@ describe("dotnet solution build smoke test", () => {
     });
   }, dotnetSmokeTimeoutMs);
 
-  it("keeps the test-framework and web API type names in step with the restored packages", async ({ skip }) => {
+  it("keeps the test-framework, web API and EF Core type names in step with the restored packages", async ({ skip }) => {
     await withTemporaryRoot(async (outputRoot) => {
       // The web API list derives from IntegrationTest.Bootstrap, which pulls in the OpenAPI and Mvc.Testing packages.
-      await generate(["build", "bootstrap", "core", "infra-persistence", "web-api"], outputRoot);
+      // The EF Core list derives from IntegrationTest.Infra.Persistence, which has them only with efcore.
+      await generate(["build", "bootstrap", "core", "infra-persistence", "web-api"], outputRoot, modelPath, ["--option", "persistence=efcore"]);
 
       if (await resolveSdk(outputRoot) === undefined) {
         skip(unavailableMessage("the SDK is unavailable", false));
@@ -772,6 +775,22 @@ describe("dotnet solution build smoke test", () => {
 
       expect(derivedWebApi.length).toBeGreaterThan(0);
       expect(adapterWebApi).toEqual(derivedWebApi);
+
+      const efCoreListing = join(outputRoot, "ef-core-type-names.txt");
+      const efCoreRun = await runDotNet(outputRoot, [
+        "run",
+        testFrameworkScript,
+        "--",
+        join(outputRoot, ...persistenceTestAssets.split("/")),
+        efCoreListing,
+        EF_CORE_NAMESPACE,
+      ]);
+      expect(efCoreRun.code, outputOf(efCoreRun)).toBe(0);
+
+      const derivedEfCore = (await readFile(efCoreListing, "utf8")).split("\n").filter((line) => line.length > 0);
+
+      expect(derivedEfCore.length).toBeGreaterThan(0);
+      expect([...EF_CORE_TYPE_NAMES].map((name) => `${name}\t${EF_CORE_NAMESPACE}`)).toEqual(derivedEfCore);
     });
   }, dotnetSmokeTimeoutMs * 4);
 });

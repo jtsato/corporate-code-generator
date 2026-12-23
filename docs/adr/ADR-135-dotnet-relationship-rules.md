@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Milestone 8.24 implements the rules for the `memory` persistence option, and milestone 8.25 for `efcore`, with a database transaction and row locks. `GEN001` keeps relationship models unreachable from the CLI until milestone 8.26 ([ADR-131](ADR-131-capability-driven-relationship-guard.md)).
+Accepted. Milestone 8.24 implements the rules for the `memory` persistence option, and milestone 8.25 for `efcore`, with a database transaction and row locks. Since milestone 8.26 the profile declares the capability, so the CLI generates both ([ADR-131](ADR-131-capability-driven-relationship-guard.md)).
 
 ## Context
 
@@ -25,7 +25,7 @@ An active record always has an active parent. Codes, message keys and the order 
 - **Who takes it.** A child on create, `PUT`, `PATCH` and restore; a parent on deletion. Reads, the deletion of a child and the create, update and restore of a parent do not, because none of them can leave an active child without a parent. An entity without relationships keeps its plain providers.
 - **Four guarded templates** replace the plain provider templates where needed. `RelationshipGuardRules.ts` and `createRelationshipGuardTemplateModel.ts` prepare the conditions, the messages and their order; the templates only loop.
 - **No lock order in `memory`.** One gate serializes every guarded write, so an order between parents cannot be observed.
-- **Rejected names.** In a model with relationships, an entity named `PersistenceTransaction`, or `<Other>Repository` or `<Other>Entity` of another entity, is `DOTNET015`: the guarded providers and their tests import both types and would not compile. Without relationships these names work and stay accepted.
+- **Rejected names.** The guarded providers and their tests refer to types that a model without relationships does not. A name spelled like one of them would not compile, and is rejected only in a model with relationships: see [Rejected names](#rejected-names).
 
 ### Transactions and row locks in `efcore`
 
@@ -53,6 +53,20 @@ The checks alone pass every generated test on SQLite and still lose the race aga
 - **Code that calls a repository directly**, outside the providers.
 - **A provider called from inside the gate** waits forever: the gate is not reentrant, so generated providers never call providers. In `efcore` the same mistake fails at once.
 - **Two concurrent `PATCH` requests of one child.** The use case reads before the gate or the locks, so the last write wins; the parent finally written is still checked.
+
+### Rejected names
+
+These names are rejected only in a model with relationships, for both persistence options, so that a model stays valid when the option changes. Each message says that the model has relationships and names the type in conflict. Without relationships the names keep the rules they had.
+
+| Code | Name | Conflict |
+| --- | --- | --- |
+| `DOTNET015` | an entity named `PersistenceTransaction`, `ApplicationDbContext`, `PostgreSqlTestDatabase`, or `<Other>Repository` or `<Other>Entity` of another entity | a file refers to the entity and to the generated type (`CS0104`) |
+| `DOTNET020` | an entity named like a public type of `Microsoft.EntityFrameworkCore`, such as `DbContext` or `ModelBuilder` | the guard and race tests of `efcore` import that namespace (`CS0104`) |
+| `DOTNET017` | a root namespace segment or a plural that becomes `PersistenceTransaction`, `PostgreSqlTestDatabase`, `ActivatorUtilities`, `CoreEventId`, `DeleteBehavior`, `IDatabaseProvider`, `IDbContextOptions`, `IsolationLevel`, `NpgsqlCommand`, `NpgsqlConnection` or `NpgsqlConnectionStringBuilder` | the simple name resolves to the namespace (`CS0118`, `CS0234`) |
+
+- The list of EF Core types is derived from the restored packages (111 types) and not reproduced one by one: `DbContext`, `DbContextOptions`, `DbUpdateException`, `DeleteBehavior` and `ModelBuilder` were seen to fail in a build. `smoke:build:dotnet` fails when the packages and the list differ.
+- Of the segments, `PersistenceTransaction` and `PostgreSqlTestDatabase` were reproduced in a complete generated project. The others were found by building a generated project with the candidate names declared as namespaces. As a plural only the first three were seen to fail; the others are rejected there too, to keep one list, as `DOTNET017` already does.
+- Another name for the generated types was rejected: a user can write any name, and a fully qualified name in the templates would protect one type at a time.
 
 ## Consequences
 

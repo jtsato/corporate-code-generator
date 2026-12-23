@@ -1,17 +1,18 @@
-// Lists the public top-level non-generic types in the `Xunit` namespace that the
-// generated unit tests import (`using Xunit;`) from the packages a restored test
-// project compiles against.
+// Lists the public top-level non-generic types in one namespace, `Xunit` unless
+// another is given, that the generated tests import (`using Xunit;`) from the
+// packages a restored test project compiles against.
 //
-// Usage: dotnet run scripts/dotnet/list-test-framework-type-names.cs -- <project.assets.json> <output-file>
+// Usage: dotnet run scripts/dotnet/list-test-framework-type-names.cs -- <project.assets.json> <output-file> [namespace]
 //
 // <project.assets.json> is the restore result (obj/project.assets.json) of a
-// generated UnitTest.Core project. The script reads the compile assets of every
-// package in its net10.0 target, so it follows whatever xunit.v3 resolves to.
+// generated test project: UnitTest.Core for `Xunit`, IntegrationTest.Infra.Persistence of
+// `persistence=efcore` for `Microsoft.EntityFrameworkCore`. The script reads the compile
+// assets of every package in its net10.0 target, so it follows whatever they resolve to.
 //
-// The output is one "Name<TAB>Xunit" line per type, sorted ordinally by name, with
-// LF line endings and no byte order mark. packages/adapter-dotnet/src/naming/
-// TestFrameworkTypeNames.ts is derived from it and
-// tests/smoke/dotnet-solution-build.smoke.test.ts checks that the two still agree.
+// The output is one "Name<TAB>Namespace" line per type, sorted ordinally by name, with
+// LF line endings and no byte order mark. TestFrameworkTypeNames.ts and
+// EfCoreTypeNames.ts in packages/adapter-dotnet/src/naming are derived from it and
+// tests/smoke/dotnet-solution-build.smoke.test.ts checks that they still agree.
 //
 // Exit codes: 0 success, 2 wrong arguments, 3 no net10.0 target in the assets file, 4 a package assembly
 // the assets file lists is missing from every package folder.
@@ -20,11 +21,13 @@ using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json;
 
-if (args.Length != 2)
+if (args.Length is not (2 or 3))
 {
-    Console.Error.WriteLine("Expected two arguments: the project.assets.json path and the output file path.");
+    Console.Error.WriteLine("Expected the project.assets.json path, the output file path and optionally a namespace.");
     return 2;
 }
+
+string listedNamespace = args.Length == 3 ? args[2] : "Xunit";
 
 using JsonDocument assets = JsonDocument.Parse(File.ReadAllText(args[0]));
 JsonElement root = assets.RootElement;
@@ -94,7 +97,7 @@ foreach (JsonProperty package in target.EnumerateObject())
             }
 
             string name = reader.GetString(definition.Name);
-            if (name.Contains('`') || reader.GetString(definition.Namespace) != "Xunit")
+            if (name.Contains('`') || reader.GetString(definition.Namespace) != listedNamespace)
             {
                 continue;
             }
@@ -106,7 +109,7 @@ foreach (JsonProperty package in target.EnumerateObject())
 
 IEnumerable<string> lines = found
     .OrderBy(name => name, StringComparer.Ordinal)
-    .Select(name => $"{name}\tXunit\n");
+    .Select(name => $"{name}\t{listedNamespace}\n");
 
 File.WriteAllText(args[1], string.Concat(lines), new UTF8Encoding(false));
 Console.WriteLine($"Read {args[0]}");

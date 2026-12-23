@@ -36,7 +36,6 @@ import {
   runDotNet,
   type DotNetResult,
 } from "./support/DotNetSmokeSupport.js";
-import { writeDotNetRelationships } from "../support/DotNetRelationshipOverlay.js";
 import { removeGeneratedProject } from "./support/NpmSmokeSupport.js";
 
 const execFileAsync = promisify(execFile);
@@ -176,7 +175,12 @@ describe(".NET PostgreSQL smoke test", () => {
 
     const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-postgresql-relationships-"));
     projectRoots.push(root);
-    await writeDotNetRelationships(join(fixtureDirectory, "relationships.yaml"), "efcore", root);
+    await execFileAsync(
+      process.execPath,
+      [cliEntryPoint, "generate", join(fixtureDirectory, "relationships.yaml"), "--profile", "dotnet-clean-architecture",
+        "--option", "persistence=efcore", "--output", root],
+      { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+    );
     await copyFile(
       join(fixtureDirectory, "RelationshipLockTests.cs"),
       join(root, "src", "test", "IntegrationTest.Infra.Persistence", "Commons", "RelationshipLockTests.cs"),

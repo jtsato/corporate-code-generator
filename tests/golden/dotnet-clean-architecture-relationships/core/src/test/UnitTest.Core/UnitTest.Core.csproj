@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Github.Jtsato.Customerorderservice.UnitTest.Core</RootNamespace>
+    <AssemblyName>Io.Github.Jtsato.Customerorderservice.UnitTest.Core</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../main/Core/Core.csproj" />
+  </ItemGroup>
+
+</Project>

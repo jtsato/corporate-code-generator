@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Github.Jtsato.Customerorderservice.Infra.Persistence</RootNamespace>
+    <AssemblyName>Io.Github.Jtsato.Customerorderservice.Infra.Persistence</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+  </ItemGroup>
+
+</Project>

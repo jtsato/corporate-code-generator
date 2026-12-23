@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { generateDotNetRelationships, type DotNetPersistence } from "../support/DotNetRelationshipOverlay.js";
+import { generatePlan } from "../support/GoldenGeneration.js";
+
+type DotNetPersistence = "memory" | "efcore";
 
 const CORE = "src/main/Core/Domains";
 const WEB_API = "src/main/EntryPoint.WebApi/Domains";
@@ -27,6 +29,10 @@ function relationshipFiles(operation: string, feature: string, persistence: DotN
   ];
 }
 
+function generateDotNetRelationships(modelPath: string, persistence: DotNetPersistence): Promise<ReadonlyMap<string, string>> {
+  return generatePlan({ modelPath, profileId: "dotnet-clean-architecture", options: [["persistence", persistence]] });
+}
+
 function contentOf(files: ReadonlyMap<string, string>, path: string): string {
   const content = files.get(path);
   if (content === undefined) throw new Error(`${path} was not generated.`);
@@ -35,9 +41,9 @@ function contentOf(files: ReadonlyMap<string, string>, path: string): string {
 }
 
 /**
- * The .NET relationship contract (ADR-134, ADR-135) before the profile declares the capability. There is
- * no golden until milestone 8.26: the native gate of `dotnet-generated-project.smoke.test.ts`
- * builds and tests this output, and this suite pins its files and the decisions a reader sees.
+ * The .NET relationship contract (ADR-134, ADR-135). Two golden trees pin the text of the example with
+ * `memory` and of a wider model with `efcore`; this suite pins the files of the other models and
+ * identifier types, and the decisions a reader sees.
  */
 describe(".NET relationships", () => {
   it.each<[string, DotNetPersistence, number, readonly (readonly [string, string])[]]>([

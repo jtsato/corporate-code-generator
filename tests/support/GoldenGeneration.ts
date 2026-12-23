@@ -58,7 +58,10 @@ function listGoldenFiles(testCase: GoldenTreeCase): readonly GoldenFile[] {
   return files.sort((left, right) => left.goldenPath.localeCompare(right.goldenPath));
 }
 
-async function generatePlan(testCase: GoldenTreeCase): Promise<ReadonlyMap<string, string>> {
+/** The files a profile generates for a model, by target path. Generates in-process and writes nothing. */
+export async function generatePlan(
+  testCase: Pick<GoldenTreeCase, "modelPath" | "profileId" | "options">,
+): Promise<ReadonlyMap<string, string>> {
   let captured: FilePlan | undefined;
   const command = new GenerateCommand(async (plan) => { captured = plan; });
   const exitCode = await command.execute({

@@ -1,14 +1,18 @@
 import type { ApplicationModel, Entity } from "@corporate-code-generator/core";
 
 import { isValidCSharpName, toCSharpName, toFeatureName } from "../naming/CSharpNames.js";
+import { EF_CORE_NAMESPACE, EF_CORE_TYPE_NAMES } from "../naming/EfCoreTypeNames.js";
 import {
   entityTypeNames,
   generatedTypeNames,
-  PERSISTENCE_TRANSACTION_TYPE_NAME,
   relationshipGeneratedTypeNames,
   type GeneratedTypeName,
 } from "../naming/GeneratedTypeNames.js";
 import { planRelationshipNames, type RelationshipNames } from "../naming/RelationshipNames.js";
+import {
+  RELATIONSHIP_IMPORTED_TYPE_LOCATIONS,
+  RELATIONSHIP_REFERENCED_TYPE_LOCATIONS,
+} from "../naming/ReservedNames.js";
 import {
   getByIdEndpointName,
   getDeletedByIdEndpointName,
@@ -42,8 +46,15 @@ export function relationshipIssues(
     ...propertyIssues(application, planned),
     ...operationIssues(application, planned),
     ...generatedTypeIssues(application, planned, context),
-    ...entityTypeNameIssues(application),
+    ...(hasRelationships(application)
+      ? [...segmentIssues(application, context.rootSegments), ...entityTypeNameIssues(application)]
+      : []),
   ];
+}
+
+/** Some names are free unless relationships make the generated code refer to a type spelled the same. */
+function hasRelationships(application: ApplicationModel): boolean {
+  return application.entities.some((entity) => (entity.relationships ?? []).length > 0);
 }
 
 function pathOf(entityIndex: number, relationshipIndex: number): string {
@@ -213,23 +224,71 @@ function importedTypes(entity: Entity): readonly GeneratedTypeName[] {
   return generatedTypeNames(typeName).filter(({ name }) => name === repository || name === persistenceEntity);
 }
 
-/** An entity named like one of those types, only where relationships make the generated code import both. */
-function entityTypeNameIssues(application: ApplicationModel): readonly DotNetModelValidationIssue[] {
-  if (!application.entities.some((entity) => (entity.relationships ?? []).length > 0)) return [];
+/** A root namespace segment or a feature spelled like a type the code of a relationship refers to (DOTNET017). */
+function segmentIssues(
+  application: ApplicationModel,
+  rootSegments: readonly string[] = [],
+): readonly DotNetModelValidationIssue[] {
+  const segments = [
+    ...rootSegments.map((segment) => ({
+      segment,
+      origin: `the root namespace '${rootSegments.join(".")}'`,
+      path: "application.namespace",
+    })),
+    // A name or plural that is not a C# name has its own code and no feature.
+    ...application.entities.flatMap((entity, index) =>
+      isValidCSharpName(entity.name) && isValidCSharpName(entity.plural ?? entity.name)
+        ? [{
+          segment: toFeatureName(entity.name, entity.plural),
+          origin: `entity '${entity.name}'`,
+          path: `entities[${index}].name`,
+        }]
+        : []),
+  ];
 
+  return segments.flatMap(({ segment, origin, path }) => {
+    const location = RELATIONSHIP_REFERENCED_TYPE_LOCATIONS.get(segment);
+
+    return location === undefined ? [] : [{
+      code: "DOTNET017",
+      message:
+        `Namespace segment '${segment}' of ${origin} is also the type '${location}.${segment}'. This model has relationships, and their generated code or tests refer to that type by its simple name; inside that namespace '${segment}' would resolve to the namespace.`,
+      path,
+    }];
+  });
+}
+
+/**
+ * An entity named like a type the providers and tests of a relationship import:
+ * a generated one (DOTNET015) or one of EF Core (DOTNET020).
+ */
+function entityTypeNameIssues(application: ApplicationModel): readonly DotNetModelValidationIssue[] {
   const imported = new Map<string, GeneratedTypeName>([
-    { name: PERSISTENCE_TRANSACTION_TYPE_NAME, location: "Infra.Persistence.Commons.Transactions" },
+    ...[...RELATIONSHIP_IMPORTED_TYPE_LOCATIONS].map(([name, location]) => ({ name, location })),
     ...application.entities.filter(({ name }) => isValidCSharpName(name)).flatMap(importedTypes),
   ].map((type) => [type.name, type]));
 
   return application.entities.flatMap((entity, entityIndex) => {
-    const generated = isValidCSharpName(entity.name) ? imported.get(toCSharpName(entity.name)) : undefined;
+    if (!isValidCSharpName(entity.name)) return [];
 
-    return generated === undefined ? [] : [{
-      code: "DOTNET015",
+    const typeName = toCSharpName(entity.name);
+    const path = `entities[${entityIndex}].name`;
+    const generated = imported.get(typeName);
+
+    if (generated !== undefined) {
+      return [{
+        code: "DOTNET015",
+        message:
+          `Entity '${entity.name}' has the C# type name '${typeName}', which is also the generated type '${generated.location}.${typeName}'. This model has relationships, and their generated code or tests refer to both; they could not compile.`,
+        path,
+      }];
+    }
+
+    return EF_CORE_TYPE_NAMES.has(typeName) ? [{
+      code: "DOTNET020",
       message:
-        `Entity '${entity.name}' has the C# type name '${generated.name}', which is also the generated type '${generated.location}.${generated.name}'; the providers of a relationship refer to both and could not compile.`,
-      path: `entities[${entityIndex}].name`,
-    }];
+        `Entity '${entity.name}' has the C# type name '${typeName}', which '${EF_CORE_NAMESPACE}' also declares. This model has relationships, and their generated tests refer to '${typeName}' by its simple name while importing that namespace; the reference would be ambiguous.`,
+      path,
+    }] : [];
   });
 }

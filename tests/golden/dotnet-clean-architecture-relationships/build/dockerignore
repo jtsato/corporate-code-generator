@@ -1,0 +1,27 @@
+### Build output ###
+**/bin/
+**/obj/
+TestResults/
+
+### Version control ###
+.git/
+.gitignore
+
+### Container files ###
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+### CI ###
+.github/
+
+### IDE ###
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+
+### Operating system ###
+.DS_Store
+Thumbs.db

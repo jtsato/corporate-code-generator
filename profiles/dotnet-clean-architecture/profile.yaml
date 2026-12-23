@@ -36,3 +36,11 @@ options:
       - memory
       - efcore
     default: memory
+
+capabilities:
+  - id: relationships.many-to-one
+    modules:
+      - core
+      - infra-persistence
+      - web-api
+      - bootstrap

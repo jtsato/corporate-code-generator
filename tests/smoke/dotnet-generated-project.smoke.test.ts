@@ -42,7 +42,6 @@ import {
   stopGeneratedNodeServer,
   type GeneratedServer,
 } from "./support/NpmSmokeSupport.js";
-import { writeDotNetRelationships } from "../support/DotNetRelationshipOverlay.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -68,13 +67,22 @@ const COMPOSITE_TEST_COUNT = 181;
 
 /**
  * Two relationships to one parent, one of them optional, a chain of parents and audited children.
- * The profile declares no relationship capability before milestone 8.26, so the overlay adds it in memory.
  */
 const relationshipModelPath = "tests/fixtures/dotnet-relationships-rich-model.yaml";
 const relationshipSolutionFile = "rich-service.slnx";
 
 /** The whole relationship profile per persistence option, measured on a fresh generation. */
 const RELATIONSHIP_TEST_COUNTS = [["memory", 617, 0], ["efcore", 622, 8]] as const;
+
+/** The relationship example of the README, whose Order requires a Customer. */
+const exampleModelPath = "examples/customer-order-service/model.yaml";
+const exampleRootNamespace = "Io.Github.Jtsato.Customerorderservice";
+
+/** The whole example with the default persistence, measured on a fresh generation. */
+const EXAMPLE_TEST_COUNT = 321;
+
+/** Bounds every request of the relationship walk, so a server that hangs is still stopped by the test. */
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /** The balances of the two wallets the paging and filtering tests look for; no other test creates them. */
 const FIRST_BALANCE = 7001.25;
@@ -1012,15 +1020,94 @@ describe(".NET generated project smoke test, composite unique group", () => {
   }, 30_000);
 });
 
-/** The relationship contract (ADR-134): its HTTP behaviour is asserted by the generated tests this gate runs. */
+/**
+ * The relationship contract (ADR-134, ADR-135): its HTTP behaviour is asserted by the generated tests this
+ * gate runs, and once more on the started application of the example.
+ */
 describe(".NET generated project smoke test, relationships", () => {
+  async function send(
+    running: GeneratedServer,
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: Record<string, unknown>,
+    acceptLanguage = "en",
+  ): Promise<{ readonly status: number; readonly body: unknown }> {
+    const response = await fetch(`${running.baseUrl}${path}`, {
+      method,
+      headers: {
+        "accept-language": acceptLanguage,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+
+    return { status: response.status, body: text === "" ? undefined : JSON.parse(text) as unknown };
+  }
+
   it.for(RELATIONSHIP_TEST_COUNTS)("builds without warnings and passes every generated test with %s", async ([persistence, tests, skips], { skip }) => {
     const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-relationships-"));
 
     try {
-      await writeDotNetRelationships(relationshipModelPath, persistence, root);
+      await execFileAsync(
+        process.execPath,
+        [cliEntryPoint, "generate", relationshipModelPath, "--profile", profileId, "--option", `persistence=${persistence}`, "--output", root],
+        { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+      );
       if (!await prepare(root, relationshipSolutionFile, tests, skips)) skip(skipReason);
     } finally {
+      await removeGeneratedProject(root);
+    }
+  }, 1_320_000);
+
+  it("builds the example, passes every generated test and keeps an active customer for every active order over HTTP", async ({ skip }) => {
+    const root = await mkdtemp(join(tmpdir(), "ccg-dotnet-generated-example-"));
+    let running: GeneratedServer | undefined;
+
+    try {
+      await execFileAsync(
+        process.execPath,
+        [cliEntryPoint, "generate", exampleModelPath, "--profile", profileId, "--output", root],
+        { cwd: repoRoot, maxBuffer: 10 * 1024 * 1024 },
+      );
+      if (!await prepare(root, "customer-order-service.slnx", EXAMPLE_TEST_COUNT)) skip(skipReason);
+
+      const port = await reserveEphemeralPort();
+      running = spawnGeneratedDotNetServer(`${exampleRootNamespace}.Bootstrap.dll`, join(root, bootstrapDirectory), port);
+      await awaitServerReadiness(running);
+
+      const [customerId, orderId, missingId] = [randomUUID(), randomUUID(), randomUUID()];
+      const customer = { id: customerId, name: "Ana", email: "ana@example.com" };
+      const order = { id: orderId, total: 10.5, status: "new" };
+
+      expect(await send(running, "POST", "/orders", { ...order, customerId: missingId }))
+        .toEqual({ status: 404, body: { code: 404, message: "Customer was not found.", fields: [] } });
+      expect(await send(running, "POST", "/orders", { ...order, customerId: missingId }, "pt-BR"))
+        .toEqual({ status: 404, body: { code: 404, message: "Recurso Customer não encontrado.", fields: [] } });
+      expect(await send(running, "POST", "/orders", order)).toEqual({
+        status: 400,
+        body: { code: 400, message: "Invalid request.", fields: [{ name: "customerId", message: "customerId is required." }] },
+      });
+
+      expect(await send(running, "POST", "/customers", customer)).toEqual({ status: 201, body: customer });
+      expect(await send(running, "POST", "/orders", { ...order, customerId })).toEqual({ status: 201, body: { ...order, customerId } });
+      expect(await send(running, "GET", `/customers/${customerId}/orders`)).toEqual({
+        status: 200,
+        body: { items: [{ ...order, customerId }], page: 0, size: 20, totalItems: 1, totalPages: 1 },
+      });
+      expect((await send(running, "GET", `/customers/${missingId}/orders`)).status).toBe(404);
+
+      expect(await send(running, "DELETE", `/customers/${customerId}`))
+        .toEqual({ status: 409, body: { code: 409, message: "Customer has active orders.", fields: [] } });
+      expect(await send(running, "DELETE", `/orders/${orderId}`)).toEqual({ status: 204, body: undefined });
+      expect(await send(running, "DELETE", `/customers/${customerId}`)).toEqual({ status: 204, body: undefined });
+      expect(await send(running, "POST", `/orders/${orderId}/restore`)).toEqual({
+        status: 409,
+        body: { code: 409, message: "Order cannot be restored because its customer is deleted.", fields: [] },
+      });
+    } finally {
+      await stopGeneratedNodeServer(running);
       await removeGeneratedProject(root);
     }
   }, 1_320_000);

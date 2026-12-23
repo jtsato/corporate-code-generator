@@ -93,6 +93,13 @@ const EXPECTED_FULL_COUNTS: Readonly<Record<ModelVariantId, Readonly<Record<Pers
   audited: { memory: 156, efcore: 159 },
 };
 
+/** Two relationships to one parent, one of them optional, a chain of parents and an audited one. */
+const relationshipModelPath = "tests/fixtures/dotnet-postgresql/relationships.yaml";
+const EXPECTED_RELATIONSHIP_COUNTS: Readonly<Record<PersistenceOption, Readonly<Record<"bootstrap" | "full", number>>>> = {
+  memory: { bootstrap: 363, full: 374 },
+  efcore: { bootstrap: 371, full: 382 },
+};
+
 const BUILD_PATHS = [
   "global.json",
   "Directory.Build.props",
@@ -813,14 +820,14 @@ describe("dotnet clean architecture smoke test", () => {
 
     for (const example of examples) {
       const dryRun = await runCli(["generate", example, "--profile", profileId, "--dry-run"]);
-      // Relationships are supported only by the Java multi-module Golden Path; every other profile
-      // must keep rejecting them (GEN001) instead of generating a partial application.
-      if ((await readFile(join(repoRoot, example), "utf8")).includes("relationships:")) {
-        expect(dryRun.code, `${example}: ${dryRun.stdout}`).not.toBe(0);
-        expect(`${dryRun.stdout}${dryRun.stderr}`, example).toContain("GEN001");
-        continue;
-      }
       expect(dryRun.code, `${example}: ${dryRun.stderr}`).toBe(0);
+      // A relationship needs core, infra-persistence, web-api and bootstrap; a selection without all of
+      // them must be rejected (GEN001) instead of generating a partial application.
+      if ((await readFile(join(repoRoot, example), "utf8")).includes("relationships:")) {
+        const partial = await runCli(["generate", example, "--profile", profileId, "--module", "core", "--dry-run"]);
+        expect(partial.code, `${example}: ${partial.stdout}`).not.toBe(0);
+        expect(`${partial.stdout}${partial.stderr}`, example).toContain("GEN001");
+      }
     }
   }, 120_000);
 
@@ -991,6 +998,38 @@ describe("dotnet clean architecture smoke test", () => {
       await rm(mutationRoot, { recursive: true, force: true });
     }
   }, 180_000);
+
+  it("proves module boundaries for a relationship model, and rejects every selection that cannot hold it", async () => {
+    for (const persistence of PERSISTENCE_OPTIONS) {
+      for (const moduleIds of [["bootstrap"], MODULE_IDS] as const) {
+        const label = `${persistence}/${moduleIds.join("+")}`;
+        const outputRoot = await mkdtemp(join(tmpdir(), "ccg-dotnet-boundary-relationships-"));
+        try {
+          const generation = await runCli([
+            "generate", relationshipModelPath, "--profile", profileId, "--option", `persistence=${persistence}`,
+            ...moduleIds.flatMap((moduleId) => ["--module", moduleId]), "--output", outputRoot,
+          ]);
+          expect(generation.code, `${label}: ${generation.stderr}`).toBe(0);
+          expect(await listFiles(outputRoot), `${label} inventory`).toHaveLength(
+            EXPECTED_RELATIONSHIP_COUNTS[persistence][moduleIds.length === 1 ? "bootstrap" : "full"],
+          );
+          expect(await projectFiles(outputRoot), `${label} projects`).toEqual(projectPathsOf(MODULE_IDS));
+          expect(await boundaryViolations(outputRoot, persistence), `${label} boundary violations`).toEqual([]);
+        } finally {
+          await rm(outputRoot, { recursive: true, force: true });
+        }
+      }
+
+      for (const moduleId of MODULE_IDS.filter((candidate) => candidate !== "bootstrap")) {
+        const partial = await runCli([
+          "generate", relationshipModelPath, "--profile", profileId, "--option", `persistence=${persistence}`,
+          "--module", moduleId, "--dry-run",
+        ]);
+        expect(partial.code, `${persistence}/${moduleId}: ${partial.stdout}`).toBe(1);
+        expect(partial.stderr, `${persistence}/${moduleId}`).toContain("GEN001");
+      }
+    }
+  }, 120_000);
 
   it("covers every module the profile declares", async () => {
     const profile = await readFile(join(repoRoot, "profiles", profileId, "profile.yaml"), "utf8");

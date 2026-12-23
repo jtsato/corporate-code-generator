@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Github.Jtsato.Customerorderservice.Core</RootNamespace>
+    <AssemblyName>Io.Github.Jtsato.Customerorderservice.Core</AssemblyName>
+  </PropertyGroup>
+
+</Project>

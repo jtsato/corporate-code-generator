@@ -1,3 +1,5 @@
+import { EF_CORE_NAMESPACE } from "./EfCoreTypeNames.js";
+import { PERSISTENCE_TRANSACTION_TYPE_NAME } from "./GeneratedTypeNames.js";
 import { WEB_API_TYPE_NAMES } from "./WebApiTypeNames.js";
 
 /**
@@ -133,6 +135,38 @@ const WEB_API_REFERENCED_FRAMEWORK_TYPE_NAMES: readonly string[] = [
  */
 export const BOOTSTRAP_REFERENCED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
   ["Program", "Bootstrap"],
+]);
+
+/**
+ * Generated types that only a model with relationships refers to next to the
+ * record of an entity, mapped to the namespace (relative to the root namespace)
+ * that declares them. An entity of that name would make both ambiguous (ADR-135).
+ */
+export const RELATIONSHIP_IMPORTED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  [PERSISTENCE_TRANSACTION_TYPE_NAME, "Infra.Persistence.Commons.Transactions"],
+  ["ApplicationDbContext", "Infra.Persistence.Database"],
+  ["PostgreSqlTestDatabase", "IntegrationTest.Infra.Persistence.Commons"],
+]);
+
+/**
+ * Types that only the code and the tests of a relationship refer to by their
+ * simple name, mapped to the namespace that declares them. A namespace segment
+ * spelled like one of them would make that name resolve to the namespace, so it is
+ * rejected only in a model with relationships (DOTNET017). The set is the same for
+ * both persistence options: a model stays valid when the option changes.
+ */
+export const RELATIONSHIP_REFERENCED_TYPE_LOCATIONS: ReadonlyMap<string, string> = new Map([
+  [PERSISTENCE_TRANSACTION_TYPE_NAME, "Infra.Persistence.Commons.Transactions"],
+  ["PostgreSqlTestDatabase", "IntegrationTest.Infra.Persistence.Commons"],
+  ["ActivatorUtilities", "Microsoft.Extensions.DependencyInjection"],
+  ["CoreEventId", `${EF_CORE_NAMESPACE}.Diagnostics`],
+  ["DeleteBehavior", EF_CORE_NAMESPACE],
+  ["IDatabaseProvider", `${EF_CORE_NAMESPACE}.Storage`],
+  ["IDbContextOptions", `${EF_CORE_NAMESPACE}.Infrastructure`],
+  ["IsolationLevel", "System.Data"],
+  ["NpgsqlCommand", "Npgsql"],
+  ["NpgsqlConnection", "Npgsql"],
+  ["NpgsqlConnectionStringBuilder", "Npgsql"],
 ]);
 
 /** The test of this module asserts that every curated name resolves; the lookup cannot fail otherwise. */

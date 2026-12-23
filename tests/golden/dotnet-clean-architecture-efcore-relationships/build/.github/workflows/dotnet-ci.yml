@@ -1,0 +1,85 @@
+name: .NET CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+      DOTNET_CLI_UI_LANGUAGE: 'en'
+
+      DOTNET_NOLOGO: '1'
+
+      MSBUILDDISABLENODEREUSE: '1'
+
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+
+    services:
+      # The server of the race tests. It takes a free port of the runner, and the
+      # Compose database below publishes none, so they cannot conflict.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore with NuGet Audit
+        run: dotnet restore diamond-service.slnx -p:AuditPipeline=true
+
+      - name: Build
+        run: dotnet build diamond-service.slnx --no-restore --configuration Release -p:AuditPipeline=true
+
+      - name: Test
+        run: dotnet test --solution diamond-service.slnx --no-build --no-restore --no-ansi --configuration Release --fail-skips on
+        env:
+          POSTGRES_TEST_CONNECTION: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Username=test;Password=test
+
+      - name: Build and start PostgreSQL application stack
+        run: docker compose up --build -d
+
+      - name: Verify the container serves its readiness endpoint
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health-check/ready >/dev/null; then
+              echo "Container ready after ${attempt} attempt(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs || true
+          exit 1

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Io.Example.Diamond.IntegrationTest.Infra.Persistence</RootNamespace>
+    <AssemblyName>Io.Example.Diamond.IntegrationTest.Infra.Persistence</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../main/Infra.Persistence/Infra.Persistence.csproj" />
+  </ItemGroup>
+
+</Project>

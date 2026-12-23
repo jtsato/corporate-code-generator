@@ -2,14 +2,13 @@ import { resolve } from "node:path";
 import type { FilePlan } from "@corporate-code-generator/core";
 import { describe, expect, it } from "vitest";
 import { GenerateCommand } from "../../packages/cli/src/commands/GenerateCommand.js";
-import type { DotNetPersistence } from "../support/DotNetRelationshipOverlay.js";
 
 const INFRA = "src/main/Infra.Persistence";
 const INFRA_TEST = "src/test/IntegrationTest.Infra.Persistence/Domains";
 /** Identifiers of the fixture: SQLite cannot show a missing last sort key for the integer one, so it is pinned here. */
 const IDENTIFIERS = [["Counter", "Number"], ["Flag", "Value"], ["Moment", "At"]] as const;
 
-async function generate(persistence: DotNetPersistence): Promise<(path: string) => string> {
+async function generate(persistence: "memory" | "efcore"): Promise<(path: string) => string> {
   let captured: FilePlan | undefined;
   await new GenerateCommand(async (plan) => { captured = plan; }).generate({
     modelPath: resolve("tests/fixtures/dotnet-page-order-model.yaml"),

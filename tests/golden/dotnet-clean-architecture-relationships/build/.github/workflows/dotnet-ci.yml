@@ -1,0 +1,70 @@
+name: .NET CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+      DOTNET_CLI_UI_LANGUAGE: 'en'
+
+      DOTNET_NOLOGO: '1'
+
+      MSBUILDDISABLENODEREUSE: '1'
+
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore with NuGet Audit
+        run: dotnet restore customer-order-service.slnx -p:AuditPipeline=true
+
+      - name: Build
+        run: dotnet build customer-order-service.slnx --no-restore --configuration Release -p:AuditPipeline=true
+
+      - name: Test
+        run: dotnet test --solution customer-order-service.slnx --no-build --no-restore --no-ansi --configuration Release
+
+      - name: Build container image
+        run: docker build -t customer-order-service:ci .
+
+      - name: Verify the container serves its readiness endpoint
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker rm -f customer-order-service-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run --rm -d --name customer-order-service-ci -p 127.0.0.1:8080:8080 customer-order-service:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health-check/ready >/dev/null; then
+              echo "Container ready after ${attempt} attempt(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container did not become ready within 60 seconds."
+          docker logs customer-order-service-ci || true
+          exit 1

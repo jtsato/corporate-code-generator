@@ -141,7 +141,7 @@ entities:
         required: true
 ```
 
-Only `java-spring-clean-multimodule` generates relationships; every other profile rejects a model with relationships with `GEN001`. See [`examples/customer-order-service`](examples/customer-order-service/model.yaml) and [ADR-125](docs/adr/ADR-125-relationship-model-foundation.md).
+`java-spring-clean-multimodule` and `dotnet-clean-architecture` (with `persistence=memory` and `persistence=efcore`) generate relationships; every other profile, and a module selection without all the modules a relationship needs, rejects a model with relationships with `GEN001`. See [`examples/customer-order-service`](examples/customer-order-service/model.yaml), [ADR-125](docs/adr/ADR-125-relationship-model-foundation.md) and, for .NET, [ADR-134](docs/adr/ADR-134-dotnet-relationship-naming-and-mapping.md).
 
 More models are in [`examples/`](examples/), including uniqueness groups (`composite-unique-service`) and auditing (`audited-wallet-service`).
 
@@ -164,7 +164,7 @@ codegen batch
 - Profiles and template packs are resolved locally; template packs are trusted, not sandboxed.
 - A partial `--module` selection is not guaranteed to be an independently runnable application.
 - No authentication, authorization, deployment, or schema migrations are generated.
-- Relationships are `many-to-one` only, and only in `java-spring-clean-multimodule`.
+- Relationships are `many-to-one` only, and only in `java-spring-clean-multimodule` and `dotnet-clean-architecture`.
 
 Planned and optional work is tracked in the [Roadmap](ROADMAP.md).
 

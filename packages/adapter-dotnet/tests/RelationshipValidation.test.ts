@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ApplicationModel, Attribute, Entity, Relationship } from "@corporate-code-generator/core";
 
 import { relationshipTypeNames } from "../src/naming/GeneratedTypeNames.js";
+import { RELATIONSHIP_REFERENCED_TYPE_LOCATIONS } from "../src/naming/ReservedNames.js";
 import {
   DotNetModelValidationError,
   type DotNetModelValidationIssue,
@@ -218,6 +219,8 @@ describe("relationship validation", () => {
     ["PersistenceTransaction", "Infra.Persistence.Commons.Transactions"],
     ["CustomerRepository", "Infra.Persistence.Domains.Customers.Repositories"],
     ["customerEntity", "Infra.Persistence.Domains.Customers.Models"],
+    ["ApplicationDbContext", "Infra.Persistence.Database"],
+    ["postgreSqlTestDatabase", "IntegrationTest.Infra.Persistence.Commons"],
   ])("DOTNET015: an entity named %s, only in a model with relationships", (name, location) => {
     const named: Entity = { name, attributes: [id] };
     const typeName = name.charAt(0).toUpperCase() + name.slice(1);
@@ -225,11 +228,60 @@ describe("relationship validation", () => {
     expect(issuesOf(model([customer, named, order([], relation("customer"))]))).toEqual([{
       code: "DOTNET015",
       message:
-        `Entity '${name}' has the C# type name '${typeName}', which is also the generated type '${location}.${typeName}'; the providers of a relationship refer to both and could not compile.`,
+        `Entity '${name}' has the C# type name '${typeName}', which is also the generated type '${location}.${typeName}'. This model has relationships, and their generated code or tests refer to both; they could not compile.`,
       path: "entities[1].name",
     }]);
     expect(issuesOf(model([customer, named, order([])]))).toEqual([]);
     expect(issuesOf(model([customer, named, { ...order([]), relationships: [] }]))).toEqual([]);
+  });
+
+  it.each(["DbContext", "deleteBehavior", "ModelBuilder", "DbUpdateException", "EntityState"])(
+    "DOTNET020: an entity named %s, a type of EF Core, only in a model with relationships",
+    (name) => {
+      const named: Entity = { name, attributes: [id] };
+      const typeName = name.charAt(0).toUpperCase() + name.slice(1);
+
+      expect(issuesOf(model([customer, named, order([], relation("customer"))]))).toEqual([{
+        code: "DOTNET020",
+        message:
+          `Entity '${name}' has the C# type name '${typeName}', which 'Microsoft.EntityFrameworkCore' also declares. This model has relationships, and their generated tests refer to '${typeName}' by its simple name while importing that namespace; the reference would be ambiguous.`,
+        path: "entities[1].name",
+      }]);
+      expect(issuesOf(model([customer, named, order([])]))).toEqual([]);
+    },
+  );
+
+  it.each([...RELATIONSHIP_REFERENCED_TYPE_LOCATIONS])(
+    "DOTNET017: %s as a root namespace segment or a plural, only in a model with relationships",
+    (type, location) => {
+      const segment = type.charAt(0).toLowerCase() + type.slice(1);
+      const related = order([], relation("customer"));
+      const named: Entity = { name: "Extra", plural: segment, attributes: [id] };
+      const issue = (origin: string, path: string) => ({
+        code: "DOTNET017",
+        message:
+          `Namespace segment '${type}' of ${origin} is also the type '${location}.${type}'. This model has relationships, and their generated code or tests refer to that type by its simple name; inside that namespace '${type}' would resolve to the namespace.`,
+        path,
+      });
+
+      expect(issuesOf(model([customer, related], `io.example.${segment}`)))
+        .toEqual([issue(`the root namespace 'Io.Example.${type}'`, "application.namespace")]);
+      expect(issuesOf(model([customer, related, named]))).toEqual([issue("entity 'Extra'", "entities[2].name")]);
+      expect(issuesOf(model([customer, order([]), named], `io.example.${segment}`))).toEqual([]);
+    },
+  );
+
+  it("still checks the entities of a model whose root namespace is invalid", () => {
+    const named: Entity = { name: "Extra", plural: "PersistenceTransaction", attributes: [id] };
+
+    expect(issuesOf(model([customer, order([], relation("customer")), named], "1x")).map(({ code }) => code))
+      .toEqual(["DOTNET002", "DOTNET017"]);
+  });
+
+  it("skips the segment of an entity with an invalid plural, which has its own code", () => {
+    const named: Entity = { name: "Extra", plural: "1x", attributes: [id] };
+
+    expect(issuesOf(model([customer, order([], relation("customer")), named])).map(({ code }) => code)).toEqual(["DOTNET021"]);
   });
 
   it("DOTNET015: accepts the names of the other types of an entity, which no provider of a relationship imports", () => {

@@ -231,8 +231,10 @@ are defects, not precedents (ADR-101 D7).
 Correlation-id propagation, HTTP request logging, response compression, Stryker.NET mutation
 testing, Testcontainers for the .NET stack (the Java analogue is 6.49), a generated coverage
 threshold gate (Java 6.51), authentication and authorization, optimistic locking, ETag and
-conditional requests, additional databases and relationship-driven generation. Each remains future
-optional work until scheduled as its own milestone.
+conditional requests, additional databases, and relationships other than `many-to-one`, which
+milestones 8.22 to 8.26 deliver ([ADR-134](../adr/ADR-134-dotnet-relationship-naming-and-mapping.md),
+[ADR-135](../adr/ADR-135-dotnet-relationship-rules.md)). Each remains future optional work until
+scheduled as its own milestone.
 
 ## Validation policy
 

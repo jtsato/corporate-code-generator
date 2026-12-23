@@ -15,14 +15,13 @@ describe("unsupported model capabilities", () => {
       expect(writer).not.toHaveBeenCalled();
     } finally { render.mockRestore(); }
   });
-  it.each(["memory", "efcore"])("keeps customer-order-service blocked for .NET with %s persistence", async (persistence) => {
-    const writer = vi.fn(async () => undefined);
-    const render = vi.spyOn(NunjucksTemplateEngine.prototype, "render");
-    try {
-      await expect(new GenerateCommand(writer).generate({ modelPath: "examples/customer-order-service/model.yaml", profileId: "dotnet-clean-architecture", moduleIds: [], optionAssignments: new Map([["persistence", persistence]]), outputDirectory: "unused", dryRun: false })).rejects.toMatchObject({ code: "GEN001" });
-      expect(render).not.toHaveBeenCalled();
-      expect(writer).not.toHaveBeenCalled();
-    } finally { render.mockRestore(); }
+  it.each([["memory", 254], ["efcore", 259]] as const)("generates customer-order-service for .NET with %s persistence", async (persistence, files) => {
+    const result = await new GenerateCommand().generate({ modelPath: "examples/customer-order-service/model.yaml", profileId: "dotnet-clean-architecture", moduleIds: [], optionAssignments: new Map([["persistence", persistence]]), outputDirectory: undefined, dryRun: true });
+    const paths = result.operations.map((operation) => operation.targetPath);
+    expect(paths).toHaveLength(files);
+    expect(paths).toContain("src/main/Core/Domains/Orders/UseCases/GetOrderPageByCustomerUseCase.cs");
+    expect(paths).toContain("src/main/Infra.Persistence/Commons/Transactions/PersistenceTransaction.cs");
+    expect(paths).toContain("src/test/IntegrationTest.Bootstrap/Commons/GetOrderPageByCustomerHttpRuleTests.cs");
   });
   it("validates a semantically supported 1.1 model", async () => {
     const model = { schemaVersion: "1.1", application: { name: "app" }, entities: [
@@ -63,9 +62,12 @@ const relationshipModel = { schemaVersion: "1.1", application: { name: "app", na
     return { readText: vi.fn(async (path: string) => path === "model" ? JSON.stringify(relationshipModel) : actual.readText(path)), exists: vi.fn((path: string) => actual.exists(path)) };
   };
   const rejectedSelections = [
-    ...["java-spring-clean", "nestjs-clean-architecture", "dotnet-clean-architecture"].map((profileId) => ({ profileId, moduleIds: [] as string[] })),
+    ...["java-spring-clean", "nestjs-clean-architecture"].map((profileId) => ({ profileId, moduleIds: [] as string[] })),
     ...[["build"], ["core"], ["core", "entrypoints-rest"], ["core", "infra-database"], ["build", "core", "entrypoints-rest", "infra-database"]]
       .map((moduleIds) => ({ profileId: "java-spring-clean-multimodule", moduleIds })),
+    // `bootstrap` requires the other three modules, so a selection with it is complete.
+    ...[["build"], ["core"], ["infra-persistence"], ["web-api"], ["build", "infra-persistence", "web-api"]]
+      .map((moduleIds) => ({ profileId: "dotnet-clean-architecture", moduleIds })),
   ];
   it.each(rejectedSelections.map((selection) => ({ ...selection, label: `${selection.profileId} [${selection.moduleIds.join(",")}]` })))(
     "rejects relationships for $label with GEN001 and writes nothing",

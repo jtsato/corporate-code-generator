@@ -622,7 +622,7 @@ O mapeamento exato pertence ao Technology Adapter e poderá ser influenciado pel
 
 # 13. Relacionamentos
 
-O schema 1.1 expressa relacionamentos semanticamente (ADR-125). Atualmente somente `many-to-one` é aceito; `required` omitido é `false` e `onDelete` omitido é `restrict`, o único valor aceito. Alvos inexistentes ou ambíguos, nomes em conflito, autorreferências e ciclos são rejeitados antes da resolução para o IR. A entidade pode declarar `plural` opcional. Somente o perfil `java-spring-clean-multimodule` gera relacionamentos `many-to-one` (capacidade `relationships.many-to-one`, com todos os módulos que a declaram selecionados; ADR-127 a ADR-132). Os demais perfis e qualquer seleção parcial de módulos os rejeitam com `GEN001`, sem renderizar ou escrever (ADR-131). Os perfis aplicam `plural` explícito ou o algoritmo compartilhado de pluralização; mudanças de saída também afetam modelos 1.0. Validação, limitações e riscos de migração estão no ADR-126. O schema 1.0 permanece inalterado.
+O schema 1.1 expressa relacionamentos semanticamente (ADR-125). Atualmente somente `many-to-one` é aceito; `required` omitido é `false` e `onDelete` omitido é `restrict`, o único valor aceito. Alvos inexistentes ou ambíguos, nomes em conflito, autorreferências e ciclos são rejeitados antes da resolução para o IR. A entidade pode declarar `plural` opcional. Os perfis `java-spring-clean-multimodule` (ADR-127 a ADR-132) e `dotnet-clean-architecture` (ADR-134 e ADR-135), este com `persistence=memory` e `persistence=efcore`, geram relacionamentos `many-to-one` (capacidade `relationships.many-to-one`, com todos os módulos que a declaram selecionados). Os demais perfis e qualquer seleção parcial de módulos os rejeitam com `GEN001`, sem renderizar ou escrever (ADR-131). Os perfis aplicam `plural` explícito ou o algoritmo compartilhado de pluralização; mudanças de saída também afetam modelos 1.0. Validação, limitações e riscos de migração estão no ADR-126. O schema 1.0 permanece inalterado.
 
 Cardinalidades previstas futuramente, ainda não aceitas, além de `many-to-one`:
 
@@ -703,7 +703,7 @@ O schema do modelo exige apenas `minLength: 1`; a gramática é decidida pelo ad
   `[A-Za-z][A-Za-z0-9]*([._-][A-Za-z0-9]+)*`, até 64 caracteres.
 - NestJS (`nestjs-clean-architecture`): `name` casa `[a-z][a-z0-9]*([_-][a-z0-9]+)*`, até 63 caracteres; `namespace` não é lido.
 - Java e NestJS rejeitam `name` igual a `true`, `false`, `yes`, `no`, `on`, `off`, `null`, `y` ou `n` (YAML 1.1).
-- .NET: `DOTNET001` a `DOTNET020` (ADR-102 e seguintes).
+- .NET: `DOTNET001` a `DOTNET023` (ADR-102 e seguintes). Alguns nomes só são rejeitados em um modelo com relacionamentos (ADR-135).
 
 Os caminhos que o gerador escreve devem ser portáteis (ADR-112): sem caracteres de controle, sem `< > : " | ? *`, sem segmentos
 vazios, sem segmento terminado em `.` ou espaço e sem nomes de dispositivo do Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`,

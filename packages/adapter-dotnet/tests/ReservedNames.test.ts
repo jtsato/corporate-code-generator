@@ -5,6 +5,8 @@ import {
   GENERATED_TYPE_LOCATIONS,
   RECORD_MEMBER_NAMES,
   RESERVED_LAYOUT_SEGMENTS,
+  RELATIONSHIP_IMPORTED_TYPE_LOCATIONS,
+  RELATIONSHIP_REFERENCED_TYPE_LOCATIONS,
   WEB_API_REFERENCED_FRAMEWORK_TYPES,
 } from "../src/naming/ReservedNames.js";
 import { IMPLICIT_USING_TYPE_NAMES } from "../src/naming/ImplicitUsingTypeNames.js";
@@ -117,5 +119,37 @@ describe("ReservedNames Bootstrap", () => {
     ["JsonDocument", "System.Text.Json"],
   ])("resolves the framework type %s to %s", (name, namespace) => {
     expect(WEB_API_REFERENCED_FRAMEWORK_TYPES.get(name)).toBe(namespace);
+  });
+});
+
+describe("ReservedNames of relationships", () => {
+  it("maps the generated types a relationship imports next to the record of an entity", () => {
+    expect([...RELATIONSHIP_IMPORTED_TYPE_LOCATIONS]).toEqual([
+      ["PersistenceTransaction", "Infra.Persistence.Commons.Transactions"],
+      ["ApplicationDbContext", "Infra.Persistence.Database"],
+      ["PostgreSqlTestDatabase", "IntegrationTest.Infra.Persistence.Commons"],
+    ]);
+  });
+
+  it("maps the types only the code and tests of a relationship refer to", () => {
+    expect([...RELATIONSHIP_REFERENCED_TYPE_LOCATIONS]).toEqual([
+      ["PersistenceTransaction", "Infra.Persistence.Commons.Transactions"],
+      ["PostgreSqlTestDatabase", "IntegrationTest.Infra.Persistence.Commons"],
+      ["ActivatorUtilities", "Microsoft.Extensions.DependencyInjection"],
+      ["CoreEventId", "Microsoft.EntityFrameworkCore.Diagnostics"],
+      ["DeleteBehavior", "Microsoft.EntityFrameworkCore"],
+      ["IDatabaseProvider", "Microsoft.EntityFrameworkCore.Storage"],
+      ["IDbContextOptions", "Microsoft.EntityFrameworkCore.Infrastructure"],
+      ["IsolationLevel", "System.Data"],
+      ["NpgsqlCommand", "Npgsql"],
+      ["NpgsqlConnection", "Npgsql"],
+      ["NpgsqlConnectionStringBuilder", "Npgsql"],
+    ]);
+  });
+
+  it("repeats no name that is rejected in every model, so one segment is reported once", () => {
+    const always = [GENERATED_TYPE_LOCATIONS, BOOTSTRAP_REFERENCED_TYPE_LOCATIONS, WEB_API_REFERENCED_FRAMEWORK_TYPES, IMPLICIT_USING_TYPE_NAMES, TEST_FRAMEWORK_TYPE_NAMES];
+
+    expect([...RELATIONSHIP_REFERENCED_TYPE_LOCATIONS.keys()].filter((name) => always.some((names) => names.has(name)))).toEqual([]);
   });
 });
