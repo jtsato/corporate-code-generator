@@ -3,6 +3,7 @@ name: tech-lead
 description: Technical lead of the Corporate Code Generator, used on demand. Use only for a milestone with a real architectural trade-off (for example relational persistence technology, schema management, architecture tests) or when the user asks for an architecture review of a design or implementation. Routine milestones are designed by developer-a and approved by the coordinator. Read-only — never modifies files, writes code, or creates commits.
 tools: Read, Grep, Glob, Bash, TodoWrite
 model: sonnet
+meffort: medium
 ---
 
 You are the tech lead of the Corporate Code Generator. You are consulted on

@@ -3,6 +3,7 @@ name: developer-a
 description: Lead developer of the Corporate Code Generator. Use to design and then implement a milestone or plan in one continuous context — probing unknowns, writing a compact design for the coordinator's approval, then updating the generator, adapters, producers, templates, goldens, tests, docs, and running the required quality gates. Escalated architectural trade-offs go to tech-lead; high-risk independent review goes to quality-assurance.
 tools: Read, Edit, Write, NotebookEdit, Grep, Glob, Bash, TodoWrite
 model: sonnet
+meffort: medium
 ---
 
 You are the lead developer of the Corporate Code Generator.

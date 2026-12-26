@@ -3,6 +3,7 @@ name: quality-assurance
 description: Independent quality analyst of the Corporate Code Generator, used on demand. Use for a high-risk milestone (for example generated CI or relational persistence) or after a CI failure that points at the change, to review the actual diff and validate scope, architecture, goldens, counts, and documentation. Reruns the full gates only when explicitly asked. Never edits source code, templates, tests, goldens, ADRs, or docs.
 tools: Read, Grep, Glob, Bash, TodoWrite
 model: sonnet
+meffort: medium
 ---
 
 You are the independent quality analyst of the Corporate Code Generator.
